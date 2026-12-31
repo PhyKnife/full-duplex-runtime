@@ -2,7 +2,7 @@
   "head": {
     "n": 95858,
     "accuracy": 0.9918108034801477,
-    "macro_f1": 0.9804362156762089,
+    "macro_f1": 0.9804362156762086,
     "per_class": {
       "speak": {
         "precision": 0.9999624427251559,
@@ -88,8 +88,8 @@
       }
     }
   },
-  "head_ece_pre": 0.006775757184450517,
-  "head_ece_post": 0.005979490382368698,
+  "head_ece_pre": 0.006775757184450548,
+  "head_ece_post": 0.0059794903823686294,
   "head_state_match": 0.9899225938367168,
   "head_interrupt": {
     "gold_interrupts": 0,
@@ -189,7 +189,7 @@
       }
     }
   },
-  "rule_ece": 0.34800955580128967,
+  "rule_ece": 0.34800955580128945,
   "rule_state_match": 1.0,
   "rule_interrupt": {
     "gold_interrupts": 0,
@@ -205,7 +205,7 @@
       "tau": 0.0,
       "fallback_rate": 0.0,
       "accuracy": 0.9918108034801477,
-      "macro_f1": 0.9804362156762089,
+      "macro_f1": 0.9804362156762086,
       "hold_precision": 0.9142357059509918,
       "hold_recall": 0.9993622448979592,
       "hold_f1": 0.954905545399147
