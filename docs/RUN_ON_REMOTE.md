@@ -196,6 +196,9 @@ cd /root/full-duplex-runtime && git pull
 # 新 key 只放环境变量（用 read -s 输入，不要发到对话/写入仓库）
 read -rsp 'DEEPSEEK_API_KEY: ' DEEPSEEK_API_KEY; echo; export DEEPSEEK_API_KEY
 read -rsp 'DASHSCOPE_API_KEY: ' DASHSCOPE_API_KEY; echo; export DASHSCOPE_API_KEY
+# Qwen 若走 token-plan 平台（不是百炼 DashScope 默认端点）：
+export P5_QWEN_BASE="https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
+export P5_QWEN_MODEL="qwen3.8-max"
 bash scripts/run_p5_pilot.sh
 bash scripts/push_results.sh
 ```

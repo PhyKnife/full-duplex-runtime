@@ -5,6 +5,7 @@
 #       P5_LORA_EPOCHS=2 P5_KL_COEF=0.1 P5_LORA_R=16 P5_LORA_ALPHA=32 P5_LORA_LR=2e-4
 #       P5_MAX_LEN=768 P5_GRAD_ACCUM=4 P5_GRAD_CHECKPOINTING=1
 #       P5_EVAL_MMLU_N=0 P5_EVAL_GSM8K_N=200 P5_EVAL_GSM8K_MAX_NEW=768
+#       P5_QWEN_BASE=https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1 P5_QWEN_MODEL=qwen3.8-max
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

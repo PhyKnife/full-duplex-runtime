@@ -12,7 +12,7 @@
 先读 AGENTS.md、docs/PLAN.md、docs/DEMO.md、docs/RUN_ON_REMOTE.md、docs/IR_v0.1.md、data/README.md。
 当前状态：Demo v0.2、P2、P3、P4、P0 基座基线（MMLU 68.8% / GSM8K 92.0%）均已完成；下一步是 P5 多教师蒸馏 pilot。
 现在只做这一件事：先确认 GPU 可用（nvidia-smi、python3 -c "import torch; print(torch.cuda.is_available())"），
-并确认当前 shell 已有环境变量 DEEPSEEK_API_KEY、DASHSCOPE_API_KEY（没有就让用户在终端 read -s 输入；不要把 key 打印/写进任何文件）；
+并确认当前 shell 已有环境变量 DEEPSEEK_API_KEY、DASHSCOPE_API_KEY（没有就让用户在终端 read -s 输入；不要把 key 打印/写进任何文件）；Qwen 走 token-plan 平台时还需 export P5_QWEN_BASE=https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1 与 P5_QWEN_MODEL=qwen3.8-max；
 然后 git pull 并运行 bash scripts/run_p5_pilot.sh；若因库 API 报错，先定位并最小修改修复，再重试。
 跑通后运行 bash scripts/push_results.sh，把 reports/p5_pilot_summary.md 的摘要打印出来。
 不要重跑已经完成的 backbone/P2/消融/P0 基线、不要重装环境、不要重训练已有模型；
