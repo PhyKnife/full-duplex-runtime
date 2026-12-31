@@ -53,7 +53,7 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 ## P0 基座通用能力基线（GPU）
 
-`bash scripts/run_p0_baseline.sh` 测 `Qwen3-4B-Instruct-2507` 的 MMLU（全量 14042）与 GSM8K（抽样 200）基线，用于微调后的灾难性遗忘对照（语义门禁 ≥0.98×）。设计见 [docs/P0.md](docs/P0.md)。
+`bash scripts/run_p0_baseline.sh` 测 `Qwen3-4B-Instruct-2507` 的 MMLU（全量 14042）与 GSM8K（抽样 200）基线，用于微调后的灾难性遗忘对照（语义门禁 ≥0.98×）。实测基座 MMLU 68.8%（±0.77pp，按学科 macro 70.8%）；GSM8K 58.5% @max_new=256 有截断，默认 `max_new=768` 重跑后作准。设计见 [docs/P0.md](docs/P0.md)，结果见 [reports/p0_base_baseline.md](reports/p0_base_baseline.md)。
 
 租用成本记录见 [reports/demo_budget.md](reports/demo_budget.md)（金额待填）。
 
