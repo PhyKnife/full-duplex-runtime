@@ -10,7 +10,7 @@ cd full-duplex-runtime
 bash scripts/all_in_one.sh
 ```
 
-`all_in_one.sh` = `bootstrap.sh`（依赖/数据/测试/时机头/报告）+ `setup_gpu_env.sh`（GPU 检查 + torch/transformers）+ `setup_dsh.sh`（Node 26 + DSH）。可用环境变量跳过某段：`SKIP_BOOTSTRAP=1` / `SKIP_GPU_ENV=1` / `SKIP_DSH=1`；也可只跑单个脚本。
+`all_in_one.sh` = `bootstrap.sh`（依赖/数据/测试/时机头/报告）+ `setup_gpu_env.sh`（GPU 检查 + 按驱动匹配 torch/transformers）+ `setup_dsh.sh`（Node 26 + DSH）。可用环境变量跳过某段：`SKIP_BOOTSTRAP=1` / `SKIP_GPU_ENV=1` / `SKIP_DSH=1`；可选 4–6 段：`WITH_MODEL=1`（下载 Qwen3-4B，约 8GB）、`WITH_BACKBONE=1`（重跑共享表征时机头，需 GPU）、`WITH_P2=1`（重跑流式/KV 打断实验，需 GPU）。
 
 | 脚本 | 作用 |
 |---|---|
@@ -20,6 +20,36 @@ bash scripts/all_in_one.sh
 | `scripts/start_dsh_web.sh` | 启动 `dsh web` 并打印 SSH 隧道命令 |
 | `scripts/setup_git_push.sh` | 生成 SSH key、写 known_hosts、切换 origin 到 SSH |
 | `scripts/fetch.py` | 通用下载/解压（不依赖 curl/wget，SSL 失败自动降级） |
+| `scripts/download_model.sh` | 下载 `Qwen/Qwen3-4B-Instruct-2507` 到 `.cache/models/`（HF 失败回退 hf-mirror） |
+| `scripts/run_backbone_head.sh` | 抽共享 backbone 表征 + 训练/对比时机头（需 GPU + 模型） |
+| `scripts/run_streaming_demo.sh` | P2 流式解码 / 分块预填充 / KV 打断实验（需 GPU + 模型） |
+| `scripts/check_env.sh` | 重建后只读自检：python、数据、测试、torch+cuda、模型、报告、dsh |
+| `scripts/push_results.sh` | 提交并推送结果（reports / runtime/timing_head / runtime/kv） |
+| `scripts/pull_results.sh` | 本地拉取并展示最新报告 |
+
+### 0.1 重启实例 / 新实例重建清单
+
+```bash
+# ① 拉代码（公开仓库，HTTPS 不需要登录）
+git clone https://github.com/PhyKnife/full-duplex-runtime.git
+cd full-duplex-runtime
+
+# ② 推送用的 SSH key（每个新实例一次：运行后把打印的公钥加到 GitHub）
+bash scripts/setup_git_push.sh
+
+# ③ 一键重建环境 + 数据 + 测试 + 报告（无 GPU 也可跑）
+bash scripts/all_in_one.sh
+
+# ④ 需要 GPU 实验时（模型 8GB 下载 + backbone 抽取/训练 15-30min + P2 约 5min）
+WITH_MODEL=1 WITH_BACKBONE=1 WITH_P2=1 bash scripts/all_in_one.sh
+#    或分步：bash scripts/download_model.sh && bash scripts/run_backbone_head.sh && bash scripts/run_streaming_demo.sh
+
+# ⑤ 自检 + 推送结果
+bash scripts/check_env.sh
+bash scripts/push_results.sh
+```
+
+**需要人工、不能脚本化的步骤**：平台账号/实例创建；把新实例公钥加到 GitHub（② 后）；DSH 首次浏览器登录；DSH Web 的 SSH 隧道（本地执行 `ssh -N -L 3080:127.0.0.1:3080 <user>@<host>`）。
 
 ## 1. 最简初始化（人工 3 步）
 
