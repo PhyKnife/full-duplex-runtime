@@ -38,9 +38,16 @@ MMLU_URLS = [
     "https://huggingface.co/datasets/cais/mmlu/resolve/main/all/test-00000-of-00001.parquet",
     "https://hf-mirror.com/datasets/cais/mmlu/resolve/main/all/test-00000-of-00001.parquet",
 ]
-GSM8K_URLS = [
-    "https://huggingface.co/datasets/openai/gsm8k/resolve/main/main/test-00000-of-00001.parquet",
-    "https://hf-mirror.com/datasets/openai/gsm8k/resolve/main/main/test-00000-of-00001.parquet",
+GSM8K_SOURCES = [
+    ("parquet", [
+        "https://huggingface.co/datasets/openai/gsm8k/resolve/main/main/test-00000-of-00001.parquet",
+        "https://hf-mirror.com/datasets/openai/gsm8k/resolve/main/main/test-00000-of-00001.parquet",
+    ]),
+    ("jsonl", [
+        "https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl",
+        "https://cdn.jsdelivr.net/gh/openai/grade-school-math@master/grade_school_math/data/test.jsonl",
+        "https://github.com/openai/grade-school-math/raw/master/grade_school_math/data/test.jsonl",
+    ]),
 ]
 MMLU_OPTIONS = ("A", "B", "C", "D")
 MMLU_SYSTEM = "You are a knowledgeable assistant. Answer multiple-choice questions with a single letter."
@@ -178,35 +185,55 @@ def compare_scores(current: dict, baseline: dict, gate: float = 0.98) -> dict:
 def _open(url: str):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
-        return urllib.request.urlopen(req, timeout=180)
+        return urllib.request.urlopen(req, timeout=60)
     except Exception as exc:
         if "CERTIFICATE" in str(exc).upper() or isinstance(exc, ssl.SSLError):
-            return urllib.request.urlopen(req, timeout=180, context=ssl._create_unverified_context())
+            return urllib.request.urlopen(req, timeout=60, context=ssl._create_unverified_context())
         raise
 
 
-def download_parquet(urls: list[str], dest: Path) -> Path:
+def _validate_parquet(path: Path) -> None:
+    import pyarrow.parquet as pq
+
+    pq.read_metadata(path)
+
+
+def _validate_jsonl(path: Path) -> None:
+    with open(path, encoding="utf-8") as f:
+        line = f.readline().strip()
+    if not line:
+        raise ValueError("empty jsonl")
+    json.loads(line)
+
+
+def download_file(urls: list[str], dest: Path, validate=None, attempts: int = 1) -> Path:
+    """下载到 dest；已有非空文件直接复用；多 URL 与多轮尝试。"""
     if dest.exists() and dest.stat().st_size > 0:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     last = None
-    for url in urls:
-        try:
-            print("downloading " + url, flush=True)
-            with _open(url) as r, open(tmp, "wb") as f:
-                while True:
-                    chunk = r.read(1 << 20)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-            if tmp.stat().st_size > 0:
+    for _attempt in range(max(1, attempts)):
+        for url in urls:
+            try:
+                print("downloading " + url, flush=True)
+                with _open(url) as r, open(tmp, "wb") as f:
+                    while True:
+                        chunk = r.read(1 << 20)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                if tmp.stat().st_size <= 0:
+                    last = "empty file"
+                    continue
+                if validate is not None:
+                    validate(tmp)
                 tmp.replace(dest)
                 return dest
-            last = "empty file"
-        except Exception as exc:  # 换镜像重试
-            last = exc
-            print("failed: %s -> %s" % (url, exc), flush=True)
+            except Exception as exc:  # 换镜像/重试
+                last = exc
+                print("failed: %s -> %s" % (url, exc), flush=True)
+        time.sleep(1.0)
     raise RuntimeError("download failed for %s: %s" % (dest, last))
 
 
@@ -222,6 +249,52 @@ def load_parquet_rows(path: Path) -> list[dict]:
     import pyarrow.parquet as pq
 
     return pq.read_table(path).to_pylist()
+
+
+def load_jsonl_rows(path: Path) -> list[dict]:
+    rows: list[dict] = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def ensure_mmlu(data_dir: Path) -> tuple[list[dict], dict]:
+    path = download_file(MMLU_URLS, data_dir / "mmlu_test.parquet",
+                         validate=_validate_parquet)
+    rows = load_parquet_rows(path)
+    meta = {
+        "source": "cais/mmlu", "license": "MIT", "split": "all/test",
+        "format": "parquet", "n_total": len(rows), "sha256": sha256_file(path),
+    }
+    return rows, meta
+
+
+def ensure_gsm8k(data_dir: Path) -> tuple[list[dict], dict]:
+    """GSM8K：先试 HF/hf-mirror 的 parquet，再回退 GitHub 原始 JSONL（均 MIT）。"""
+    errors: list[str] = []
+    for fmt, urls in GSM8K_SOURCES:
+        dest = data_dir / ("gsm8k_test.parquet" if fmt == "parquet" else "gsm8k_test.jsonl")
+        try:
+            if fmt == "parquet":
+                path = download_file(urls, dest, validate=_validate_parquet)
+                rows = load_parquet_rows(path)
+                source = "openai/gsm8k (parquet)"
+            else:
+                path = download_file(urls, dest, validate=_validate_jsonl)
+                rows = load_jsonl_rows(path)
+                source = "openai/grade-school-math (github jsonl)"
+            meta = {
+                "source": source, "license": "MIT", "split": "test",
+                "format": fmt, "n_total": len(rows), "sha256": sha256_file(path),
+            }
+            return rows, meta
+        except Exception as exc:
+            errors.append("%s: %s" % (fmt, exc))
+            print("gsm8k source %s failed: %s" % (fmt, exc), flush=True)
+    raise RuntimeError("GSM8K download failed from all sources: " + "; ".join(errors))
 
 
 # ---------------------------------------------------------------------------
@@ -432,6 +505,10 @@ def write_report(args, metrics: dict) -> None:
             ds.get("gsm8k", {}).get("license", "?"), g["n"], pct(g["accuracy"]),
             100.0 * g["ci95"], g.get("max_new_tokens", "-"), g.get("truncated", 0),
             g.get("extraction_failures", 0)))
+    missing = [a for a in ("mmlu", "gsm8k") if a not in metrics.get("scores", {})]
+    if missing:
+        lines.append("")
+        lines.append("- **未完成轴**：%s（数据不可用或未运行；补齐后可 `--resume` 续跑）。" % ", ".join(missing))
     lines.append("")
     lines.append("- 数据文件 sha256：" + "；".join(
         "%s=%s" % (k, (v.get("sha256") or "")[:16]) for k, v in ds.items()) + "（完整值见 metrics JSON）")
@@ -491,6 +568,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data-dir", default=str(ROOT / ".cache" / "p0_data"))
     ap.add_argument("--skip-mmlu", action="store_true")
     ap.add_argument("--skip-gsm8k", action="store_true")
+    ap.add_argument("--allow-missing-axis", action="store_true",
+                    help="某一轴数据下载失败时跳过该轴继续（报告会标注缺失）")
+    ap.add_argument("--resume", action="store_true",
+                    help="复用已有 --metrics 中已完成的轴，只补跑缺失轴")
     ap.add_argument("--compare", default="", help="基线 metrics JSON，用于 ≥0.98× 语义门禁比较")
     ap.add_argument("--report", default=str(ROOT / "reports" / "p0_base_baseline.md"))
     ap.add_argument("--metrics", default=str(ROOT / "reports" / "p0_base_baseline_metrics.json"))
@@ -498,6 +579,31 @@ def main(argv: list[str] | None = None) -> int:
 
     t_start = time.time()
     data_dir = Path(args.data_dir)
+
+    # ---- 1) 先下载所有需要的数据（网络失败不浪费 GPU 计算）----
+    resume: dict = {}
+    if args.resume and Path(args.metrics).exists():
+        resume = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
+        if resume.get("model_name") != Path(args.model).name:
+            raise SystemExit("--resume 的 metrics 模型名不一致：%s vs %s" % (
+                resume.get("model_name"), Path(args.model).name))
+        print("resume：已有轴 %s" % list(resume.get("scores", {}).keys()), flush=True)
+    done_axes = set(resume.get("scores", {}).keys())
+    rows_mmlu = None
+    rows_gsm = None
+    datasets: dict = {}
+    if not args.skip_mmlu and "mmlu" not in done_axes:
+        rows_mmlu, datasets["mmlu"] = ensure_mmlu(data_dir)
+        print("MMLU 数据就绪：n_total=%d" % len(rows_mmlu), flush=True)
+    if not args.skip_gsm8k and "gsm8k" not in done_axes:
+        try:
+            rows_gsm, datasets["gsm8k"] = ensure_gsm8k(data_dir)
+            print("GSM8K 数据就绪：n_total=%d" % len(rows_gsm), flush=True)
+        except Exception as exc:
+            if not args.allow_missing_axis:
+                raise
+            print("WARN: GSM8K 数据不可用，跳过该轴：%s" % exc, flush=True)
+
     import torch
     import transformers
 
@@ -519,38 +625,35 @@ def main(argv: list[str] | None = None) -> int:
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seed": args.seed,
         "templates": {"mmlu": MMLU_TEMPLATE, "gsm8k": GSM8K_TEMPLATE},
-        "datasets": {},
-        "scores": {},
+        "datasets": {**resume.get("datasets", {}), **datasets},
+        "scores": dict(resume.get("scores", {})),
         "limits": {"mmlu_n": args.mmlu_n, "gsm8k_n": args.gsm8k_n},
     }
 
-    if not args.skip_mmlu:
-        mmlu_path = download_parquet(MMLU_URLS, data_dir / "mmlu_test.parquet")
-        rows = load_parquet_rows(mmlu_path)
-        metrics["datasets"]["mmlu"] = {
-            "source": "cais/mmlu", "license": "MIT", "split": "all/test",
-            "n_total": len(rows), "sha256": sha256_file(mmlu_path),
-        }
+    def save_outputs() -> None:
+        metrics["runtime_s"] = time.time() - t_start
+        Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.metrics).write_text(
+            json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        write_report(args, metrics)
+
+    if rows_mmlu is not None:
         cand_ids = option_token_ids(tokenizer)
         print("MMLU n_total=%d, 评测 %s 题, option token ids=%s" % (
-            len(rows), ("全量" if args.mmlu_n <= 0 else args.mmlu_n), cand_ids), flush=True)
+            len(rows_mmlu), ("全量" if args.mmlu_n <= 0 else args.mmlu_n), cand_ids), flush=True)
         metrics["scores"]["mmlu"] = eval_mmlu(
-            model, tokenizer, rows, cand_ids, args.batch_size, device, torch,
+            model, tokenizer, rows_mmlu, cand_ids, args.batch_size, device, torch,
             n=args.mmlu_n, seed=args.seed)
+        save_outputs()
 
-    if not args.skip_gsm8k:
-        gsm_path = download_parquet(GSM8K_URLS, data_dir / "gsm8k_test.parquet")
-        rows = load_parquet_rows(gsm_path)
-        metrics["datasets"]["gsm8k"] = {
-            "source": "openai/gsm8k", "license": "MIT", "split": "main/test",
-            "n_total": len(rows), "sha256": sha256_file(gsm_path),
-        }
+    if rows_gsm is not None:
         print("GSM8K n_total=%d, 评测 %s 题, max_new=%d" % (
-            len(rows), ("全量" if args.gsm8k_n <= 0 else args.gsm8k_n),
+            len(rows_gsm), ("全量" if args.gsm8k_n <= 0 else args.gsm8k_n),
             args.gsm8k_max_new), flush=True)
         metrics["scores"]["gsm8k"] = eval_gsm8k(
-            model, tokenizer, rows, args.gsm8k_batch_size, args.gsm8k_max_new,
+            model, tokenizer, rows_gsm, args.gsm8k_batch_size, args.gsm8k_max_new,
             device, torch, n=args.gsm8k_n, seed=args.seed)
+        save_outputs()
 
     if args.compare:
         baseline = json.loads(Path(args.compare).read_text(encoding="utf-8"))
@@ -558,16 +661,15 @@ def main(argv: list[str] | None = None) -> int:
         metrics["compare"] = compare_scores(metrics["scores"], base_scores)
         metrics["baseline_path"] = args.compare
 
-    metrics["runtime_s"] = time.time() - t_start
-    Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.metrics).write_text(
-        json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    write_report(args, metrics)
+    save_outputs()
 
     print("=" * 60)
     for axis, s in metrics["scores"].items():
         print("%-5s n=%-6d acc=%.4f ±%.4f (95%% CI)" % (
             axis, s["n"], s["accuracy"], s["ci95"]))
+    for axis in ("mmlu", "gsm8k"):
+        if axis not in metrics["scores"]:
+            print("%-5s 缺失（该轴未运行/数据不可用）" % axis)
     if metrics.get("compare"):
         print("compare:", json.dumps(metrics["compare"], ensure_ascii=False))
     print("report ->", args.report)
