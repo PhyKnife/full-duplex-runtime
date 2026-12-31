@@ -10,6 +10,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export PYTHONPATH="$ROOT/.cache/vendor${PYTHONPATH:+:$PYTHONPATH}"
+# 禁用 transformers 5.x 的 Hub kernels（否则会联网拉 kernels-community/rotary；离线/网络受限时失败）
+export USE_HUB_KERNELS="${USE_HUB_KERNELS:-0}"
 
 MODEL_DIR="${MODEL_DIR:-$ROOT/.cache/models/Qwen3-4B-Instruct-2507}"
 P5_DIR="${P5_DIR:-$ROOT/.cache/p5}"

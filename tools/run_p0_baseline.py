@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import random
 import re
 import ssl
@@ -30,6 +31,9 @@ ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+
+# 禁用 transformers 5.x 的 Hub kernels（否则会联网拉 kernels-community/rotary）
+os.environ.setdefault("USE_HUB_KERNELS", "0")
 
 SUITE = "p0-base-capability-v1"
 MMLU_TEMPLATE = "p0-mmlu-zero-shot-v1"

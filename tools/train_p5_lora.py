@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 import time
 from dataclasses import asdict
@@ -21,6 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+
+# 禁用 transformers 5.x 的 Hub kernels（避免联网拉 kernels-community/rotary 导致失败）
+os.environ.setdefault("USE_HUB_KERNELS", "0")
 
 from train.p5.lora import (  # noqa: E402
     DEFAULT_TARGETS,
