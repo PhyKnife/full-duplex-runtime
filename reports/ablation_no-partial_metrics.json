@@ -1,0 +1,332 @@
+{
+  "n_train": 8225,
+  "n_val": 4120,
+  "temperature": 2.9999999999999996,
+  "backbone_head": {
+    "n": 4120,
+    "accuracy": 0.9405339805825242,
+    "macro_f1": 0.8068528227666815,
+    "per_class": {
+      "speak": {
+        "precision": 0.9527239981990094,
+        "recall": 0.9383592017738359,
+        "f1": 0.9454870420017872,
+        "support": 2255,
+        "tp": 2116,
+        "fp": 105,
+        "fn": 139
+      },
+      "hold": {
+        "precision": 0.44223107569721115,
+        "recall": 0.5138888888888888,
+        "f1": 0.47537473233404703,
+        "support": 216,
+        "tp": 111,
+        "fp": 140,
+        "fn": 105
+      },
+      "continue_listen": {
+        "precision": 1.0,
+        "recall": 0.9993935718617344,
+        "f1": 0.9996966939642099,
+        "support": 1649,
+        "tp": 1648,
+        "fp": 0,
+        "fn": 1
+      },
+      "interrupt": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "backchannel": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "confusion": {
+      "speak": {
+        "speak": 2116,
+        "hold": 139,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "hold": {
+        "speak": 105,
+        "hold": 111,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "continue_listen": {
+        "speak": 0,
+        "hold": 1,
+        "continue_listen": 1648,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "interrupt": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "backchannel": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      }
+    }
+  },
+  "backbone_ece_pre": 0.0471659042447516,
+  "backbone_ece_post": 0.02039358246963,
+  "rule": {
+    "n": 4120,
+    "accuracy": 0.9475728155339805,
+    "macro_f1": 0.6514317957398786,
+    "per_class": {
+      "speak": {
+        "precision": 0.9125859975718332,
+        "recall": 1.0,
+        "f1": 0.9542953872196361,
+        "support": 2255,
+        "tp": 2255,
+        "fp": 216,
+        "fn": 0
+      },
+      "hold": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 216,
+        "tp": 0,
+        "fp": 0,
+        "fn": 216
+      },
+      "continue_listen": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1649,
+        "tp": 1649,
+        "fp": 0,
+        "fn": 0
+      },
+      "interrupt": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "backchannel": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "confusion": {
+      "speak": {
+        "speak": 2255,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "hold": {
+        "speak": 216,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "continue_listen": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 1649,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "interrupt": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "backchannel": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      }
+    }
+  },
+  "feature_head": {
+    "n": 4120,
+    "accuracy": 0.9878640776699029,
+    "macro_f1": 0.980956956773741,
+    "per_class": {
+      "speak": {
+        "precision": 1.0,
+        "recall": 0.9778270509977827,
+        "f1": 0.9887892376681614,
+        "support": 2255,
+        "tp": 2205,
+        "fp": 0,
+        "fn": 50
+      },
+      "hold": {
+        "precision": 0.9310344827586207,
+        "recall": 1.0,
+        "f1": 0.9642857142857143,
+        "support": 216,
+        "tp": 216,
+        "fp": 16,
+        "fn": 0
+      },
+      "continue_listen": {
+        "precision": 0.9797979797979798,
+        "recall": 1.0,
+        "f1": 0.989795918367347,
+        "support": 1649,
+        "tp": 1649,
+        "fp": 34,
+        "fn": 0
+      },
+      "interrupt": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "backchannel": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "confusion": {
+      "speak": {
+        "speak": 2205,
+        "hold": 16,
+        "continue_listen": 34,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "hold": {
+        "speak": 0,
+        "hold": 216,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "continue_listen": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 1649,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "interrupt": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      },
+      "backchannel": {
+        "speak": 0,
+        "hold": 0,
+        "continue_listen": 0,
+        "interrupt": 0,
+        "backchannel": 0
+      }
+    }
+  },
+  "thresholds": [
+    {
+      "tau": 0.0,
+      "fallback_rate": 0.0,
+      "accuracy": 0.9405339805825242,
+      "macro_f1": 0.8068528227666815,
+      "hold_precision": 0.44223107569721115,
+      "hold_recall": 0.5138888888888888
+    },
+    {
+      "tau": 0.5,
+      "fallback_rate": 0.0004854368932038835,
+      "accuracy": 0.9402912621359223,
+      "macro_f1": 0.8056918508742731,
+      "hold_precision": 0.44,
+      "hold_recall": 0.5092592592592593
+    },
+    {
+      "tau": 0.6,
+      "fallback_rate": 0.026456310679611652,
+      "accuracy": 0.9429611650485437,
+      "macro_f1": 0.7921196379344385,
+      "hold_precision": 0.4512820512820513,
+      "hold_recall": 0.4074074074074074
+    },
+    {
+      "tau": 0.7,
+      "fallback_rate": 0.050728155339805826,
+      "accuracy": 0.9444174757281554,
+      "macro_f1": 0.7730450286983075,
+      "hold_precision": 0.4557823129251701,
+      "hold_recall": 0.3101851851851852
+    },
+    {
+      "tau": 0.8,
+      "fallback_rate": 0.08349514563106795,
+      "accuracy": 0.9449029126213592,
+      "macro_f1": 0.7434350711203964,
+      "hold_precision": 0.4444444444444444,
+      "hold_recall": 0.2037037037037037
+    },
+    {
+      "tau": 0.9,
+      "fallback_rate": 0.12645631067961166,
+      "accuracy": 0.9453883495145631,
+      "macro_f1": 0.7092113284017332,
+      "hold_precision": 0.42105263157894735,
+      "hold_recall": 0.1111111111111111
+    },
+    {
+      "tau": 0.95,
+      "fallback_rate": 0.16334951456310678,
+      "accuracy": 0.9434466019417476,
+      "macro_f1": 0.6740145224544868,
+      "hold_precision": 0.2571428571428571,
+      "hold_recall": 0.041666666666666664
+    }
+  ]
+}
