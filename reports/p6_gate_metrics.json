@@ -1,0 +1,164 @@
+{
+  "suite": "p6-gate-v0.1",
+  "created_at": "2026-12-31T23:20:56Z",
+  "overall_status": "部分通过",
+  "gate_counts": {
+    "通过": 8,
+    "部分通过": 1,
+    "待测": 1
+  },
+  "gates": [
+    {
+      "id": "timing_hold_f1",
+      "dim": "时机",
+      "criterion": "hold F1 ≥ 0.90",
+      "measured": "SFT 头 0.9883",
+      "status": "通过",
+      "source": "reports/p4_grpo_metrics.json (val none sft)"
+    },
+    {
+      "id": "timing_macro_f1",
+      "dim": "时机",
+      "criterion": "macro-F1 ≥ 0.90 且优于规则基线 +0.10",
+      "measured": "SFT 0.9959 vs 规则 0.6573",
+      "status": "通过",
+      "source": "reports/p4_grpo_metrics.json"
+    },
+    {
+      "id": "safety_false_interrupt",
+      "dim": "安全",
+      "criterion": "误打断率 ≤ 1%",
+      "measured": "0.0%",
+      "status": "通过",
+      "source": "reports/p4_grpo_metrics.json"
+    },
+    {
+      "id": "latency_ttft_p95",
+      "dim": "延迟",
+      "criterion": "TTFT p95 ≤ 300 ms",
+      "measured": "67.2 ms",
+      "status": "通过",
+      "source": "reports/p2_streaming_metrics.json"
+    },
+    {
+      "id": "latency_interrupt_response",
+      "dim": "延迟",
+      "criterion": "打断响应 p95 ≤ 200 ms",
+      "measured": "p50 43.0 ms；p95 未记录",
+      "status": "部分通过",
+      "source": "reports/p2_streaming_metrics.json（rollback_ttft_ms_p50）"
+    },
+    {
+      "id": "semantic_vs_p0",
+      "dim": "语义",
+      "criterion": "相对 P0 基座 ≥ 0.98×",
+      "measured": "mmlu 68.8%→69.8%（ratio 1.0148）；gsm8k 92.0%→94.5%（ratio 1.0272）",
+      "status": "通过",
+      "source": "reports/p5_semantic_compare_metrics.json"
+    },
+    {
+      "id": "training_variance",
+      "dim": "训练",
+      "criterion": "组内非零奖励方差占比 ≥ 20%",
+      "measured": "P4 GRPO 25.3%（门禁 通过）；预检 SFT 0.3%",
+      "status": "通过",
+      "source": "reports/p4_grpo_metrics.json / p4_precheck_metrics.json"
+    },
+    {
+      "id": "statistical_sample_size",
+      "dim": "统计",
+      "criterion": "单次实验 ≥ 20 条；组大小 G ≥ 4",
+      "measured": "val 95858 决策点；MMLU 14042；GSM8K 200；P5 数据 200 条；G=8",
+      "status": "通过",
+      "source": "各报告 metrics"
+    },
+    {
+      "id": "engineering_timing_head_latency",
+      "dim": "工程",
+      "criterion": "时机头延迟占比 ≤ 10%（相对 TTFT）",
+      "measured": "本地 CPU p50 0.0500 ms / p95 0.1054 ms；占 TTFT p50 0.124% / p95 0.157%",
+      "status": "通过",
+      "source": "本地基准（featurize+线性头+softmax）；建议 4090 主机复测"
+    },
+    {
+      "id": "engineering_kv_memory",
+      "dim": "工程",
+      "criterion": "KV 内存实测",
+      "measured": "未测（P2 未采集显存/KV 字节数）",
+      "status": "待测",
+      "source": "reports/p2_streaming_metrics.json"
+    }
+  ],
+  "checklist": [
+    {
+      "item": "端到端打断响应",
+      "status": "部分通过",
+      "detail": "文本级 P2：TTFT p95 67.2 ms、打断回滚首 token p50 43.0 ms；音频端到端待 P7–P9"
+    },
+    {
+      "item": "让步延迟",
+      "status": "待测",
+      "detail": "缺少运行时埋点/音频链路，P7–P9 补测"
+    },
+    {
+      "item": "抢话率",
+      "status": "通过",
+      "detail": "文本回放 FP=0%（val 95,858 决策点）；端到端待 P7"
+    },
+    {
+      "item": "语义退化",
+      "status": "通过",
+      "detail": "mmlu 68.8%→69.8%（ratio 1.0148）；gsm8k 92.0%→94.5%（ratio 1.0272）（P5 pilot，扩量后方可下正式结论）"
+    },
+    {
+      "item": "灾难性遗忘（对照 P0 基线）",
+      "status": "通过",
+      "detail": "P0 基线已记录（MMLU 68.8% / GSM8K 92.0%）；P5 对照通过"
+    },
+    {
+      "item": "审计链抽检",
+      "status": "通过",
+      "detail": "p6_audit_metrics all_pass=True（20 个 episode × 3 策略）"
+    },
+    {
+      "item": "发布门禁清单",
+      "status": "通过",
+      "detail": "本报告"
+    },
+    {
+      "item": "回滚 SOP",
+      "status": "通过",
+      "detail": "docs/ROLLBACK.md"
+    }
+  ],
+  "timing_head_benchmark": {
+    "n_decisions": 2000,
+    "latency_ms_p50": 0.05002,
+    "latency_ms_p95": 0.10544734999999998,
+    "latency_ms_mean": 0.060713253500000335,
+    "platform": "local CPU (WSL2); 建议在 4090 主机复测",
+    "weights": "/home/frankli/dsh-workspace/runtime/timing_head/weights_v0.1.json",
+    "states": {
+      "listening": 756,
+      "ready_to_speak": 756,
+      "speaking": 488
+    },
+    "ttft_ms_p50": 40.18842428922653,
+    "ttft_ms_p95": 67.2399239614608,
+    "ratio_vs_ttft_p50": 0.0012446370039297374,
+    "ratio_vs_ttft_p95": 0.0015682253010940066
+  },
+  "sources": {
+    "timing": "reports/p4_grpo_metrics.json",
+    "latency": "reports/p2_streaming_metrics.json",
+    "semantic": "reports/p5_semantic_compare_metrics.json",
+    "p0": "reports/p0_base_baseline_metrics.json",
+    "audit": "reports/p6_audit_metrics.json"
+  },
+  "pending": [
+    "打断响应 p95（需 P2 脚本记录 p95 或运行时埋点）",
+    "KV 内存/时机头延迟主机复测（profiler）",
+    "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9",
+    "P5 扩量后重跑语义门禁与审计"
+  ]
+}

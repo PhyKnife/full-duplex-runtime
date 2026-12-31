@@ -1,0 +1,358 @@
+{
+  "suite": "p6-audit-v0.1",
+  "created_at": "2026-12-31T23:20:56Z",
+  "ir_path": "/home/frankli/dsh-workspace/data/derived/interactspeech_val.jsonl",
+  "n_episodes": 20,
+  "seed": 0,
+  "policies": [
+    {
+      "kind": "rule",
+      "policy_name": "rule-fsm-v0.1",
+      "weights": null,
+      "weights_sha256": null,
+      "n_episodes": 20,
+      "n_decisions": 175,
+      "all_pass": true,
+      "valid_ir_episodes": 20,
+      "deterministic_episodes": 20,
+      "hash_consistent_episodes": 20,
+      "field_error_episodes": 0,
+      "field_errors": [],
+      "samples": [
+        {
+          "episode_id": "is-0f0359ad640f",
+          "n_decisions": 8,
+          "log_hash": "f2bafe03e5ff961992723a54d3226c38019825439e916a65bf1f06da80c12fc6"
+        },
+        {
+          "episode_id": "is-218edcbe85ef",
+          "n_decisions": 10,
+          "log_hash": "fd3098475cf7b4057b418f114105649a9961551c33a7d3742ed6fe78b1c5f622"
+        },
+        {
+          "episode_id": "is-31daa390cd7a",
+          "n_decisions": 6,
+          "log_hash": "649252fd30e9333eb56bb3c86fe843a0f5a06e5538a24511b026f1803cffd9af"
+        },
+        {
+          "episode_id": "is-321b1cb3c804",
+          "n_decisions": 8,
+          "log_hash": "ec7615f46ae6b463ced7c3571ffe57ab85f1b053467558fc0f6430b26cd4f190"
+        },
+        {
+          "episode_id": "is-4d2cbe807569",
+          "n_decisions": 11,
+          "log_hash": "6c4a76f0b44e535b455e0564555741dee9edec378478f73d62bb79d6f26d4702"
+        },
+        {
+          "episode_id": "is-589104fa955c",
+          "n_decisions": 15,
+          "log_hash": "abe3417518360ac72782a564d57c319833d3fb617b1cbc818ac1f0e1c4c4544e"
+        },
+        {
+          "episode_id": "is-5bc1ca632898",
+          "n_decisions": 7,
+          "log_hash": "f015eaa17451731c344153dd6833da0dd5bdb1aab00b6c73d586669e26a63c2e"
+        },
+        {
+          "episode_id": "is-641a866d68ca",
+          "n_decisions": 8,
+          "log_hash": "f50a5be28f956092b1f64cd00166df861c76a43ac3aa2a35621016e85f7dacfb"
+        },
+        {
+          "episode_id": "is-6bd00a3dec80",
+          "n_decisions": 13,
+          "log_hash": "115d726ef72157bcc37fe1dae2dc1ab565346f1a95e662004c424e602d30759b"
+        },
+        {
+          "episode_id": "is-7ed7ac94dd52",
+          "n_decisions": 10,
+          "log_hash": "eedd1a13e2baca74a30b79bbccda60246858a4fe5a87e5b262928ff9a66f543b"
+        },
+        {
+          "episode_id": "is-88949386c474",
+          "n_decisions": 11,
+          "log_hash": "560e26b1737bd19bd6ffe2dec877f9e247b4281ad8174a61a91710375ab87c6f"
+        },
+        {
+          "episode_id": "is-90092c682f69",
+          "n_decisions": 4,
+          "log_hash": "5c2055abf662c54dcd70bd13199095555af60c90211562a8fb5e70c84095284d"
+        },
+        {
+          "episode_id": "is-94fedc111f8b",
+          "n_decisions": 10,
+          "log_hash": "4b1761e1ddfcb524230eb5dc0570014c8895ac92f30bad0a9caa533f3a17b3ac"
+        },
+        {
+          "episode_id": "is-a81756b409f4",
+          "n_decisions": 4,
+          "log_hash": "2707bb2bed03056e96d48d2d10ee5ad0c43cb8e5c304880842f87ef28c2792f3"
+        },
+        {
+          "episode_id": "is-ab2a8bf6a782",
+          "n_decisions": 11,
+          "log_hash": "48580e9d32146732fd321a302f70a4c40a0d9e5cddfcf358054d7029e3a81bb6"
+        },
+        {
+          "episode_id": "is-b2031c2d67e9",
+          "n_decisions": 3,
+          "log_hash": "84c51b92e489a494a90b69cb1e71bc03a9141d1bebb585e6a8a55cf91a541305"
+        },
+        {
+          "episode_id": "is-b447c5424d3a",
+          "n_decisions": 8,
+          "log_hash": "42db0ba3cadaa6e09656af39a7c03406a023e02ec417e4dc331a72ff01742246"
+        },
+        {
+          "episode_id": "is-bb3f45250183",
+          "n_decisions": 7,
+          "log_hash": "88d310a7fa0d741e48837fc56e30fc2c7b76d14748df268b12152ec4cc231b21"
+        },
+        {
+          "episode_id": "is-ce1d54a378a2",
+          "n_decisions": 8,
+          "log_hash": "5f39b9c967e5defdfa7314893b28cf7069d07316eec175a05e2ab99818f79f09"
+        },
+        {
+          "episode_id": "is-da6ff45e6aa1",
+          "n_decisions": 13,
+          "log_hash": "822f8d661dfbd2d1a847a101ca2d116514676287062cc4ef39aedc786256d136"
+        }
+      ]
+    },
+    {
+      "kind": "sft_head",
+      "policy_name": "timing-head-timing-head-v0.1",
+      "weights": "/home/frankli/dsh-workspace/runtime/timing_head/weights_v0.1.json",
+      "weights_sha256": "cb0a396311e8aad9395fd531f99fc0c3f6f5a17ca35ceea6d3cb10063b80bc88",
+      "n_episodes": 20,
+      "n_decisions": 175,
+      "all_pass": true,
+      "valid_ir_episodes": 20,
+      "deterministic_episodes": 20,
+      "hash_consistent_episodes": 20,
+      "field_error_episodes": 0,
+      "field_errors": [],
+      "samples": [
+        {
+          "episode_id": "is-0f0359ad640f",
+          "n_decisions": 8,
+          "log_hash": "9c606ef96ff50b5e3b49f6fa367363354a3c62612362d66630e71d09c3d5e901"
+        },
+        {
+          "episode_id": "is-218edcbe85ef",
+          "n_decisions": 10,
+          "log_hash": "2662bd8b1c29da788854bfb80be40179f374fc37965fe8a9a999390d3c7ac972"
+        },
+        {
+          "episode_id": "is-31daa390cd7a",
+          "n_decisions": 6,
+          "log_hash": "f761aada291ca4c916bdf81023afccee73922c6927d073b088ba319dc4896f3f"
+        },
+        {
+          "episode_id": "is-321b1cb3c804",
+          "n_decisions": 8,
+          "log_hash": "fb3afc4102e9d7ca134182447400c38258774b2b4e6c8227a7f0224905289e22"
+        },
+        {
+          "episode_id": "is-4d2cbe807569",
+          "n_decisions": 11,
+          "log_hash": "fc7869267a14cb58e6858f526145098e27c372e065032966f311f3dfc320966c"
+        },
+        {
+          "episode_id": "is-589104fa955c",
+          "n_decisions": 15,
+          "log_hash": "4727cec57ffaa48ced1972cef4cb50a696c7307561e47f3d695cbb27b026e8a4"
+        },
+        {
+          "episode_id": "is-5bc1ca632898",
+          "n_decisions": 7,
+          "log_hash": "7a801c452a1ddac2568870a4d4c79f4289e8eacf4f6a5fc643f500690fc40bdd"
+        },
+        {
+          "episode_id": "is-641a866d68ca",
+          "n_decisions": 8,
+          "log_hash": "d3ac4ef45b76a1b9713b03ed9f2e5e429d0b14e9c1e4c450e3755715123a6685"
+        },
+        {
+          "episode_id": "is-6bd00a3dec80",
+          "n_decisions": 13,
+          "log_hash": "9d42ababd6378480ef61b3eb2311cbf8856cdfd3126031a6505a575a4bde67a6"
+        },
+        {
+          "episode_id": "is-7ed7ac94dd52",
+          "n_decisions": 10,
+          "log_hash": "f6b6da6bab6eca885ebbdd9b64623eb9e99e847faa6f84001ad3f7ca8cc1a400"
+        },
+        {
+          "episode_id": "is-88949386c474",
+          "n_decisions": 11,
+          "log_hash": "02995e05026cf90b473799a9f923de64e412797eefd31f87ab6ef21d2caa0547"
+        },
+        {
+          "episode_id": "is-90092c682f69",
+          "n_decisions": 4,
+          "log_hash": "d98445048b975de52cab2eac9b965d6e608fc4354cdd660b40e8fe9a039e2341"
+        },
+        {
+          "episode_id": "is-94fedc111f8b",
+          "n_decisions": 10,
+          "log_hash": "4c186b0e6fb8d768ec85aa4fadd97713bee182d7c4cbe97df0d79766147fb83d"
+        },
+        {
+          "episode_id": "is-a81756b409f4",
+          "n_decisions": 4,
+          "log_hash": "9a3767897cc8c8a9f15ceaaa3fcee6d385ce032254d66c57a93e317538032dcd"
+        },
+        {
+          "episode_id": "is-ab2a8bf6a782",
+          "n_decisions": 11,
+          "log_hash": "be8ccfff8f09104ffd1af93a58dc06aa2f63e9fea3c512c036981b0fc03f6686"
+        },
+        {
+          "episode_id": "is-b2031c2d67e9",
+          "n_decisions": 3,
+          "log_hash": "698edaa76b82a641c324dd753b791c8b6ab3fe8828b805782361fac0404465af"
+        },
+        {
+          "episode_id": "is-b447c5424d3a",
+          "n_decisions": 8,
+          "log_hash": "5ca03b184d51a4316012d2c14bed83da50587ea6b40837f4b291512f6d0a2779"
+        },
+        {
+          "episode_id": "is-bb3f45250183",
+          "n_decisions": 7,
+          "log_hash": "fb98bd0feb4188676866105940af9b5fb0137457a2d1a234a36766060cda9384"
+        },
+        {
+          "episode_id": "is-ce1d54a378a2",
+          "n_decisions": 8,
+          "log_hash": "99168c96d85ccd75d0579643e9ecb51357802f10caafbd867b135beb6fc2772e"
+        },
+        {
+          "episode_id": "is-da6ff45e6aa1",
+          "n_decisions": 13,
+          "log_hash": "2d50544ee1d172f1ebcc707c538f45749804d90d51fa590da1bc55b11d519120"
+        }
+      ]
+    },
+    {
+      "kind": "grpo_head",
+      "policy_name": "timing-head-timing-head-grpo-v0.1",
+      "weights": "/home/frankli/dsh-workspace/runtime/timing_head/weights_grpo_v0.1.json",
+      "weights_sha256": "ff240b1c26a0242ec53ad34223d497d85f60b6da6fe32be960a9edfdcf7ca74a",
+      "n_episodes": 20,
+      "n_decisions": 175,
+      "all_pass": true,
+      "valid_ir_episodes": 20,
+      "deterministic_episodes": 20,
+      "hash_consistent_episodes": 20,
+      "field_error_episodes": 0,
+      "field_errors": [],
+      "samples": [
+        {
+          "episode_id": "is-0f0359ad640f",
+          "n_decisions": 8,
+          "log_hash": "20d35c58f5bac88deee5d7a459d4f758e7bf1c87fcf8bdfe295fc2cc35a2e8e4"
+        },
+        {
+          "episode_id": "is-218edcbe85ef",
+          "n_decisions": 10,
+          "log_hash": "5625b81b0a372075868d42f7741b17dfc0438ac0fa0a7cad3a06211bc3ec92a5"
+        },
+        {
+          "episode_id": "is-31daa390cd7a",
+          "n_decisions": 6,
+          "log_hash": "87bd2bae309761c843bcf414ab2bafaa79193ff0a69eccc4db5a71dca43cf5bd"
+        },
+        {
+          "episode_id": "is-321b1cb3c804",
+          "n_decisions": 8,
+          "log_hash": "a130b92498d609633954a654532b84e45d5eb9f6668d110fe086578d682dfa59"
+        },
+        {
+          "episode_id": "is-4d2cbe807569",
+          "n_decisions": 11,
+          "log_hash": "51824c30d4e223568a95febcf646fbd62983624e2e638750bd7c7e7c70769599"
+        },
+        {
+          "episode_id": "is-589104fa955c",
+          "n_decisions": 15,
+          "log_hash": "a5d2aa35ad36f313357b8d56f77083f22924942d808e417099a731eabbcdc954"
+        },
+        {
+          "episode_id": "is-5bc1ca632898",
+          "n_decisions": 7,
+          "log_hash": "bcd2843292e98ea7551adfa612b9dd68680161969cfdc2684283b2d2fb62ea20"
+        },
+        {
+          "episode_id": "is-641a866d68ca",
+          "n_decisions": 8,
+          "log_hash": "31eef9dbc48039712114b2a2f66c1f5247cc91872996a0bf03d262ce61399d1e"
+        },
+        {
+          "episode_id": "is-6bd00a3dec80",
+          "n_decisions": 13,
+          "log_hash": "b72120829e2d547b2747adaaf91d59f989a0b962a46480a8be2b05b178054a48"
+        },
+        {
+          "episode_id": "is-7ed7ac94dd52",
+          "n_decisions": 10,
+          "log_hash": "c2c41086653ef5f2bc3e3bef426de48de160cc2f1c5e0ac906b35b9e4c63152e"
+        },
+        {
+          "episode_id": "is-88949386c474",
+          "n_decisions": 11,
+          "log_hash": "5fd636a6e2a293ad7083aea0a7876872009d41118d3b568d082e3bddef5f2e55"
+        },
+        {
+          "episode_id": "is-90092c682f69",
+          "n_decisions": 4,
+          "log_hash": "4c44891ca8ff3a86840f160992ed693bba713963ab9884cd78de9e780b791485"
+        },
+        {
+          "episode_id": "is-94fedc111f8b",
+          "n_decisions": 10,
+          "log_hash": "47745ce23932cc5ac51bdcb564be78fb8daa00ba1e3e013b9a62278e88b235f6"
+        },
+        {
+          "episode_id": "is-a81756b409f4",
+          "n_decisions": 4,
+          "log_hash": "c2a694d145d665927114e108c1788d7fc1da09755a4f62d0ece36d08ea3eab7f"
+        },
+        {
+          "episode_id": "is-ab2a8bf6a782",
+          "n_decisions": 11,
+          "log_hash": "42629800572206daf0a367f7cfade735d26a8b24bbe7fc9a3be6c39b4a18ad7a"
+        },
+        {
+          "episode_id": "is-b2031c2d67e9",
+          "n_decisions": 3,
+          "log_hash": "3abceed32a0c1b2220e2b6a5d5ed4e7c80b45d69d1496d3c428f64164f7ec1d2"
+        },
+        {
+          "episode_id": "is-b447c5424d3a",
+          "n_decisions": 8,
+          "log_hash": "d51c729ac876482b7383b6a24d8accabbe4844313163cf89f60cd9c5e224170e"
+        },
+        {
+          "episode_id": "is-bb3f45250183",
+          "n_decisions": 7,
+          "log_hash": "39073a4824487cc295afb45e0cd6c853ef351d3e7a452ddb04ccb6e141dc5bf8"
+        },
+        {
+          "episode_id": "is-ce1d54a378a2",
+          "n_decisions": 8,
+          "log_hash": "a4f45766aab0c2af482bfba19331db4dd371dc43b9ebb4ecb9a44fcd4a191696"
+        },
+        {
+          "episode_id": "is-da6ff45e6aa1",
+          "n_decisions": 13,
+          "log_hash": "a5ba609c86e26fbff17d7d2a1ac0150f52615b8221c14d18f7dd9188b6f5daa9"
+        }
+      ]
+    }
+  ],
+  "all_pass": true
+}

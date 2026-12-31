@@ -94,7 +94,7 @@
 | 语义 | 相对 P0 基座通用能力分数 | MMLU 全量 14042 为主 + GSM8K 抽样 200 为辅（reports/p0_base_baseline.md、p5_semantic_compare.md） | ≥ 0.98×；基座实测 MMLU 68.8%（±0.77pp，macro 70.8%，0.98×≈67.4%）、GSM8K 92.0%（±3.76pp，0.98×≈90.2%）；P5 pilot LoRA 后 MMLU 69.8%（ratio 1.0148）、GSM8K 94.5%（ratio 1.0272），门禁通过（200 条 pilot 不据此声称显著提升） |
 | 训练 | 组内奖励方差非零窗口占比；KL 散度；窗口数 | 训练日志 / P4 预检 reports/p4_precheck_report.md / P4 GRPO reports/p4_grpo_report.md | 非零方差窗口占比 ≥ 20%（SFT 特征头实测 0.3%；采样温度 scale=4 可达 39.6%；均匀策略 99.3%；P4 GRPO scale=4 首 epoch 34.2%→末 epoch 25.3%，KL 0.0085）；KL 上限待定 |
 | 统计 | 样本量；GRPO 组大小 | — | 单次实验 <20 条不下结论；组大小 G ≥ 4（建议 8） |
-| 工程 | 时机头延迟占比、KV 内存 | profiler | 待测（建议时机头延迟占比 ≤ 10%） |
+| 工程 | 时机头延迟占比、KV 内存 | profiler / 本地基准（reports/p6_gate_report.md） | 时机头延迟占比 ≤ 10%（本地 CPU 实测 p50≈0.05ms / p95≈0.11ms，占 P2 TTFT p95 67.2ms 的 ≈0.16% → 通过；建议 4090 复测）；KV 内存待测 |
 
 > 数字来源：2026-12-31 Demo / P2 / P4-precheck 实测；未测项标“待测”。
 | 语音交互 | 打断响应、接话延迟、抢话率、附和适当率、回合准确率 | 模拟用户脚本 + 回放 | 待定 |
@@ -178,6 +178,7 @@
 | Demo 版本 | `demo-v0.2` 完成：含共享 Qwen3-4B 表征时机头结果；Demo 预算记录 `reports/demo_budget.md` 已建、金额待填 |
 | P4 前置校验（2026-12-31） | 事件窗口覆盖 100%；特征头组内非零奖励方差 0.3%（未达 20% 门禁），采样温度 scale=4 可达 39.6%、均匀策略 99.3%；GRPO 需要探索/更不确定初始策略才有效 |
 | 消融/随机子集复测（2026-12-31） | 哈希随机 val 500 episode：完整 partial 共享表征头 macro-F1 0.994 / hold F1 0.984；仅首词 0.981 / 0.948；无 partial 0.807 / 0.475 → 结论复现，但高度依赖 oracle partial text；真实系统需增量 ASR/声学特征（先拿到首词即可恢复大部分） |
+| P6 本地门禁与审计（2027-01-01，CPU） | 审计链抽检 20 episode × 3 策略（规则/SFT 头/GRPO 头）全部通过（IR 有效、两次重放 log_hash 一致、log_hash 可复算、字段/覆盖 0 错）；门禁 8 通过 / 1 部分（打断响应 p95 未记录，p50 43.0ms）/ 1 待测（KV 内存）；时机头本地延迟 p50≈0.05ms / p95≈0.11ms（占 TTFT p95 的 ≈0.16%，通过）；回滚 SOP 见 docs/ROLLBACK.md；语音端到端/让步延迟/4090 复测待 P7–P9 或 GPU 会话 |
 | P5 多教师蒸馏 pilot 结果（2027-01-01，4090） | 教师 DeepSeek=deepseek-chat + Qwen=qwen3.8-max（token-plan 兼容端点）；200 条（对话100/知识50/数学50）。诊断：knowledge 一致率 0.918、math 0.980（Gold 准确率 DeepSeek/Qwen：knowledge 0.940/0.918、math 0.980/1.000），加权开启；**dialogue 字符3-gram 一致率仅 0.060、冲突率 0.940 → 按规则切断加权、退回单教师（DeepSeek）**（该代理指标对开放式回复过严）。LoRA r=16/α=32、200 样本、2 epoch、100 步、202s，ce 0.891、KL 1.590（λ=0.1）。语义门禁：MMLU 69.8% vs 68.8%（ratio 1.0148）、GSM8K 94.5% vs 92.0%（ratio 1.0272）→ 通过；时机头/IR/规则未动。adapter sha256 6f974e70…（存 `.cache`，不入库）。结论：pilot 链路成立、无退化；正式结论需扩量 + 改进对话域兼容性度量 |
 | P5 多教师蒸馏方案（2026-12-31 决策） | 1A 两教师（DeepSeek 对话/指令域 + Qwen 知识/数学域）；2A 教师全走官方标准 API（DeepSeek / DashScope OpenAI 兼容；不接第三方代理）；3A 只蒸语义 decoder 的 LoRA（r=16、α=32、target 7 模块；基座与时机头冻结）；数据=InteractSpeech train 对话 + MMLU validation 知识 + GSM8K train 数学（不用 test 防污染 P0）；pilot 每域 100 条共 200 条；路由→兼容性诊断→动态加权（冲突降权、冲突率>0.5 切断加权退回单教师）；KL 锚定基座必选；脚本与本地 mock/tiny 冒烟完成，待在 4090 跑出结果 |
 | P0 基座通用能力基线（2026-12-31，4090） | Qwen3-4B-Instruct-2507 零样本基线：MMLU 全量 14042 题 68.8%（95% CI ±0.77pp，按学科 macro 70.8%）；GSM8K 200 题 92.0%（95% CI ±3.76pp，max_new=768，截断 6/200，抽数失败 0）；首跑 max_new=256 时 58.5% 且约 6/10 样本截断，提高上限并修正截断计数后重跑作准；语义门禁 0.98× 以 MMLU 为主判据 |

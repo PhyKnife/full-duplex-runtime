@@ -27,7 +27,7 @@
 
 ## 目录
 
-`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`runtime/timing_head/`（轻量时机头）、`replay/`（回放器 CLI 与时间线渲染）、`eval/`（指标）、`tools/`（数据转换与训练脚本）、`train/grpo/`（事件级 GRPO 离线训练）、`tests/`、`data/`（冒烟数据与数据说明）、`reports/`、`docs/`。
+`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`runtime/timing_head/`（轻量时机头）、`replay/`（回放器 CLI 与时间线渲染）、`eval/`（指标）、`audit/`（P6 审计抽检与门禁辅助）、`tools/`（数据转换与训练脚本）、`train/grpo/`（事件级 GRPO 离线训练）、`tests/`、`data/`（冒烟数据与数据说明）、`reports/`、`docs/`。
 
 ## 快速开始
 
@@ -62,6 +62,10 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 ## P5 多教师蒸馏（pilot 已完成，待扩量）
 
 离线多教师蒸馏：DeepSeek（对话域）+ Qwen（知识/数学域，token-plan 兼容端点 / `qwen3.8-max`）→ 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。pilot 200 条已跑通：语义门禁通过（MMLU 69.8% vs 68.8%、GSM8K 94.5% vs 92.0%），对话域因教师冲突率 94% 触发单教师回退；正式结论需扩量。设计见 [docs/P5.md](docs/P5.md)，结果见 [reports/p5_pilot_summary.md](reports/p5_pilot_summary.md)。
+
+## P6 门禁与审计（本地部分已完成）
+
+`bash scripts/run_p6_local.sh` 运行审计链抽检与门禁报告（CPU，约数秒）。审计抽检 20 episode × 3 策略全部通过；门禁 8 通过 / 1 部分 / 1 待测（打断响应 p95 未记录、KV 内存待测）；回滚 SOP 见 [docs/ROLLBACK.md](docs/ROLLBACK.md)，说明见 [docs/P6.md](docs/P6.md)，结果见 [reports/p6_gate_report.md](reports/p6_gate_report.md)。
 
 ## 说明
 
