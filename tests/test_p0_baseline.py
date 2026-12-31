@@ -12,6 +12,7 @@ from tools.run_p0_baseline import (  # noqa: E402
     build_gsm8k_prompt,
     build_mmlu_prompt,
     compare_scores,
+    count_truncated,
     extract_final_number,
     normalize_answer,
     parse_gold_answer,
@@ -70,6 +71,11 @@ class TestP0Baseline(unittest.TestCase):
         self.assertGreater(s["ci95"], 0.0)
         empty = accuracy_stats([])
         self.assertEqual(empty["accuracy"], 0.0)
+
+    def test_count_truncated_ignores_padding(self):
+        rows = [[5, 6, 7], [5, 6, 0], [9, 9, 9]]
+        # 第二个序列在 eos(=0) 前已结束，后续为 padding；不应算截断
+        self.assertEqual(count_truncated(rows, eos_token_id=0), 1)
 
     def test_compare_scores_gate(self):
         base = {"mmlu": {"accuracy": 0.70}, "gsm8k": {"accuracy": 0.80}}

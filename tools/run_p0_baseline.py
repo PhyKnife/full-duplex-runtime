@@ -137,6 +137,11 @@ def same_number(pred: str | None, gold: str) -> bool:
         return str(pred).strip() == str(gold).strip()
 
 
+def count_truncated(rows: list[list[int]], eos_token_id: int) -> int:
+    """生成序列里没有 eos 即视为被 max_new_tokens 截断（padding 不算截断）。"""
+    return sum(1 for row in rows if eos_token_id not in row)
+
+
 def sample_indices(n_total: int, n: int, seed: int = 0) -> list[int]:
     """固定 seed 随机抽 n 题（n<=0 或 n>=n_total 取全量），按原始顺序返回。"""
     if n <= 0 or n >= n_total:
@@ -438,8 +443,7 @@ def eval_gsm8k(model, tokenizer, rows: list[dict], batch_size: int, max_new: int
             correct.append(ok)
             if pred is None:
                 extraction_failures += 1
-            seq_last = int(gen[j, -1]) if gen.shape[1] > 0 else None
-            if gen.shape[1] >= max_new and seq_last != tokenizer.eos_token_id:
+            if tokenizer.eos_token_id not in gen[j].tolist():
                 truncated += 1
             if len(samples) < 10:
                 samples.append({
@@ -563,7 +567,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gsm8k-n", type=int, default=200, help="GSM8K 抽题数；0=全量 1319")
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--gsm8k-batch-size", type=int, default=8)
-    ap.add_argument("--gsm8k-max-new", type=int, default=256)
+    ap.add_argument("--gsm8k-max-new", type=int, default=768)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--data-dir", default=str(ROOT / ".cache" / "p0_data"))
     ap.add_argument("--skip-mmlu", action="store_true")
@@ -572,6 +576,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="某一轴数据下载失败时跳过该轴继续（报告会标注缺失）")
     ap.add_argument("--resume", action="store_true",
                     help="复用已有 --metrics 中已完成的轴，只补跑缺失轴")
+    ap.add_argument("--redo-axis", default="",
+                    help="与 --resume 配合：忽略已有结果并重跑指定轴（逗号分隔，如 gsm8k）")
     ap.add_argument("--compare", default="", help="基线 metrics JSON，用于 ≥0.98× 语义门禁比较")
     ap.add_argument("--report", default=str(ROOT / "reports" / "p0_base_baseline.md"))
     ap.add_argument("--metrics", default=str(ROOT / "reports" / "p0_base_baseline_metrics.json"))
@@ -588,6 +594,10 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("--resume 的 metrics 模型名不一致：%s vs %s" % (
                 resume.get("model_name"), Path(args.model).name))
         print("resume：已有轴 %s" % list(resume.get("scores", {}).keys()), flush=True)
+    for axis in [a.strip() for a in args.redo_axis.split(",") if a.strip()]:
+        resume.get("scores", {}).pop(axis, None)
+        resume.get("datasets", {}).pop(axis, None)
+        print("redo axis：%s（忽略已有结果，将重跑）" % axis, flush=True)
     done_axes = set(resume.get("scores", {}).keys())
     rows_mmlu = None
     rows_gsm = None

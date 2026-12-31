@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # P0 基座通用能力基线（GPU；MMLU 全量 + GSM8K 抽样，约 15-40 分钟）
 # 环境变量：MMLU_N=0（0=全量 14042） GSM8K_N=200（0=全量 1319）
-#           BATCH_SIZE=8 GSM8K_BATCH_SIZE=8 GSM8K_MAX_NEW=256
-#           MODEL_DIR=...  TAG=after-lora（可选）  COMPARE=reports/p0_base_baseline_metrics.json（微调后对照）
+#           BATCH_SIZE=8 GSM8K_BATCH_SIZE=8 GSM8K_MAX_NEW=768
+#           MODEL_DIR=...  COMPARE=reports/p0_base_baseline_metrics.json（微调后对照）
+#           续跑：bash scripts/run_p0_baseline.sh --resume --redo-axis gsm8k
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -18,7 +19,7 @@ MMLU_N="${MMLU_N:-0}"
 GSM8K_N="${GSM8K_N:-200}"
 BATCH_SIZE="${BATCH_SIZE:-8}"
 GSM8K_BATCH_SIZE="${GSM8K_BATCH_SIZE:-8}"
-GSM8K_MAX_NEW="${GSM8K_MAX_NEW:-256}"
+GSM8K_MAX_NEW="${GSM8K_MAX_NEW:-768}"
 REPORT="${REPORT:-$ROOT/reports/p0_base_baseline.md}"
 METRICS="${METRICS:-$ROOT/reports/p0_base_baseline_metrics.json}"
 
