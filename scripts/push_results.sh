@@ -15,7 +15,7 @@ if [ -z "$(git config user.email || true)" ]; then git config user.email "franka
 echo "== 同步远端 =="
 git pull --rebase --autostash origin main || { echo "git pull 失败：检查网络/SSH（ssh -T git@github.com）" >&2; exit 1; }
 
-git add -A reports runtime/timing_head
+git add -A reports runtime/timing_head runtime/kv
 if git diff --cached --quiet; then
   echo "没有需要提交的新结果（reports/ runtime/timing_head/ 无变化）"
   exit 0

@@ -112,6 +112,21 @@ bash scripts/run_backbone_head.sh
 3. `tools/train_backbone_head.py`：CPU 训练逻辑回归 + 温度校准，并在同一批 val 决策点上对比规则基线、特征时机头。输出 `reports/backbone_head_report.md`。
 
 注意：抽取耗时与 `TRAIN_EPS/VAL_EPS` 线性相关，2000/1000 约 15–30 分钟（RTX 4090）；全量 4.7 万 episode 会非常久，demo 不必跑全量。
+
+## 5.2 P2 流式解码与 KV Cache 打断实验
+
+```bash
+bash scripts/run_streaming_demo.sh
+bash scripts/push_results.sh
+```
+
+脚本用 Qwen3-4B-Instruct-2507 对 InteractSpeech val 中 `ready_to_speak/speak` 的决策构造对话 prompt，测量：
+
+1. 单条流式解码：prefill、TTFT（prefill+首 token）、decode 每 token 延迟与总吞吐；
+2. 分块预填充（chunked prefill）与整段 prefill 的耗时对比和首 token 一致性；
+3. 打断回滚：生成到 60% 后在最后一个完整句子处截断 KV Cache，丢弃未完成半句，拼接打断段继续生成；与全量重算基线逐 token 对比匹配率，并比较耗时。
+
+产出 `reports/p2_streaming_report.md`、`p2_streaming_metrics.json`、`p2_streaming_samples.json`。可调：`N_PROMPTS=40 MAX_NEW_TOKENS=64 bash scripts/run_streaming_demo.sh`。
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）
