@@ -28,7 +28,7 @@
 - 无可用 GPU（nvidia-smi 报 NVML blocked），训练算力待租用后再决策。
 - 文件沙箱 workspace-write + bwrap 0.6.1（enforcement full）；工作区外只读。
 - Python 依赖请装在工作区内虚拟环境 `.venv/`（不要系统级 pip install）。
-- 工作区根：/home/frankli/dsh-workspace；计划文档：docs/PLAN.md。
+- 仓库根目录即工作区根目录；计划文档：docs/PLAN.md。
 
 ## 建议目录（实施后）
 
