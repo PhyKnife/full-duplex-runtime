@@ -96,6 +96,22 @@ bash scripts/setup_gpu_env.sh
 # 只检查不装：SKIP_TORCH=1 bash scripts/setup_gpu_env.sh
 ```
 
+## 5.1 共享 backbone 时机头（Qwen3-4B-Instruct-2507）
+
+基座选型（2026-12-31）：**Qwen3-4B-Instruct-2507**（Apache-2.0，标准 dense + GQA，方便 KV Cache 截断/回滚；4B bf16 约 8GB，RTX 4090 24GB 可推理+LoRA；2507 版默认非思考模式，低延迟）。不建议首个 KV 实验用 Qwen3.5（hybrid Gated DeltaNet + 视觉编码器）。
+
+```bash
+bash scripts/run_backbone_head.sh
+# 调整样本量：TRAIN_EPS=5000 VAL_EPS=2000 bash scripts/run_backbone_head.sh
+```
+
+该脚本依次：
+
+1. `scripts/download_model.sh`：下载到 `.cache/models/Qwen3-4B-Instruct-2507`，先 huggingface.co，失败回退 hf-mirror。
+2. `tools/extract_backbone_features.py`：把决策点转成 prompt，用共享 backbone 取最后一层最后 token 的 hidden（2560 维），连同可观测时序特征存成 npz。只使用可观测信息（不含 requires_response/user_cue 等标注字段）。
+3. `tools/train_backbone_head.py`：CPU 训练逻辑回归 + 温度校准，并在同一批 val 决策点上对比规则基线、特征时机头。输出 `reports/backbone_head_report.md`。
+
+注意：抽取耗时与 `TRAIN_EPS/VAL_EPS` 线性相关，2000/1000 约 15–30 分钟（RTX 4090）；全量 4.7 万 episode 会非常久，demo 不必跑全量。
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）
