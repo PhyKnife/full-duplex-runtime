@@ -51,6 +51,10 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 `bash scripts/run_p4_grpo.sh` 在特征时机头上做事件级 GRPO（G=8、采样温度 scale=4、FCDR 显式时间边沿奖励、KL 锚定 SFT）。实测 val macro-F1 0.9949 / hold F1 0.9857，略低于 SFT 0.9959 / 0.9883，未达显著提升，默认仍用 SFT 头。详见 [reports/p4_grpo_report.md](reports/p4_grpo_report.md)、[docs/P4.md](docs/P4.md)。
 
+## P0 基座通用能力基线（GPU）
+
+`bash scripts/run_p0_baseline.sh` 测 `Qwen3-4B-Instruct-2507` 的 MMLU（全量 14042）与 GSM8K（抽样 200）基线，用于微调后的灾难性遗忘对照（语义门禁 ≥0.98×）。设计见 [docs/P0.md](docs/P0.md)。
+
 租用成本记录见 [reports/demo_budget.md](reports/demo_budget.md)（金额待填）。
 
 版本 tag：`demo-v0.1`、`demo-v0.2`。

@@ -1,19 +1,19 @@
 # 云主机接手清单（给 4090 主机上的 AI agent）
 
 > 用途：你人在本地，让租用主机上的 DSH/agent 接手跑脚本。当前状态（截至 2026-12-31）：
-> Demo v0.2 已完成并打 tag；P2 流式解码/KV 打断脚本已写好（commit 446356b），**尚未在 GPU 上运行出报告**。
->（更新）P2 v2 结果已回传；P4 前置校验（CPU）已完成：窗口覆盖 100%、特征头组内非零方差 0.3%（未达 20% 门禁，采样温度 scale=4 可达 39.6%）；下一步 GPU 任务是消融+随机子集复测：`bash scripts/run_ablation.sh`。
+> Demo v0.2、P2 流式/KV 打断、消融复测、P4 前置校验、P4 事件级 GRPO（CPU，无增益，默认保留 SFT 头）均已完成。
+> **下一步 GPU 任务：P0 基座通用能力基线**（MMLU 全量 + GSM8K 抽样），用于 P5 蒸馏/后续 LoRA 的灾难性遗忘对照：`bash scripts/run_p0_baseline.sh`。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 
 ```
 你是运行在租用 4090 主机上的开发 agent，工作目录是 /root/full-duplex-runtime。
 先读 AGENTS.md、docs/PLAN.md、docs/DEMO.md、docs/RUN_ON_REMOTE.md、docs/IR_v0.1.md、data/README.md。
-当前状态：Demo v0.2 已完成；P2 脚本已就绪但未在 GPU 上跑过。
+当前状态：Demo v0.2、P2、P4 前置校验、消融复测、P4 GRPO（CPU）均已完成；下一步是 P0 基座通用能力基线。
 现在只做这一件事：先确认 GPU 可用（nvidia-smi、python3 -c "import torch; print(torch.cuda.is_available())"），
-然后运行 bash scripts/run_streaming_demo.sh；若因库 API 报错，先定位并最小修改修复，再重试。
-跑通后运行 bash scripts/push_results.sh，把 reports/p2_streaming_report.md 的摘要打印出来。
-不要重复跑已经完成的 backbone 抽取、不要重装环境、不要重训练已有模型；
+然后运行 bash scripts/run_p0_baseline.sh（先 git pull）；若因库 API 报错，先定位并最小修改修复，再重试。
+跑通后运行 bash scripts/push_results.sh，把 reports/p0_base_baseline.md 的摘要打印出来。
+不要重复跑已经完成的 backbone/P2/消融、不要重装环境、不要重训练已有模型；
 遇到阻塞先报告错误与你的判断，不要空转。
 ```
 

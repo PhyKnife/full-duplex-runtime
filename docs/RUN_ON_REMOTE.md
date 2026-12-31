@@ -179,6 +179,16 @@ bash scripts/push_results.sh
 
 产出 `reports/p4_grpo_report.md`、`p4_grpo_metrics.json` 与 `runtime/timing_head/weights_grpo_v0.1.json`；SFT 头 `weights_v0.1.json` 不被覆盖。设计见 `docs/P4.md`。
 
+## 5.5 P0 基座通用能力基线（GPU，约 15–40 分钟）
+
+```bash
+cd /root/full-duplex-runtime && git pull
+bash scripts/run_p0_baseline.sh   # MMLU 全量 14042 题 + GSM8K 抽 200 题
+bash scripts/push_results.sh
+```
+
+用途：微调前记录 `Qwen3-4B-Instruct-2507` 的通用能力基线，供 P5 蒸馏 / LoRA 后的灾难性遗忘对照（语义门禁 ≥0.98×）。输出 `reports/p0_base_baseline.md`、`reports/p0_base_baseline_metrics.json`；数据下载到 `.cache/p0_data/`（不入库）。可调：`MMLU_N=0`（0=全量）、`GSM8K_N=200`（0=全量 1319）、`BATCH_SIZE`、`GSM8K_MAX_NEW`。微调后对照：`COMPARE=reports/p0_base_baseline_metrics.json REPORT=reports/p5_semantic_compare.md METRICS=reports/p5_semantic_compare_metrics.json bash scripts/run_p0_baseline.sh`。设计见 `docs/P0.md`。
+
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）
