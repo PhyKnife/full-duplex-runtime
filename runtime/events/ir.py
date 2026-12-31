@@ -191,17 +191,38 @@ def episode_hash(ep: Any) -> str:
     return hashlib.sha256(canonical_json(ep).encode("utf-8")).hexdigest()
 
 
-def user_speech_intervals(ep: dict[str, Any]) -> list[tuple[int, int]]:
-    """用户正在说话的区间（合并重叠后排序）。"""
-    raw = sorted(
-        (int(ev["t_start_ms"]), int(ev["t_end_ms"]))
-        for ev in ep["events"]
-        if ev.get("actor") == "user"
-    )
+def _merge_intervals(pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     merged: list[tuple[int, int]] = []
-    for s, e in raw:
+    for s, e in sorted(pairs):
         if merged and s <= merged[-1][1]:
             merged[-1] = (merged[-1][0], max(merged[-1][1], e))
         else:
             merged.append((s, e))
     return merged
+
+
+def actor_intervals(
+    ep: dict[str, Any], actor: str, kinds: tuple[str, ...] | None = None
+) -> list[tuple[int, int]]:
+    """某个说话方在指定事件类型下的说话区间（合并重叠后排序）。"""
+    raw = [
+        (int(ev["t_start_ms"]), int(ev["t_end_ms"]))
+        for ev in ep["events"]
+        if ev.get("actor") == actor and (kinds is None or ev.get("kind") in kinds)
+    ]
+    return _merge_intervals(raw)
+
+
+def user_speech_intervals(ep: dict[str, Any]) -> list[tuple[int, int]]:
+    """用户正在发声的所有区间（含附和）。"""
+    return actor_intervals(ep, "user")
+
+
+def user_bargein_intervals(ep: dict[str, Any]) -> list[tuple[int, int]]:
+    """会抢占话轮的用户语音区间：speech 与 interruption；附和不算打断。"""
+    return actor_intervals(ep, "user", kinds=("speech", "interruption"))
+
+
+def agent_speech_intervals(ep: dict[str, Any]) -> list[tuple[int, int]]:
+    """代理正在发声的区间（用于判断说话是否结束）。"""
+    return actor_intervals(ep, "agent")

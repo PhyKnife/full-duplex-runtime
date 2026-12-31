@@ -188,6 +188,9 @@
               "last_user_text": {
                 "type": "string"
               },
+              "user_partial_text": {
+                "type": "string"
+              },
               "last_agent_text": {
                 "type": "string"
               }

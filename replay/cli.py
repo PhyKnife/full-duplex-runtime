@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from eval.metrics import classification_metrics, interrupt_stats
-from replay.engine import replay_all
+from replay.engine import replay_all, replay_episode
+from replay.render import render_episode
 from runtime.events.ir import ACTIONS, IRError, load_jsonl, validate_episode
 from runtime.fsm.rule_fsm import RulePolicy
 
@@ -54,9 +55,12 @@ def build_report(episodes: list[dict[str, Any]], results: list[dict[str, Any]]) 
     m = classification_metrics(golds, preds, labels=ACTIONS)
     ist = interrupt_stats(golds, preds)
     lines: list[str] = []
-    lines.append("# Demo 回放报告（规则基线 " + results[0]["policy"] + "）")
+    src = episodes[0].get("source") or {}
+    lines.append("# 回放报告（" + results[0]["policy"] + "）")
     lines.append("")
-    lines.append("> 数据：合成冒烟数据（synthetic-seed），仅验证管线，不能用于任何结论。")
+    lines.append("> 数据：%s；license：%s" % (src.get("dataset"), src.get("license")))
+    if src.get("note"):
+        lines.append("> 说明：%s" % src.get("note"))
     lines.append("")
     lines.append("## 概览")
     lines.append("")
@@ -90,14 +94,18 @@ def build_report(episodes: list[dict[str, Any]], results: list[dict[str, Any]]) 
     lines.append("")
     lines.append("| episode | log_hash |")
     lines.append("|---|---|")
-    for res in results:
+    shown = results if len(results) <= 20 else results[:10]
+    for res in shown:
         lines.append("| " + res["episode_id"] + " | " + res["log_hash"] + " |")
+    if len(results) > len(shown):
+        lines.append("")
+        lines.append("> 共 %d 个 episode，仅展示前 %d 个 hash；完整日志见回放日志文件。" % (len(results), len(shown)))
     lines.append("")
     lines.append("## 假设判定")
     lines.append("")
     lines.append("- H1（事件 IR 可定义、字段校验）：校验通过。")
-    lines.append("- H2（时机决策优于规则基线）：Demo 数据为合成冒烟数据，尚不能判定；待公开数据集与时机头。")
-    lines.append("- H3（可审计、可复现）：每次决策含事件时间、置信度、动作、延迟预算、IR 版本；log_hash 可复算。")
+    lines.append("- H2（时机决策优于规则基线）：本报告为该策略的结果；与时机头对比见 reports/interactspeech_val_comparison.md。")
+    lines.append("- H3（可审计、可复现）：每次决策含事件时间、状态、置信度、动作、延迟预算、IR 版本；log_hash 可复算。")
     lines.append("")
     return chr(10).join(lines)
 
@@ -122,6 +130,34 @@ def cmd_replay(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_show(args: argparse.Namespace) -> int:
+    try:
+        episodes = load_jsonl(args.ir)
+    except IRError as exc:
+        print("校验失败: " + str(exc), file=sys.stderr)
+        return 1
+    episode = episodes[0]
+    if args.episode:
+        matches = [e for e in episodes if e["episode_id"] == args.episode]
+        if not matches:
+            print("未找到 episode: " + args.episode, file=sys.stderr)
+            return 1
+        episode = matches[0]
+    if args.policy == "head":
+        if not args.weights:
+            print("--policy head 需要 --weights", file=sys.stderr)
+            return 1
+        from runtime.timing_head.model import TimingHead
+        from runtime.timing_head.policy import HeadPolicy
+
+        policy: Any = HeadPolicy(TimingHead.load(args.weights))
+    else:
+        policy = RulePolicy()
+    result = replay_episode(episode, policy)
+    print(render_episode(episode, result), end="")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m replay.cli", description="事件 IR 回放与评测 CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -133,6 +169,12 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--out-log", default=None)
     p_rep.add_argument("--report", default=None)
     p_rep.set_defaults(func=cmd_replay)
+    p_show = sub.add_parser("show", help="渲染单个 episode 的时间线")
+    p_show.add_argument("--ir", required=True)
+    p_show.add_argument("--episode", default=None)
+    p_show.add_argument("--policy", choices=["rule", "head"], default="rule")
+    p_show.add_argument("--weights", default=None)
+    p_show.set_defaults(func=cmd_show)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

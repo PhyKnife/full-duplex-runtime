@@ -4,3 +4,6 @@ __pycache__/
 .cache/
 outputs/
 *.log
+data/derived/
+reports/interactspeech_*_log.jsonl
+

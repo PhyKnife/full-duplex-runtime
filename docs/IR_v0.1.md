@@ -73,14 +73,16 @@
 | requires_response | 是 | 语义上是否需要代理回应 |
 | user_cue | 否 | none / pause / backchannel_cue / long_monologue |
 | last_user_text, last_agent_text | 否 | 语义上下文文本 |
+| user_partial_text | 否 | 用户当前话轮的部分转录（用于区分附和/打断等语义信号） |
 
 ## 状态转移（规则版 v0.1，同源）
 
 实现在 `runtime/fsm/rule_fsm.py`，被回放、训练（生成事件窗口）与运行时共用。
 
-- 进入决策点前归一化：用户在说话时 `silence/ready_to_speak → listening`；用户说完且在接话窗口内 → `ready_to_speak`；超出窗口 → `silence`；代理在说话且用户开口 → `interrupted`；`yielding/backchannel 结束 → listening 或 ready_to_speak`。
-- `speaking + 用户说话 → interrupted`；规则在 interrupted 选 hold → yielding → listening（让出话轮）。
-- 规则默认 `allow_interrupt = false`：不确定时继续听/让出话轮，避免抢话。
+- 进入决策点前归一化（可多步）：用户在说话时 `silence/ready_to_speak → listening`；用户说完且在接话窗口内 → `ready_to_speak`；超出窗口 → `silence`；代理还在说话 → 保持 `speaking`（用户开口不等于自动打断）；代理说话结束 → `listening/ready_to_speak/silence`；`interrupted → yielding → listening`。
+- 用户开口（附和或打断）时，决策点在 `speaking` 状态：时机头判断 `speak`（继续说话，例如用户只是附和）还是 `hold`（让出话轮，用户打断）。`hold` 进入 `interrupted` → `yielding` → `listening`。
+- 附和与打断不能只靠“用户是否在说话”区分，需要语义/声学信号；IR 提供 `user_partial_text` 等字段。
+- 规则默认 `allow_interrupt = false`：不主动打断用户；面对用户打断时规则只会继续 `speak`（这是基线的主要缺口）。
 - 附和受最短用户说话时长与冷却时间约束。
 
 ## 校验与回放

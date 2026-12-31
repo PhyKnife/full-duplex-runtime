@@ -5,7 +5,12 @@ import hashlib
 import json
 from typing import Any
 
-from runtime.events.ir import IR_VERSION, user_speech_intervals
+from runtime.events.ir import (
+    IR_VERSION,
+    agent_speech_intervals,
+    user_bargein_intervals,
+    user_speech_intervals,
+)
 from runtime.fsm.rule_fsm import RuleConfig, apply_action, normalize_state
 
 
@@ -14,7 +19,7 @@ def canonical_hash(obj: Any) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def _user_speaking_at(intervals: list[tuple[int, int]], t_ms: int) -> bool:
+def _speaking_at(intervals: list[tuple[int, int]], t_ms: int) -> bool:
     return any(s <= t_ms < e for s, e in intervals)
 
 
@@ -27,20 +32,30 @@ def replay_episode(episode: dict[str, Any], policy: Any, config: RuleConfig | No
     """按决策点时间顺序重放一个 episode。策略对象需提供 name 与 decide(...)。"""
     cfg = config or RuleConfig()
     intervals = user_speech_intervals(episode)
+    bargein = user_bargein_intervals(episode)
+    agent_intervals = agent_speech_intervals(episode)
     state = "silence"
     history: list[dict[str, Any]] = []
     decisions: list[dict[str, Any]] = []
     for dp in sorted(episode["decision_points"], key=lambda d: (d["t_ms"], d["decision_id"])):
         t = int(dp["t_ms"])
-        user_speaking = _user_speaking_at(intervals, t)
+        user_speaking = _speaking_at(intervals, t)
+        user_bargein = _speaking_at(bargein, t)
+        agent_speaking = _speaking_at(agent_intervals, t)
         last_end = _last_user_end_before(intervals, t)
-        state = normalize_state(
-            state,
-            t_ms=t,
-            user_speaking=user_speaking,
-            last_user_end_ms=last_end,
-            ready_window_ms=cfg.ready_window_ms,
-        )
+        for _ in range(3):
+            nxt = normalize_state(
+                state,
+                t_ms=t,
+                user_speaking=user_speaking,
+                last_user_end_ms=last_end,
+                ready_window_ms=cfg.ready_window_ms,
+                user_bargein=user_bargein,
+                agent_speaking=agent_speaking,
+            )
+            if nxt == state:
+                break
+            state = nxt
         state_before = state
         action, confidence = policy.decide(
             state=state_before,
@@ -48,7 +63,9 @@ def replay_episode(episode: dict[str, Any], policy: Any, config: RuleConfig | No
             t_ms=t,
             history=history,
         )
-        next_state = apply_action(state_before, action, user_speaking=user_speaking)
+        next_state = apply_action(
+            state_before, action, user_speaking=user_speaking, user_bargein=user_bargein
+        )
         log = {
             "decision_id": dp["decision_id"],
             "t_ms": t,

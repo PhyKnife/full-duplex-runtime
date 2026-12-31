@@ -46,18 +46,22 @@ def normalize_state(
     user_speaking: bool,
     last_user_end_ms: int | None,
     ready_window_ms: int,
+    user_bargein: bool | None = None,
+    agent_speaking: bool = True,
 ) -> str:
     """在决策时刻把状态归一化（考虑用户是否在说话、是否在接话窗口内）。"""
+    if user_bargein is None:
+        user_bargein = user_speaking
     in_ready = _in_ready(t_ms, last_user_end_ms, ready_window_ms)
     if state == "speaking":
-        return "interrupted" if user_speaking else "speaking"
-    if state == "interrupted":
-        if user_speaking:
-            return "interrupted"
-        return "ready_to_speak" if in_ready else "silence"
-    if state == "yielding":
+        if agent_speaking:
+            return "speaking"
         if user_speaking:
             return "listening"
+        return "ready_to_speak" if in_ready else "silence"
+    if state in ("interrupted", "yielding"):
+        if user_speaking:
+            return "yielding" if state == "interrupted" else "listening"
         return "ready_to_speak" if in_ready else "silence"
     if state in ("silence", "listening", "backchannel"):
         if user_speaking:
@@ -70,8 +74,12 @@ def normalize_state(
     return state
 
 
-def apply_action(state: str, action: str, *, user_speaking: bool) -> str:
+def apply_action(
+    state: str, action: str, *, user_speaking: bool, user_bargein: bool | None = None
+) -> str:
     """应用动作并返回下一状态。"""
+    if user_bargein is None:
+        user_bargein = user_speaking
     if state == "interrupted":
         if action in ("hold", "continue_listen"):
             return "yielding"
@@ -80,7 +88,7 @@ def apply_action(state: str, action: str, *, user_speaking: bool) -> str:
         return "listening" if user_speaking else "silence"
     if state == "speaking":
         if action in ("hold", "continue_listen"):
-            return "yielding" if user_speaking else "silence"
+            return "interrupted" if user_bargein else "silence"
         return "speaking"
     if state == "listening":
         if action == "backchannel":

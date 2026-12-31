@@ -2,7 +2,7 @@
 
 全双工对话/交互系统的解码运行时。定位是 **流式语义解码 + 事件级时机决策 + 双流调度**，不是纯音视频生成系统。
 
-当前处于**验证型 Demo 实施阶段**（详见 [docs/PLAN.md](docs/PLAN.md) §11）；计划见 [docs/PLAN.md](docs/PLAN.md)。
+当前处于**验证型 Demo 阶段**（详见 [docs/DEMO.md](docs/DEMO.md)、[docs/PLAN.md](docs/PLAN.md)）。
 
 ## 核心思路
 
@@ -27,19 +27,25 @@
 
 ## 目录
 
-`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`replay/`（回放器 CLI）、`eval/`（指标）、`tests/`（单元测试）、`data/seed/`（合成冒烟数据）、`reports/`（回放报告与日志）、`docs/`（计划与 IR 说明）。后续：`runtime/timing_head/`、`runtime/kv/`、`train/`、`audit/`。
+`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`runtime/timing_head/`（轻量时机头）、`replay/`（回放器 CLI 与时间线渲染）、`eval/`（指标）、`tools/`（数据转换与训练脚本）、`tests/`、`data/`（冒烟数据与数据说明）、`reports/`、`docs/`。
 
-## Demo 快速开始
+## 快速开始
 
 ```bash
+python3 -m unittest discover -s tests -t .
 python3 -m replay.cli validate --ir data/seed/episodes.jsonl
 python3 -m replay.cli replay --ir data/seed/episodes.jsonl --out-log reports/replay_log.jsonl --report reports/demo_report.md
-python3 -m unittest discover -s tests -t . -v
+python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-bargein-002 --policy rule
 ```
 
-事件 IR 定义见 [docs/IR_v0.1.md](docs/IR_v0.1.md)。
+公开数据集（1f/interactspeech）的下载、转换、训练时机头与对比报告步骤见 [data/README.md](data/README.md) 与 [docs/DEMO.md](docs/DEMO.md)。
+
+## Demo 结果摘要（InteractSpeech val）
+
+规则基线 accuracy 96.7% / macro-F1 0.657；轻量时机头 accuracy 99.2% / macro-F1 0.980（hold F1 0.955）。详见 [reports/interactspeech_val_comparison.md](reports/interactspeech_val_comparison.md)。
 
 ## 说明
 
 - 工作区指引见 [AGENTS.md](AGENTS.md)。
-- 当前 `data/seed/` 是合成冒烟数据，仅用于验证管线，不能用于任何结论。
+- 事件 IR 定义见 [docs/IR_v0.1.md](docs/IR_v0.1.md)。
+- `data/seed/` 是合成冒烟数据，仅用于验证管线，不能用于任何结论；公开数据集派生数据不入库（许可证未声明）。

@@ -26,11 +26,11 @@ class TestReplay(unittest.TestCase):
         res = replay_episode(self.eps[1], RulePolicy())
         self.assertEqual(
             [d["state_before"] for d in res["decisions"]],
-            ["listening", "ready_to_speak", "interrupted", "listening", "ready_to_speak"],
+            ["listening", "ready_to_speak", "speaking", "listening", "ready_to_speak"],
         )
         self.assertEqual(
             [d["action"] for d in res["decisions"]],
-            ["continue_listen", "speak", "hold", "continue_listen", "speak"],
+            ["continue_listen", "speak", "speak", "continue_listen", "speak"],
         )
 
     def test_episode3_no_response_hold(self):
@@ -55,12 +55,12 @@ class TestReplay(unittest.TestCase):
         preds = [d["action"] for r in results for d in r["decisions"]]
         m = classification_metrics(golds, preds)
         self.assertEqual(m["n"], 13)
-        self.assertAlmostEqual(m["accuracy"], 12 / 13, places=6)
+        self.assertAlmostEqual(m["accuracy"], 11 / 13, places=6)
         ist = interrupt_stats(golds, preds)
         self.assertEqual(ist["gold_interrupts"], 1)
         self.assertEqual(ist["false_interrupt_rate"], 0.0)
         rep = build_report(self.eps, results)
-        self.assertIn("Demo 回放报告", rep)
+        self.assertIn("回放报告", rep)
         self.assertIn("H1", rep)
 
 
