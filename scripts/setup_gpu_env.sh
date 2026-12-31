@@ -7,10 +7,10 @@ cd "$ROOT"
 VENDOR="$ROOT/.cache/vendor"
 
 echo "== GPU 检查 =="
-if command -v nvidia-smi >/dev/null 2>&1; then
-  nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null || nvidia-smi | head -15
+if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+  nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null || true
 else
-  echo "未找到 nvidia-smi：当前可能是 CPU 环境"
+  echo "nvidia-smi 不可用（无 GPU 或驱动受限）"
 fi
 echo "python: $(python3 --version 2>&1)"
 
