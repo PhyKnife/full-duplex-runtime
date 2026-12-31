@@ -2,18 +2,20 @@
 
 > 用途：你人在本地，让租用主机上的 DSH/agent 接手跑脚本。当前状态（截至 2026-12-31）：
 > Demo v0.2、P2 流式/KV 打断、消融复测、P4 前置校验、P4 事件级 GRPO（CPU，无增益，默认保留 SFT 头）均已完成。
-> **P0 基座通用能力基线已完成**（MMLU 68.8% / GSM8K 92.0%，reports/p0_base_baseline.md）。下一步 GPU 任务是 P5 多教师蒸馏，开工前需先定教师集合/领域划分/路由（不能简单平均；只允许 AI Studio / Vertex 标准 API 或本地教师）。
+> **P0 基座通用能力基线已完成**（MMLU 68.8% / GSM8K 92.0%，reports/p0_base_baseline.md）。
+> **下一步 GPU 任务：P5 多教师蒸馏 pilot**（DeepSeek + Qwen 标准 API 教师；pilot 200 条），脚本已就绪：先在主机终端 `read -s` 导出 `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY`，再 `bash scripts/run_p5_pilot.sh` 并 `bash scripts/push_results.sh`。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 
 ```
 你是运行在租用 4090 主机上的开发 agent，工作目录是 /root/full-duplex-runtime。
 先读 AGENTS.md、docs/PLAN.md、docs/DEMO.md、docs/RUN_ON_REMOTE.md、docs/IR_v0.1.md、data/README.md。
-当前状态：Demo v0.2、P2、P4 前置校验、消融复测、P4 GRPO（CPU）均已完成；下一步是 P0 基座通用能力基线。
+当前状态：Demo v0.2、P2、P3、P4、P0 基座基线（MMLU 68.8% / GSM8K 92.0%）均已完成；下一步是 P5 多教师蒸馏 pilot。
 现在只做这一件事：先确认 GPU 可用（nvidia-smi、python3 -c "import torch; print(torch.cuda.is_available())"），
-然后运行 bash scripts/run_p0_baseline.sh（先 git pull）；若因库 API 报错，先定位并最小修改修复，再重试。
-跑通后运行 bash scripts/push_results.sh，把 reports/p0_base_baseline.md 的摘要打印出来。
-不要重复跑已经完成的 backbone/P2/消融、不要重装环境、不要重训练已有模型；
+并确认当前 shell 已有环境变量 DEEPSEEK_API_KEY、DASHSCOPE_API_KEY（没有就让用户在终端 read -s 输入；不要把 key 打印/写进任何文件）；
+然后 git pull 并运行 bash scripts/run_p5_pilot.sh；若因库 API 报错，先定位并最小修改修复，再重试。
+跑通后运行 bash scripts/push_results.sh，把 reports/p5_pilot_summary.md 的摘要打印出来。
+不要重跑已经完成的 backbone/P2/消融/P0 基线、不要重装环境、不要重训练已有模型；
 遇到阻塞先报告错误与你的判断，不要空转。
 ```
 

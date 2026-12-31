@@ -59,6 +59,10 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 版本 tag：`demo-v0.1`、`demo-v0.2`。
 
+## P5 多教师蒸馏（pilot，待上机）
+
+离线多教师蒸馏：DeepSeek（对话域）+ Qwen/DashScope（知识/数学域）→ 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。pilot 200 条。设计见 [docs/P5.md](docs/P5.md)，脚本 `bash scripts/run_p5_pilot.sh`（需在主机环境变量提供 `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY`）。
+
 ## 说明
 
 - 工作区指引见 [AGENTS.md](AGENTS.md)。

@@ -307,7 +307,8 @@ def ensure_gsm8k(data_dir: Path) -> tuple[list[dict], dict]:
 # ---------------------------------------------------------------------------
 
 
-def load_model(model_path: str, dtype_name: str, device_arg: str, allow_cpu: bool):
+def load_model(model_path: str, dtype_name: str, device_arg: str, allow_cpu: bool,
+               lora_adapter: str = ""):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -321,6 +322,10 @@ def load_model(model_path: str, dtype_name: str, device_arg: str, allow_cpu: boo
         model = AutoModelForCausalLM.from_pretrained(model_path, dtype=dtype)
     except TypeError:
         model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=dtype)
+    if lora_adapter:
+        from train.p5.lora import load_adapter
+        load_adapter(model, lora_adapter)
+        print("loaded LoRA adapter:", lora_adapter, flush=True)
     if device_arg == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
     else:
@@ -485,7 +490,10 @@ def write_report(args, metrics: dict) -> None:
     lines.append("")
     lines.append("| 项 | 值 |")
     lines.append("|---|---|")
-    lines.append("| 模型 | %s |" % metrics.get("model_name", metrics.get("model")))
+    lines.append("| 模型 | %s%s |" % (
+        metrics.get("model_name", metrics.get("model")),
+        (" + LoRA adapter（sha256 %s…）" % (metrics.get("lora_adapter_sha256") or "")[:16])
+        if metrics.get("lora_adapter") else ""))
     lines.append("| 设备 / dtype | %s / %s%s |" % (
         metrics.get("device"), metrics.get("dtype"),
         ("（%s）" % metrics["gpu"]) if metrics.get("gpu") else ""))
@@ -579,6 +587,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--redo-axis", default="",
                     help="与 --resume 配合：忽略已有结果并重跑指定轴（逗号分隔，如 gsm8k）")
     ap.add_argument("--compare", default="", help="基线 metrics JSON，用于 ≥0.98× 语义门禁比较")
+    ap.add_argument("--lora-adapter", default="", help="可选：P5 LoRA adapter 路径（base 权重不改）")
     ap.add_argument("--report", default=str(ROOT / "reports" / "p0_base_baseline.md"))
     ap.add_argument("--metrics", default=str(ROOT / "reports" / "p0_base_baseline_metrics.json"))
     args = ap.parse_args(argv)
@@ -620,7 +629,7 @@ def main(argv: list[str] | None = None) -> int:
     device_for_load = args.device
     gpu = ""
     model, tokenizer, device, gpu, torch = load_model(
-        args.model, args.dtype, device_for_load, args.allow_cpu)
+        args.model, args.dtype, device_for_load, args.allow_cpu, args.lora_adapter)
     print("模型已加载: device=%s gpu=%s dtype=%s" % (device, gpu, args.dtype), flush=True)
 
     metrics: dict = {
@@ -638,6 +647,11 @@ def main(argv: list[str] | None = None) -> int:
         "datasets": {**resume.get("datasets", {}), **datasets},
         "scores": dict(resume.get("scores", {})),
         "limits": {"mmlu_n": args.mmlu_n, "gsm8k_n": args.gsm8k_n},
+        "lora_adapter": args.lora_adapter or None,
+        "lora_adapter_sha256": (
+            hashlib.sha256(Path(args.lora_adapter).read_bytes()).hexdigest()
+            if args.lora_adapter and Path(args.lora_adapter).exists() else None
+        ),
     }
 
     def save_outputs() -> None:

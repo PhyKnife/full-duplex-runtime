@@ -1,0 +1,109 @@
+"""汇总 P5 pilot 结果：兼容性诊断 + LoRA 训练 + 语义对照 → reports/p5_pilot_summary.md。"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+
+def pct(x: float) -> str:
+    return "%.1f%%" % (100.0 * x)
+
+
+def read_json(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    reports = ROOT / "reports"
+    compat = read_json(reports / "p5_compatibility_metrics.json")
+    train = read_json(reports / "p5_training_metrics.json")
+    lacfg = read_json(reports / "p5_lora_config.json")
+    compare = read_json(reports / "p5_semantic_compare_metrics.json")
+
+    lines = ["# P5 多教师蒸馏 pilot 汇总", ""]
+    lines.append("> 流程：域路由 → 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。")
+    lines.append("> pilot 只验证链路；200 条样本不足以对外声称“语义提升”。")
+    lines.append("")
+    if compat:
+        lines.append("## 兼容性诊断与动态加权")
+        lines.append("")
+        lines.append("- 教师：DeepSeek=%s；Qwen=%s；prompts=%d；dataset=%d" % (
+            compat.get("providers", {}).get("deepseek", {}).get("model"),
+            compat.get("providers", {}).get("qwen", {}).get("model"),
+            compat.get("n_prompts", 0), compat.get("n_dataset", 0)))
+        lines.append("")
+        lines.append("| 域 | n | 一致率 | 冲突率 | 平均相似度 | DS准确率 | Qwen准确率 | 主教师 | 加权 |")
+        lines.append("|---|---|---|---|---|---|---|---|---|")
+        for domain, d in compat.get("diagnostics", {}).items():
+            acc = d.get("teacher_accuracy", {})
+            def fmt(v):
+                return "-" if v is None else "%.3f" % v
+            lines.append("| %s | %d | %.3f | %.3f | %.3f | %s | %s | %s | %s |" % (
+                domain, d.get("n_dataset", 0), d.get("agreement_rate", 0.0),
+                d.get("conflict_rate", 0.0), d.get("mean_similarity", 0.0),
+                fmt(acc.get("deepseek")), fmt(acc.get("qwen")), d.get("primary"),
+                "切断(单教师)" if d.get("weighting_disabled") else "开"))
+        lines.append("")
+    if train:
+        lines.append("## LoRA 训练")
+        lines.append("")
+        tr = train.get("train", {})
+        lines.append("- 基座：%s；adapter sha256=%s；LoRA 模块 %d；参数 %d" % (
+            train.get("model_name"), (train.get("adapter", {}) or {}).get("sha256", "")[:16],
+            train.get("lora_modules", 0), (train.get("adapter", {}) or {}).get("n_params", 0)))
+        lines.append("- 数据：%s" % json.dumps(train.get("data", {}), ensure_ascii=False))
+        lines.append("- 训练：epochs=%s steps=%s examples=%s ce_mean=%.4f kl_mean=%.4f elapsed=%.1fs" % (
+            tr.get("epochs"), tr.get("steps"), tr.get("n_examples"),
+            tr.get("ce_mean", 0.0), tr.get("kl_mean", 0.0), tr.get("elapsed_s", 0.0)))
+        cfg = train.get("config", {})
+        lines.append("- 超参：r=%s alpha=%s lr=%s max_len=%s grad_accum=%s kl_coef=%s" % (
+            cfg.get("r"), cfg.get("alpha"), cfg.get("lr"), cfg.get("max_len"),
+            cfg.get("grad_accum"), cfg.get("kl_coef")))
+        lines.append("")
+    if compare:
+        lines.append("## 语义门禁对照（相对 P0 基座）")
+        lines.append("")
+        lines.append("- adapter：%s" % (compare.get("lora_adapter") or "(无)"))
+        lines.append("| 轴 | 基线 | 当前 | ratio | 判定(≥0.98×) |")
+        lines.append("|---|---|---|---|---|")
+        for axis, r in (compare.get("compare", {}) or {}).get("axes", {}).items():
+            lines.append("| %s | %s | %s | %.4f | %s |" % (
+                axis, pct(r["baseline_accuracy"]), pct(r["current_accuracy"]),
+                r["ratio"], "通过" if r["passed"] else "未通过"))
+        lines.append("")
+        lines.append("- 总体判定：**%s**" % (
+            "通过" if (compare.get("compare", {}) or {}).get("passed") else "未通过"))
+        lines.append("")
+    else:
+        lines.append("## 语义门禁对照")
+        lines.append("")
+        lines.append("- 尚未运行 `tools/run_p0_baseline.py --lora-adapter … --compare …`（或本次未产出结果）。")
+        lines.append("")
+    lines.append("## 时机不回归")
+    lines.append("")
+    lines.append("- P5 未修改特征时机头/规则/事件 IR 代码与权重（`runtime/timing_head/weights_v0.1.json` 未动）；")
+    lines.append("  SFT 头 val hold F1 0.9883 / macro-F1 0.9959（见 `reports/p4_grpo_report.md`）作为对照；本 pilot 未重训时机头。")
+    lines.append("")
+    lines.append("## 限制与回滚")
+    lines.append("")
+    lines.append("- 200 条 pilot 仅验证链路；正式结论需扩量并预留 held-out。")
+    lines.append("- 对话域一致性是字符 3-gram 相似度代理，不是事实/语义正确性。")
+    lines.append("- adapter 保存在 `.cache/p5/lora_adapter.pt`（不入库）；基座权重未修改，回滚即不加载 adapter。")
+    lines.append("- API key 只在主机环境变量；本报告不含 key。")
+    lines.append("")
+    out = reports / "p5_pilot_summary.md"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    print("wrote", out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

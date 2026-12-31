@@ -41,4 +41,5 @@
 - 结果：`reports/p4_grpo_report.md` / `reports/p4_grpo_metrics.json`；GRPO 头 `runtime/timing_head/weights_grpo_v0.1.json`（SFT 头未被覆盖）。
 - 结论：通过非零方差 ≥20% 门禁（末 epoch 25.3%），但 val macro-F1 0.9949 / hold F1 0.9857 略低于 SFT 0.9959 / 0.9883，未达“相对 P3 显著提升”；**默认仍用 SFT 头**。`partial-1word`/`no-partial` 下 SFT 与 GRPO 都退化为规则水平（hold F1 0）。
 - P0 基座通用能力基线（2026-12-31，4090）**已完成**：MMLU 68.8%（±0.77pp，macro 70.8%）、GSM8K 92.0%（±3.76pp，max_new=768）；语义门禁 ≥0.98× 已就绪。
-- 待做（按优先级）：P5 多教师蒸馏（GPU，需先定教师集合/领域划分/路由）、P6 端到端门禁与审计闭环、P7–P9 语音产品层。
+- P5 多教师蒸馏（2026-12-31 决策）：1A 两教师（DeepSeek 对话域 + Qwen 知识/数学域）、2A 标准 API 路由、3A 只蒸语义 decoder LoRA；数据=InteractSpeech train 对话 + MMLU validation 知识 + GSM8K train 数学；pilot 200 条。**脚本与本地冒烟已完成**：`bash scripts/run_p5_pilot.sh`（需在主机 export DEEPSEEK_API_KEY / DASHSCOPE_API_KEY），设计见 `docs/P5.md`。
+- 待做（按优先级）：P5 pilot 上机跑（GPU+API）、P6 端到端门禁与审计闭环、P7–P9 语音产品层。

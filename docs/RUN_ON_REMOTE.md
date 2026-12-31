@@ -189,6 +189,19 @@ bash scripts/push_results.sh
 
 用途：微调前记录 `Qwen3-4B-Instruct-2507` 的通用能力基线，供 P5 蒸馏 / LoRA 后的灾难性遗忘对照（语义门禁 ≥0.98×）。输出 `reports/p0_base_baseline.md`、`reports/p0_base_baseline_metrics.json`；数据下载到 `.cache/p0_data/`（不入库）。可调：`MMLU_N=0`（0=全量）、`GSM8K_N=200`（0=全量 1319）、`BATCH_SIZE`、`GSM8K_MAX_NEW`。微调后对照：`COMPARE=reports/p0_base_baseline_metrics.json REPORT=reports/p5_semantic_compare.md METRICS=reports/p5_semantic_compare_metrics.json bash scripts/run_p0_baseline.sh`。设计见 `docs/P0.md`。
 
+## 5.6 P5 多教师蒸馏 pilot（GPU + 标准 API 教师，约 30–60 分钟）
+
+```bash
+cd /root/full-duplex-runtime && git pull
+# 新 key 只放环境变量（用 read -s 输入，不要发到对话/写入仓库）
+read -rsp 'DEEPSEEK_API_KEY: ' DEEPSEEK_API_KEY; echo; export DEEPSEEK_API_KEY
+read -rsp 'DASHSCOPE_API_KEY: ' DASHSCOPE_API_KEY; echo; export DASHSCOPE_API_KEY
+bash scripts/run_p5_pilot.sh
+bash scripts/push_results.sh
+```
+
+流程：构建 200 条 pilot prompt（对话 100 = InteractSpeech train；知识 50 = MMLU validation；数学 50 = GSM8K train；不用 test）→ DeepSeek + Qwen/DashScope 双教师调用 → 兼容性诊断 → 动态加权 → Qwen3-4B + 自定义 LoRA（加权 CE + KL 锚定基座）→ P0 MMLU/GSM8K 对照（≥0.98×）。产出 `reports/p5_compatibility_report.md`、`p5_pilot_summary.md`、`p5_semantic_compare.md`、`p5_training_metrics.json`、`p5_lora_config.json`；adapter 在 `.cache/p5/lora_adapter.pt`（不入库）。设计见 `docs/P5.md`。
+
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）
