@@ -20,7 +20,7 @@
 | 数学（GSM8K） | openai/gsm8k test（MIT） | 200 | 92.0% | ±3.76pp | 0-shot CoT greedy，max_new=768；截断 6，抽数失败 0 |
 
 - 数据文件 sha256：mmlu=74a41822ce7d3def；gsm8k=ee7b8da9e381df27（完整值见 metrics JSON）
-- 样本量分辨力：MMLU 全量 n=14,042（p≈0.7 时 CI≈±0.8pp）；GSM8K n=200（p≈0.8 时 CI≈±5.5pp，只作粗筛；正式对照可 GSM8K_N=0 跑全量 1,319）。
+- 样本量分辨力：MMLU 全量 n=14,042（p≈0.7 时 CI≈±0.77pp）；GSM8K n=200（实测 p=0.92 时 CI≈±3.76pp，粗筛；正式对照可 GSM8K_N=0 跑全量 1,319）。
 - 判分模板：p0-mmlu-zero-shot-v1 / p0-gsm8k-zero-shot-cot-v1。
 
 ## 限制

@@ -516,7 +516,7 @@ def write_report(args, metrics: dict) -> None:
     lines.append("")
     lines.append("- 数据文件 sha256：" + "；".join(
         "%s=%s" % (k, (v.get("sha256") or "")[:16]) for k, v in ds.items()) + "（完整值见 metrics JSON）")
-    lines.append("- 样本量分辨力：MMLU 全量 n=14,042（p≈0.7 时 CI≈±0.8pp）；GSM8K n=200（p≈0.8 时 CI≈±5.5pp，只作粗筛；正式对照可 GSM8K_N=0 跑全量 1,319）。")
+    lines.append("- 样本量分辨力：CI 以实测 p 计算；MMLU 全量 n=14,042（p≈0.7 时约 ±0.8pp）；GSM8K n=200（p≈0.92 时约 ±3.8pp，粗筛；正式对照可 GSM8K_N=0 跑全量 1,319）。")
     lines.append("- 判分模板：%s / %s。" % (MMLU_TEMPLATE, GSM8K_TEMPLATE))
     lines.append("")
 

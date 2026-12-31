@@ -2,7 +2,7 @@
 
 > 用途：你人在本地，让租用主机上的 DSH/agent 接手跑脚本。当前状态（截至 2026-12-31）：
 > Demo v0.2、P2 流式/KV 打断、消融复测、P4 前置校验、P4 事件级 GRPO（CPU，无增益，默认保留 SFT 头）均已完成。
-> **下一步 GPU 任务：P0 基座通用能力基线**（MMLU 全量 + GSM8K 抽样），用于 P5 蒸馏/后续 LoRA 的灾难性遗忘对照：`bash scripts/run_p0_baseline.sh`。
+> **P0 基座通用能力基线已完成**（MMLU 68.8% / GSM8K 92.0%，reports/p0_base_baseline.md）。下一步 GPU 任务是 P5 多教师蒸馏，开工前需先定教师集合/领域划分/路由（不能简单平均；只允许 AI Studio / Vertex 标准 API 或本地教师）。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 
