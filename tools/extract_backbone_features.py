@@ -11,6 +11,7 @@ import argparse
 import json
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,22 @@ for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
         sys.path.insert(0, _p)
 
 from runtime.timing_head.backbone_prompt import build_prompt, observable_features  # noqa: E402
+
+
+def apply_ablation(dp: dict, mode: str) -> dict:
+    """返回带消融修改的决策点副本（只影响 user_partial_text）。"""
+    if mode == "none":
+        return dp
+    ss = dict(dp["semantic_state"])
+    text = str(ss.get("user_partial_text") or "")
+    if mode == "no-partial":
+        ss["user_partial_text"] = ""
+    elif mode == "partial-1word":
+        toks = text.split()
+        ss["user_partial_text"] = toks[0] if toks else ""
+    new_dp = dict(dp)
+    new_dp["semantic_state"] = ss
+    return new_dp
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--dtype", default="bfloat16")
     ap.add_argument("--allow-cpu", action="store_true", help="CUDA 不可用时允许退回 CPU（很慢）")
+    ap.add_argument("--ablation", choices=["none", "no-partial", "partial-1word"], default="none")
+    ap.add_argument("--sample-mod", type=int, default=0, help="按 episode_id 哈希取模抽样（0=不抽样）")
     args = ap.parse_args(argv)
 
     try:
@@ -91,10 +110,14 @@ def main(argv: list[str] | None = None) -> int:
             if not line:
                 continue
             ep = json.loads(line)
+            if args.sample_mod and (zlib.crc32(ep["episode_id"].encode("utf-8")) % args.sample_mod) != 0:
+                continue
+            if args.max_eps and n_ep >= args.max_eps:
+                break
             n_ep += 1
             dps = ep["decision_points"]
-            if args.max_eps and n_ep > args.max_eps:
-                break
+            if args.ablation != "none":
+                dps = [apply_ablation(dp, args.ablation) for dp in dps]
             prompts = [build_prompt(ep, dp) for dp in dps]
             encoded = [encode(p) for p in prompts]
             order = sorted(range(len(encoded)), key=lambda i: len(encoded[i]))
@@ -153,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
         "feature_dim": int(X.shape[1]),
         "timing_dim": int(len(timings[0])),
         "dtype": args.dtype,
+        "ablation": args.ablation,
+        "sample_mod": args.sample_mod,
     }
     Path(str(out_path) + ".meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("saved %d decisions, feature_dim=%d -> %s (%.0fs)" % (len(labels), X.shape[1], str(out_path), time.time() - t0))

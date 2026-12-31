@@ -159,6 +159,16 @@ bash scripts/push_results.sh
 产出 `reports/p2_streaming_report.md`、`p2_streaming_metrics.json`、`p2_streaming_samples.json`。可调：`N_PROMPTS=40 MAX_NEW_TOKENS=64 bash scripts/run_streaming_demo.sh`。
 
 重复运行前请注意当前版本（v2）：每条 episode 取历史最长的 `ready_to_speak/speak` 决策，prompt 更长；chunk 自适应（默认 64，prompt 较短时自动缩小）；回滚新增首 token 一致率、首步 logits 最大差、打断响应 TTFT 对比，用于区分数值噪声与真实缓存错误。默认参数已改为 `MAX_NEW_TOKENS=64`、`ROLLBACK_NEW_TOKENS=32`、`CHUNK_SIZE=64`。
+## 5.3 鲁棒性消融 + 随机子集公平复测（GPU）
+
+```bash
+cd /root/full-duplex-runtime && git pull
+bash scripts/run_ablation.sh
+bash scripts/push_results.sh
+```
+
+内容：按 episode_id 哈希取模随机抽 train/val 子集（默认 TRAIN_EPS=1000/TRAIN_MOD=24、VAL_EPS=500/VAL_MOD=12），`user_partial_text` 三档消融（none / no-partial / partial-1word），分别抽取 Qwen3-4B 共享表征并训练/对比时机头，最后汇总到 `reports/ablation_summary.md`。可调环境变量：`TRAIN_EPS VAL_EPS TRAIN_MOD VAL_MOD MAX_LENGTH BATCH_SIZE`。
+
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）

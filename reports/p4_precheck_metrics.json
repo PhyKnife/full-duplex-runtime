@@ -1,0 +1,69 @@
+{
+  "n_decisions": 379959,
+  "n_episodes_seen": null,
+  "window_coverage_rate": 1.0,
+  "label_counts": {
+    "continue_listen": 153263,
+    "speak": 214365,
+    "hold": 12331
+  },
+  "state_counts": {
+    "listening": 153263,
+    "ready_to_speak": 153276,
+    "speaking": 73420
+  },
+  "group_size": 8,
+  "head_reward_mean": 0.997403009272053,
+  "head_reward_var_mean": 0.0024862263099439674,
+  "head_reward_var_p50": 0.0,
+  "head_reward_var_p90": 0.0,
+  "head_nonzero_var_rate": 0.0029450545979960996,
+  "head_distinct_actions_mean": 0.0029450545979960996,
+  "head_by_state": {
+    "listening": {
+      "n": 153263,
+      "nonzero_var_rate": 1.3049463993266477e-05,
+      "reward_mean": 0.9999967376340017,
+      "var_mean": 5.709140497054084e-06
+    },
+    "ready_to_speak": {
+      "n": 153276,
+      "nonzero_var_rate": 0.0003196847516897623,
+      "reward_mean": 0.999900098515097,
+      "var_mean": 0.00021853449822542342
+    },
+    "speaking": {
+      "n": 73420,
+      "nonzero_var_rate": 0.014546445110324163,
+      "reward_mean": 0.9867755720512122,
+      "var_mean": 0.012398433243666575
+    }
+  },
+  "uniform_reward_mean": -0.8632,
+  "uniform_nonzero_var_rate": 0.99315,
+  "uniform_var_mean": 0.885434765625,
+  "hold_support": 12331,
+  "nonzero_var_hold": 490,
+  "temp_sweep": [
+    {
+      "scale": 1.0,
+      "nonzero_var_rate": 0.002887153613942557,
+      "var_mean": 0.00248239160343616
+    },
+    {
+      "scale": 2.0,
+      "nonzero_var_rate": 0.03700662439894831,
+      "var_mean": 0.02608559615971723
+    },
+    {
+      "scale": 4.0,
+      "nonzero_var_rate": 0.39590850591774374,
+      "var_mean": 0.2722200372277009
+    },
+    {
+      "scale": 8.0,
+      "nonzero_var_rate": 0.8822241347092713,
+      "var_mean": 0.7873859519217863
+    }
+  ]
+}
