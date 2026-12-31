@@ -42,7 +42,14 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 ## Demo 结果摘要（InteractSpeech val）
 
-规则基线 accuracy 96.7% / macro-F1 0.657；轻量时机头 accuracy 99.2% / macro-F1 0.980（hold F1 0.955）。详见 [reports/interactspeech_val_comparison.md](reports/interactspeech_val_comparison.md)。
+- 全量 val（95,858 决策点）：规则基线 accuracy 96.7% / macro-F1 0.657；特征时机头 accuracy 99.2% / macro-F1 0.980（hold F1 0.955）。
+- 共享表征子集（val 1000 episode；训练 2000 episode）：规则 82.8% / 0.613；特征头 96.4% / 0.965；**共享 Qwen3-4B 表征时机头 99.9% / 0.999（hold F1 0.997，ECE 0.0006）**。子集非随机，见 [docs/DEMO.md](docs/DEMO.md) 限制说明。
+
+详见 [reports/interactspeech_val_comparison.md](reports/interactspeech_val_comparison.md)、[reports/backbone_head_report.md](reports/backbone_head_report.md)。
+
+租用成本记录见 [reports/demo_budget.md](reports/demo_budget.md)（金额待填）。
+
+版本 tag：`demo-v0.1`、`demo-v0.2`。
 
 ## 说明
 
