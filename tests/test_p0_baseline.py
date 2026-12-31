@@ -73,9 +73,9 @@ class TestP0Baseline(unittest.TestCase):
         self.assertEqual(empty["accuracy"], 0.0)
 
     def test_count_truncated_ignores_padding(self):
-        rows = [[5, 6, 7], [5, 6, 0], [9, 9, 9]]
-        # 第二个序列在 eos(=0) 前已结束，后续为 padding；不应算截断
-        self.assertEqual(count_truncated(rows, eos_token_id=0), 1)
+        rows = [[5, 6, 7], [5, 0, 0], [9, 9, 9]]
+        # 第二个序列出现 eos(=0) 后为 padding，不算截断；其余两行无 eos 算截断
+        self.assertEqual(count_truncated(rows, eos_token_id=0), 2)
 
     def test_compare_scores_gate(self):
         base = {"mmlu": {"accuracy": 0.70}, "gsm8k": {"accuracy": 0.80}}
