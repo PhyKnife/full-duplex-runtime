@@ -9,7 +9,7 @@
 | 模型 | Qwen3-4B-Instruct-2507 |
 | 设备 / dtype | cuda / bfloat16（NVIDIA GeForce RTX 4090） |
 | torch / transformers | 2.6.0+cu124 / 5.27.1 |
-| 时间（UTC） | 2026-12-31T07:44:29Z |
+| 时间（UTC） | 2026-12-31T07:57:52Z |
 | seed | 0 |
 
 ## 结果
@@ -17,7 +17,7 @@
 | 轴 | 数据 | n | 准确率 | 95% CI | 说明 |
 |---|---|---|---|---|---|
 | 知识（MMLU） | cais/mmlu test（MIT） | 14042 | 68.8% | ±0.77pp | 按学科 macro 70.8%；4 选 1 logprob |
-| 数学（GSM8K） | openai/gsm8k test（MIT） | 200 | 58.5% | ±6.83pp | 0-shot CoT greedy，max_new=256；截断 200，抽数失败 0 |
+| 数学（GSM8K） | openai/gsm8k test（MIT） | 200 | 92.0% | ±3.76pp | 0-shot CoT greedy，max_new=768；截断 6，抽数失败 0 |
 
 - 数据文件 sha256：mmlu=74a41822ce7d3def；gsm8k=ee7b8da9e381df27（完整值见 metrics JSON）
 - 样本量分辨力：MMLU 全量 n=14,042（p≈0.7 时 CI≈±0.8pp）；GSM8K n=200（p≈0.8 时 CI≈±5.5pp，只作粗筛；正式对照可 GSM8K_N=0 跑全量 1,319）。

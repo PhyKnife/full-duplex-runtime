@@ -7,7 +7,7 @@
   "dtype": "bfloat16",
   "torch": "2.6.0+cu124",
   "transformers": "5.27.1",
-  "created_at": "2026-12-31T07:44:29Z",
+  "created_at": "2026-12-31T07:57:52Z",
   "seed": 0,
   "templates": {
     "mmlu": "p0-mmlu-zero-shot-v1",
@@ -445,21 +445,21 @@
     },
     "gsm8k": {
       "n": 200,
-      "correct": 117,
-      "accuracy": 0.585,
-      "se": 0.03484070894801081,
-      "ci95": 0.06828778953810118,
-      "protocol": "0-shot CoT greedy; max_new_tokens=256; numbers matched exactly",
-      "max_new_tokens": 256,
+      "correct": 184,
+      "accuracy": 0.92,
+      "se": 0.019183326093250873,
+      "ci95": 0.03759931914277171,
+      "protocol": "0-shot CoT greedy; max_new_tokens=768; numbers matched exactly",
+      "max_new_tokens": 768,
       "extraction_failures": 0,
-      "truncated": 200,
+      "truncated": 6,
       "samples": [
         {
           "index": 2,
           "gold": "70000",
-          "pred": "80000",
-          "correct": false,
-          "output_tail": "000  \n150% of $80,000 = 1.5 × 80,000 = $120,000\n\nSo, new value = $80,000 + $120,000 = **$200,000**\n\n> (Note: A 150% increase means the value becomes 100% + 150% = 250% of original.  \n> 250% of $80,000"
+          "pred": "70000",
+          "correct": true,
+          "output_tail": "% of $80,000 = 2.5 × 80,000 = $200,000 — same result.)\n\n---\n\n**Step 3: Calculate profit**\n\nProfit = Selling price (new value) − Total cost  \nProfit = $200,000 − $130,000 = **$70,000**\n\n---\n\n#### 70000"
         },
         {
           "index": 25,
@@ -492,23 +492,23 @@
         {
           "index": 44,
           "gold": "20",
-          "pred": "4",
-          "correct": false,
-          "output_tail": "late total revenue from selling the candles.**\n\n- He sells each candle for $2.00.\n- He sells 20 candles.\n\n$$\n\\text{Total revenue} = 20 \\times \\$2.00 = \\$40.00\n$$\n\n**Step 4: Calculate net profit.**\n\n$$"
+          "pred": "20.00",
+          "correct": true,
+          "output_tail": "$$\n\\text{Total revenue} = 20 \\times \\$2.00 = \\$40.00\n$$\n\n**Step 4: Calculate net profit.**\n\n$$\n\\text{Net profit} = \\text{Total revenue} - \\text{Total cost} = \\$40.00 - \\$20.00 = \\$20.00\n$$\n\n#### 20.00"
         },
         {
           "index": 46,
           "gold": "163",
-          "pred": "23",
-          "correct": false,
-          "output_tail": "\nSo, after using 220, she has:\n\n**(80 + x) − 220** post-it notes left.\n\nWe are told that she has **23** left.\n\nSo:\n\n**(80 + x) − 220 = 23**\n\n---\n\n### Step 3: Solve the equation\n\n(80 + x) − 220 = 23  \n"
+          "pred": "163",
+          "correct": true,
+          "output_tail": "** left.\n\nSo:\n\n**(80 + x) − 220 = 23**\n\n---\n\n### Step 3: Solve the equation\n\n(80 + x) − 220 = 23  \n→ 80 + x − 220 = 23  \n→ x − 140 = 23  \n→ x = 23 + 140  \n→ x = 163\n\n---\n\n### ✅ Final Answer:\n\n#### 163"
         },
         {
           "index": 54,
           "gold": "40",
-          "pred": "21",
-          "correct": false,
-          "output_tail": ": \"Patchy, the first cat, has had thrice the number of adopted kittens\"\n\nSo Patchy has had **thrice** the number of the **adopted kittens** (which is 7).\n\nSo Patchy's kittens = 3 × 7 = 21.\n\nTrixie has"
+          "pred": "40",
+          "correct": true,
+          "output_tail": "opted kittens + kittens born to Patchy + kittens born to Trixie.\n\nSo:\n\nTotal = 7 (adopted) + 21 (Patchy's) + 12 (Trixie's) = ?\n\n7 + 21 = 28  \n28 + 12 = 40\n\n---\n\n✅ Final answer: **40 kittens**\n\n#### 40"
         },
         {
           "index": 67,
@@ -520,17 +520,17 @@
         {
           "index": 74,
           "gold": "88",
-          "pred": "3",
-          "correct": false,
-          "output_tail": " \n  Since 0.12 < 0.5, round **down** to **$2**\n\nSo the rounded prices are:\n- Marigolds: $3 per pot  \n- Petunias: $2 per pot  \n- Begonias: $2 per pot\n\n---\n\n### Step 3: Calculate total revenue from each"
+          "pred": "88",
+          "correct": true,
+          "output_tail": "r\n\n- **Marigolds**: 12 pots × $3 = $36  \n- **Petunias**: 9 pots × $2 = $18  \n- **Begonias**: 17 pots × $2 = $34  \n\n---\n\n### Step 4: Add them up\n\nTotal revenue = $36 + $18 + $34 = **$88**\n\n---\n\n#### 88"
         }
       ],
-      "runtime_s": 287.1063392162323
+      "runtime_s": 607.5308711528778
     }
   },
   "limits": {
     "mmlu_n": 0,
     "gsm8k_n": 200
   },
-  "runtime_s": 587.3834731578827
+  "runtime_s": 614.3627550601959
 }
