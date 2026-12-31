@@ -1,0 +1,536 @@
+{
+  "suite": "p0-base-capability-v1",
+  "model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507",
+  "model_name": "Qwen3-4B-Instruct-2507",
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "dtype": "bfloat16",
+  "torch": "2.6.0+cu124",
+  "transformers": "5.27.1",
+  "created_at": "2026-12-31T07:44:29Z",
+  "seed": 0,
+  "templates": {
+    "mmlu": "p0-mmlu-zero-shot-v1",
+    "gsm8k": "p0-gsm8k-zero-shot-cot-v1"
+  },
+  "datasets": {
+    "mmlu": {
+      "source": "cais/mmlu",
+      "license": "MIT",
+      "split": "all/test",
+      "format": "parquet",
+      "n_total": 14042,
+      "sha256": "74a41822ce7d3def56e1682f958469c04642a5336a5ce912fa375fdb90fb25d7"
+    },
+    "gsm8k": {
+      "source": "openai/gsm8k (parquet)",
+      "license": "MIT",
+      "split": "test",
+      "format": "parquet",
+      "n_total": 1319,
+      "sha256": "ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59"
+    }
+  },
+  "scores": {
+    "mmlu": {
+      "n": 14042,
+      "correct": 9661,
+      "accuracy": 0.6880074063523715,
+      "se": 0.003909797050010751,
+      "ci95": 0.007663202218021073,
+      "macro_by_subject": 0.7084442170259575,
+      "per_subject": {
+        "abstract_algebra": {
+          "n": 100,
+          "correct": 51,
+          "accuracy": 0.51,
+          "se": 0.04998999899979995,
+          "ci95": 0.09798039803960791
+        },
+        "anatomy": {
+          "n": 135,
+          "correct": 92,
+          "accuracy": 0.6814814814814815,
+          "se": 0.04009844107797216,
+          "ci95": 0.07859294451282543
+        },
+        "astronomy": {
+          "n": 152,
+          "correct": 121,
+          "accuracy": 0.7960526315789473,
+          "se": 0.032681964217284566,
+          "ci95": 0.06405664986587775
+        },
+        "business_ethics": {
+          "n": 100,
+          "correct": 74,
+          "accuracy": 0.74,
+          "se": 0.04386342439892262,
+          "ci95": 0.08597231182188834
+        },
+        "clinical_knowledge": {
+          "n": 265,
+          "correct": 204,
+          "accuracy": 0.769811320754717,
+          "se": 0.025858968094559644,
+          "ci95": 0.0506835774653369
+        },
+        "college_biology": {
+          "n": 144,
+          "correct": 122,
+          "accuracy": 0.8472222222222222,
+          "se": 0.02998109686802921,
+          "ci95": 0.05876294986133725
+        },
+        "college_chemistry": {
+          "n": 100,
+          "correct": 51,
+          "accuracy": 0.51,
+          "se": 0.04998999899979995,
+          "ci95": 0.09798039803960791
+        },
+        "college_computer_science": {
+          "n": 100,
+          "correct": 60,
+          "accuracy": 0.6,
+          "se": 0.04898979485566356,
+          "ci95": 0.09601999791710057
+        },
+        "college_mathematics": {
+          "n": 100,
+          "correct": 33,
+          "accuracy": 0.33,
+          "se": 0.04702127178203499,
+          "ci95": 0.09216169269278858
+        },
+        "college_medicine": {
+          "n": 173,
+          "correct": 125,
+          "accuracy": 0.7225433526011561,
+          "se": 0.03404132614374026,
+          "ci95": 0.0667209992417309
+        },
+        "college_physics": {
+          "n": 102,
+          "correct": 54,
+          "accuracy": 0.5294117647058824,
+          "se": 0.049421650024517996,
+          "ci95": 0.09686643404805527
+        },
+        "computer_security": {
+          "n": 100,
+          "correct": 80,
+          "accuracy": 0.8,
+          "se": 0.04,
+          "ci95": 0.0784
+        },
+        "conceptual_physics": {
+          "n": 235,
+          "correct": 183,
+          "accuracy": 0.7787234042553192,
+          "se": 0.027078551135093158,
+          "ci95": 0.05307396022478259
+        },
+        "econometrics": {
+          "n": 114,
+          "correct": 73,
+          "accuracy": 0.6403508771929824,
+          "se": 0.044946520977631126,
+          "ci95": 0.08809518111615701
+        },
+        "electrical_engineering": {
+          "n": 145,
+          "correct": 104,
+          "accuracy": 0.7172413793103448,
+          "se": 0.03739870762245566,
+          "ci95": 0.07330146694001309
+        },
+        "elementary_mathematics": {
+          "n": 378,
+          "correct": 223,
+          "accuracy": 0.58994708994709,
+          "se": 0.025297673367413953,
+          "ci95": 0.04958343980013135
+        },
+        "formal_logic": {
+          "n": 126,
+          "correct": 79,
+          "accuracy": 0.626984126984127,
+          "se": 0.04308307142723001,
+          "ci95": 0.08444281999737081
+        },
+        "global_facts": {
+          "n": 100,
+          "correct": 41,
+          "accuracy": 0.41,
+          "se": 0.04918333050943175,
+          "ci95": 0.09639932779848623
+        },
+        "high_school_biology": {
+          "n": 310,
+          "correct": 280,
+          "accuracy": 0.9032258064516129,
+          "se": 0.01679179417602024,
+          "ci95": 0.032911916584999666
+        },
+        "high_school_chemistry": {
+          "n": 203,
+          "correct": 141,
+          "accuracy": 0.6945812807881774,
+          "se": 0.03232669786585857,
+          "ci95": 0.06336032781708278
+        },
+        "high_school_computer_science": {
+          "n": 100,
+          "correct": 81,
+          "accuracy": 0.81,
+          "se": 0.03923009049186606,
+          "ci95": 0.07689097736405746
+        },
+        "high_school_european_history": {
+          "n": 165,
+          "correct": 133,
+          "accuracy": 0.806060606060606,
+          "se": 0.0307804449352344,
+          "ci95": 0.06032967207305943
+        },
+        "high_school_geography": {
+          "n": 198,
+          "correct": 168,
+          "accuracy": 0.8484848484848485,
+          "se": 0.025481059550985504,
+          "ci95": 0.049942876719931584
+        },
+        "high_school_government_and_politics": {
+          "n": 193,
+          "correct": 165,
+          "accuracy": 0.8549222797927462,
+          "se": 0.025350412134156796,
+          "ci95": 0.04968680778294732
+        },
+        "high_school_macroeconomics": {
+          "n": 390,
+          "correct": 299,
+          "accuracy": 0.7666666666666667,
+          "se": 0.02141703664584479,
+          "ci95": 0.04197739182585579
+        },
+        "high_school_mathematics": {
+          "n": 270,
+          "correct": 82,
+          "accuracy": 0.3037037037037037,
+          "se": 0.027985959711331748,
+          "ci95": 0.054852481034210226
+        },
+        "high_school_microeconomics": {
+          "n": 238,
+          "correct": 209,
+          "accuracy": 0.8781512605042017,
+          "se": 0.02120345859086758,
+          "ci95": 0.041558778838100455
+        },
+        "high_school_physics": {
+          "n": 151,
+          "correct": 94,
+          "accuracy": 0.6225165562913907,
+          "se": 0.03944899409779424,
+          "ci95": 0.07732002843167671
+        },
+        "high_school_psychology": {
+          "n": 545,
+          "correct": 484,
+          "accuracy": 0.8880733944954129,
+          "se": 0.013504945780068235,
+          "ci95": 0.02646969372893374
+        },
+        "high_school_statistics": {
+          "n": 216,
+          "correct": 140,
+          "accuracy": 0.6481481481481481,
+          "se": 0.032493028183855466,
+          "ci95": 0.06368633524035672
+        },
+        "high_school_us_history": {
+          "n": 204,
+          "correct": 179,
+          "accuracy": 0.8774509803921569,
+          "se": 0.022958910163316835,
+          "ci95": 0.044999463920101
+        },
+        "high_school_world_history": {
+          "n": 237,
+          "correct": 194,
+          "accuracy": 0.8185654008438819,
+          "se": 0.0250329812308591,
+          "ci95": 0.049064643212483834
+        },
+        "human_aging": {
+          "n": 223,
+          "correct": 160,
+          "accuracy": 0.7174887892376681,
+          "se": 0.03014900414480497,
+          "ci95": 0.05909204812381774
+        },
+        "human_sexuality": {
+          "n": 131,
+          "correct": 94,
+          "accuracy": 0.7175572519083969,
+          "se": 0.03933307003058674,
+          "ci95": 0.07709281725995001
+        },
+        "international_law": {
+          "n": 121,
+          "correct": 94,
+          "accuracy": 0.7768595041322314,
+          "se": 0.037850162938572504,
+          "ci95": 0.07418631935960211
+        },
+        "jurisprudence": {
+          "n": 108,
+          "correct": 87,
+          "accuracy": 0.8055555555555556,
+          "se": 0.03808321814584279,
+          "ci95": 0.07464310756585187
+        },
+        "logical_fallacies": {
+          "n": 163,
+          "correct": 134,
+          "accuracy": 0.8220858895705522,
+          "se": 0.029955046047005114,
+          "ci95": 0.05871189025213002
+        },
+        "machine_learning": {
+          "n": 112,
+          "correct": 58,
+          "accuracy": 0.5178571428571429,
+          "se": 0.04721541841550918,
+          "ci95": 0.09254222009439798
+        },
+        "management": {
+          "n": 103,
+          "correct": 92,
+          "accuracy": 0.8932038834951457,
+          "se": 0.030432274960400137,
+          "ci95": 0.05964725892238427
+        },
+        "marketing": {
+          "n": 234,
+          "correct": 202,
+          "accuracy": 0.8632478632478633,
+          "se": 0.022460886215768496,
+          "ci95": 0.04402333698290625
+        },
+        "medical_genetics": {
+          "n": 100,
+          "correct": 83,
+          "accuracy": 0.83,
+          "se": 0.037563279941985904,
+          "ci95": 0.07362402868629236
+        },
+        "miscellaneous": {
+          "n": 783,
+          "correct": 649,
+          "accuracy": 0.8288633461047255,
+          "se": 0.013459598482167066,
+          "ci95": 0.02638081302504745
+        },
+        "moral_disputes": {
+          "n": 346,
+          "correct": 242,
+          "accuracy": 0.6994219653179191,
+          "se": 0.02464961863185263,
+          "ci95": 0.04831325251843115
+        },
+        "moral_scenarios": {
+          "n": 895,
+          "correct": 343,
+          "accuracy": 0.38324022346368714,
+          "se": 0.016251073177564582,
+          "ci95": 0.03185210342802658
+        },
+        "nutrition": {
+          "n": 306,
+          "correct": 236,
+          "accuracy": 0.7712418300653595,
+          "se": 0.024011698512058022,
+          "ci95": 0.04706292908363372
+        },
+        "philosophy": {
+          "n": 311,
+          "correct": 232,
+          "accuracy": 0.7459807073954984,
+          "se": 0.024684080527266155,
+          "ci95": 0.048380797833441666
+        },
+        "prehistory": {
+          "n": 324,
+          "correct": 245,
+          "accuracy": 0.7561728395061729,
+          "se": 0.02385498086427684,
+          "ci95": 0.046755762493982604
+        },
+        "professional_accounting": {
+          "n": 282,
+          "correct": 166,
+          "accuracy": 0.5886524822695035,
+          "se": 0.029302817221534112,
+          "ci95": 0.05743352175420686
+        },
+        "professional_law": {
+          "n": 1534,
+          "correct": 751,
+          "accuracy": 0.4895697522816167,
+          "se": 0.012763295083565924,
+          "ci95": 0.02501605836378921
+        },
+        "professional_medicine": {
+          "n": 272,
+          "correct": 203,
+          "accuracy": 0.7463235294117647,
+          "se": 0.02638269812789883,
+          "ci95": 0.051710088330681706
+        },
+        "professional_psychology": {
+          "n": 612,
+          "correct": 445,
+          "accuracy": 0.7271241830065359,
+          "se": 0.018005745519738714,
+          "ci95": 0.03529126121868788
+        },
+        "public_relations": {
+          "n": 110,
+          "correct": 76,
+          "accuracy": 0.6909090909090909,
+          "se": 0.04406129191852727,
+          "ci95": 0.08636013216031345
+        },
+        "security_studies": {
+          "n": 245,
+          "correct": 184,
+          "accuracy": 0.7510204081632653,
+          "se": 0.027626425879577445,
+          "ci95": 0.05414779472397179
+        },
+        "sociology": {
+          "n": 201,
+          "correct": 167,
+          "accuracy": 0.8308457711442786,
+          "se": 0.026442566666648255,
+          "ci95": 0.05182743066663058
+        },
+        "us_foreign_policy": {
+          "n": 100,
+          "correct": 83,
+          "accuracy": 0.83,
+          "se": 0.037563279941985904,
+          "ci95": 0.07362402868629236
+        },
+        "virology": {
+          "n": 166,
+          "correct": 83,
+          "accuracy": 0.5,
+          "se": 0.03880752628531665,
+          "ci95": 0.07606275151922062
+        },
+        "world_religions": {
+          "n": 171,
+          "correct": 133,
+          "accuracy": 0.7777777777777778,
+          "se": 0.03179241019551675,
+          "ci95": 0.06231312398321283
+        }
+      },
+      "protocol": "logprob over A/B/C/D candidate tokens; 0-shot",
+      "runtime_s": 218.7666711807251
+    },
+    "gsm8k": {
+      "n": 200,
+      "correct": 117,
+      "accuracy": 0.585,
+      "se": 0.03484070894801081,
+      "ci95": 0.06828778953810118,
+      "protocol": "0-shot CoT greedy; max_new_tokens=256; numbers matched exactly",
+      "max_new_tokens": 256,
+      "extraction_failures": 0,
+      "truncated": 200,
+      "samples": [
+        {
+          "index": 2,
+          "gold": "70000",
+          "pred": "80000",
+          "correct": false,
+          "output_tail": "000  \n150% of $80,000 = 1.5 × 80,000 = $120,000\n\nSo, new value = $80,000 + $120,000 = **$200,000**\n\n> (Note: A 150% increase means the value becomes 100% + 150% = 250% of original.  \n> 250% of $80,000"
+        },
+        {
+          "index": 25,
+          "gold": "2",
+          "pred": "2",
+          "correct": true,
+          "output_tail": "f the pizza boxes is $17.\n\n### Step 4: Divide by cost per box to find number of boxes\n\nEach box costs $8.50.\n\n$$\n17 ÷ 8.50 = 2\n$$\n\n### Step 5: Final answer\n\nMarie ordered **2 boxes of pizza**.\n\n#### 2"
+        },
+        {
+          "index": 27,
+          "gold": "16",
+          "pred": "16",
+          "correct": true,
+          "output_tail": "e total servings by servings per carton:  \n60 ÷ 15 = 4 cartons.\n\n**Step 3: Calculate the total cost.**  \nEach carton costs $4.00.  \nSo for 4 cartons:  \n4 × $4.00 = $16.00.\n\n**Final Answer:**  \n#### 16"
+        },
+        {
+          "index": 28,
+          "gold": "25",
+          "pred": "25",
+          "correct": true,
+          "output_tail": "nd stops, Henry travels from 20 miles to 45 miles.\n\n---\n\n**Step 3: Calculate the distance between the two stops**\n\nDistance = Final position - Initial position  \n= 45 - 20 = **25 miles**\n\n---\n\n#### 25"
+        },
+        {
+          "index": 33,
+          "gold": "70",
+          "pred": "70",
+          "correct": true,
+          "output_tail": " \nSo:\n\n$$\nS + (S + 30) = 110\n$$\n\nSimplify:\n\n$$\n2S + 30 = 110\n$$\n\nSubtract 30 from both sides:\n\n$$\n2S = 80\n$$\n\nDivide by 2:\n\n$$\nS = 40\n$$\n\nSo, silver coins = 40  \nGold coins = $ 40 + 30 = 70 $\n\n#### 70"
+        },
+        {
+          "index": 44,
+          "gold": "20",
+          "pred": "4",
+          "correct": false,
+          "output_tail": "late total revenue from selling the candles.**\n\n- He sells each candle for $2.00.\n- He sells 20 candles.\n\n$$\n\\text{Total revenue} = 20 \\times \\$2.00 = \\$40.00\n$$\n\n**Step 4: Calculate net profit.**\n\n$$"
+        },
+        {
+          "index": 46,
+          "gold": "163",
+          "pred": "23",
+          "correct": false,
+          "output_tail": "\nSo, after using 220, she has:\n\n**(80 + x) − 220** post-it notes left.\n\nWe are told that she has **23** left.\n\nSo:\n\n**(80 + x) − 220 = 23**\n\n---\n\n### Step 3: Solve the equation\n\n(80 + x) − 220 = 23  \n"
+        },
+        {
+          "index": 54,
+          "gold": "40",
+          "pred": "21",
+          "correct": false,
+          "output_tail": ": \"Patchy, the first cat, has had thrice the number of adopted kittens\"\n\nSo Patchy has had **thrice** the number of the **adopted kittens** (which is 7).\n\nSo Patchy's kittens = 3 × 7 = 21.\n\nTrixie has"
+        },
+        {
+          "index": 67,
+          "gold": "595",
+          "pred": "595",
+          "correct": true,
+          "output_tail": "he number of emeralds**\n\nEmeralds = 2 × Rubies  \n= 2 × 140  \n= 280\n\n---\n\n**Step 3: Find the total number of gems**\n\nTotal gems = Diamonds + Rubies + Emeralds  \n= 175 + 140 + 280  \n= 595\n\n---\n\n#### 595"
+        },
+        {
+          "index": 74,
+          "gold": "88",
+          "pred": "3",
+          "correct": false,
+          "output_tail": " \n  Since 0.12 < 0.5, round **down** to **$2**\n\nSo the rounded prices are:\n- Marigolds: $3 per pot  \n- Petunias: $2 per pot  \n- Begonias: $2 per pot\n\n---\n\n### Step 3: Calculate total revenue from each"
+        }
+      ],
+      "runtime_s": 287.1063392162323
+    }
+  },
+  "limits": {
+    "mmlu_n": 0,
+    "gsm8k_n": 200
+  },
+  "runtime_s": 587.3834731578827
+}
