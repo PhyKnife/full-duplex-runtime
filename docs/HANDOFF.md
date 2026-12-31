@@ -2,8 +2,9 @@
 
 > 用途：你人在本地，让租用主机上的 DSH/agent 接手跑脚本。当前状态（截至 2026-12-31）：
 > Demo v0.2、P2 流式/KV 打断、消融复测、P4 前置校验、P4 事件级 GRPO（CPU，无增益，默认保留 SFT 头）均已完成。
-> **P0 基座通用能力基线已完成**（MMLU 68.8% / GSM8K 92.0%，reports/p0_base_baseline.md）。
-> **下一步 GPU 任务：P5 多教师蒸馏 pilot**（DeepSeek + Qwen 标准 API 教师；pilot 200 条），脚本已就绪：先在主机终端 `read -s` 导出 `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY`，再 `bash scripts/run_p5_pilot.sh` 并 `bash scripts/push_results.sh`。
+> **P0 基座通用能力基线已完成**（MMLU 68.8% / GSM8K 92.0%）。
+> **P5 多教师蒸馏 pilot 已完成**（2027-01-01）：语义门禁通过（MMLU 69.8% / GSM8K 94.5%），对话域冲突率 0.94 触发单教师回退；adapter 在主机 `.cache/p5/lora_adapter.pt`（不入库）。
+> 下一步：P5 扩量（每域 300–1000 条 + 改进对话域兼容性度量）或 P6 本地门禁/审计工作；等用户决定。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 
