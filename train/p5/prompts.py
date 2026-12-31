@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import zlib
 from typing import Any
@@ -19,6 +20,16 @@ from tools.run_p0_baseline import (
     normalize_answer,
     parse_gold_answer,
 )
+
+def prompt_hash(prompt: dict[str, Any]) -> str:
+    """按 prompt 内容（domain+messages+gold）做缓存键，避免扩量/改抽样后 prompt_id 错配。"""
+    payload = json.dumps(
+        {"domain": prompt.get("domain"), "messages": prompt.get("messages"),
+         "gold": prompt.get("gold")},
+        ensure_ascii=False, sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
+
 
 DIALOGUE_SYSTEM = "你是一个简洁、乐于助人的对话助手。"
 KNOWLEDGE_SYSTEM = (

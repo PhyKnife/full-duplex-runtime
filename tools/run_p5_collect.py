@@ -23,6 +23,7 @@ for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
         sys.path.insert(0, _p)
 
 from train.p5.diagnose import build_dataset  # noqa: E402
+from train.p5.prompts import prompt_hash  # noqa: E402
 from train.p5.teacher_api import (  # noqa: E402
     DEFAULT_DEEPSEEK_BASE,
     DEFAULT_QWEN_BASE,
@@ -190,23 +191,26 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 2
 
-    # 已有缓存
+    # 已有缓存：按 prompt 内容哈希匹配（旧缓存无 prompt_hash 则忽略，避免扩量后错配）
+    hashes = {p["prompt_id"]: prompt_hash(p) for p in prompts}
     cached: dict[tuple[str, str], dict] = {}
     for rec in load_jsonl(cache_path):
-        key = (rec.get("prompt_id"), rec.get("teacher"))
-        if not key[0] or not key[1]:
+        ph = rec.get("prompt_hash")
+        teacher = rec.get("teacher")
+        if not ph or teacher not in providers:
             continue
-        if rec.get("model") != providers[key[1]]["model"]:
+        if rec.get("model") != providers[teacher]["model"]:
             continue  # 模型变了就重查
         if rec.get("error") or not rec.get("content"):
             continue
-        cached[key] = rec
-    print("已缓存成功响应 %d 条；prompts=%d" % (len(cached), len(prompts)), flush=True)
+        cached[(ph, teacher)] = rec
+    print("已缓存成功响应 %d 条（按内容哈希）；prompts=%d" % (len(cached), len(prompts)), flush=True)
 
     tasks = []
     for p in prompts:
+        ph = hashes[p["prompt_id"]]
         for teacher in ("deepseek", "qwen"):
-            if (p["prompt_id"], teacher) not in cached:
+            if (ph, teacher) not in cached:
                 tasks.append((p, teacher))
     print("待调用 %d 次（并发出 %d）" % (len(tasks), args.concurrency), flush=True)
 
@@ -215,7 +219,8 @@ def main(argv: list[str] | None = None) -> int:
     def run_one(p: dict, teacher: str) -> dict:
         prov = providers[teacher]
         rec = {
-            "prompt_id": p["prompt_id"], "domain": p.get("domain"), "teacher": teacher,
+            "prompt_id": p["prompt_id"], "prompt_hash": prompt_hash(p),
+            "domain": p.get("domain"), "teacher": teacher,
             "model": prov["model"], "base_url": prov["base"],
             "temperature": args.temperature, "max_tokens": args.max_tokens,
         }
@@ -243,22 +248,27 @@ def main(argv: list[str] | None = None) -> int:
                     fout.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     fout.flush()
                     if not rec.get("error"):
-                        cached[(rec["prompt_id"], rec["teacher"])] = rec
+                        cached[(rec["prompt_hash"], rec["teacher"])] = rec
                     done += 1
                 if done % 20 == 0 or done == len(tasks):
                     print("  调用进度 %d/%d" % (done, len(tasks)), flush=True)
 
-    # 重新读取完整缓存（含历史）用于诊断
+    # 重新读取完整缓存（含历史）用于诊断；只取与当前 prompt 内容哈希匹配的记录
+    hash_to_pid = {v: k for k, v in hashes.items()}
     responses: dict[tuple[str, str], dict] = {}
     all_records = load_jsonl(cache_path)
+    current_records: list[dict] = []
     for rec in all_records:
-        key = (rec.get("prompt_id"), rec.get("teacher"))
         teacher = rec.get("teacher")
         if teacher not in providers or rec.get("model") != providers[teacher]["model"]:
             continue
+        ph = rec.get("prompt_hash")
+        if not ph or ph not in hash_to_pid:
+            continue
+        current_records.append(rec)
         if rec.get("error") or not rec.get("content"):
             continue
-        responses[key] = rec
+        responses[(hash_to_pid[ph], teacher)] = rec
 
     primary = {
         "dialogue": args.primary_dialogue,
@@ -296,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     Path(args.metrics).write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
                                   encoding="utf-8")
     # 报告需要全部调用记录
-    write_report(Path(args.report), prompts, diagnostics, all_records, providers, args)
+    write_report(Path(args.report), prompts, diagnostics, current_records, providers, args)
     print("dataset ->", dataset_path)
     print("report ->", args.report)
     print("metrics ->", args.metrics)
