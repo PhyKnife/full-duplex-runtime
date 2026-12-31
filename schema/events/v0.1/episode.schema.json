@@ -1,0 +1,224 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/PhyKnife/full-duplex-runtime/schema/events/v0.1/episode.schema.json",
+  "title": "Full-duplex event IR episode v0.1",
+  "description": "全双工事件 IR：事件边界、时机标签、语义状态、延迟预算、版本号。训练与运行时同源。",
+  "type": "object",
+  "required": [
+    "ir_version",
+    "episode_id",
+    "source",
+    "latency_budget",
+    "events",
+    "decision_points"
+  ],
+  "properties": {
+    "ir_version": {
+      "const": "0.1"
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "dataset"
+      ],
+      "properties": {
+        "dataset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "language": {
+      "type": "string"
+    },
+    "latency_budget": {
+      "$ref": "#/definitions/latency_budget"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "actor",
+          "kind",
+          "t_start_ms",
+          "t_end_ms"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actor": {
+            "enum": [
+              "user",
+              "agent"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "speech",
+              "backchannel",
+              "interruption"
+            ]
+          },
+          "t_start_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "t_end_ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "decision_points": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "decision_id",
+          "t_ms",
+          "window_start_ms",
+          "window_end_ms",
+          "state_before",
+          "gold_action",
+          "semantic_state"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "t_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "window_start_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "window_end_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state_before": {
+            "enum": [
+              "silence",
+              "listening",
+              "ready_to_speak",
+              "speaking",
+              "interrupted",
+              "yielding",
+              "backchannel"
+            ]
+          },
+          "gold_action": {
+            "enum": [
+              "speak",
+              "hold",
+              "continue_listen",
+              "interrupt",
+              "backchannel"
+            ]
+          },
+          "gold_confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "latency_budget": {
+            "$ref": "#/definitions/latency_budget"
+          },
+          "semantic_state": {
+            "type": "object",
+            "required": [
+              "user_speaking",
+              "user_speech_ms",
+              "silence_ms",
+              "requires_response"
+            ],
+            "properties": {
+              "turn_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "user_speaking": {
+                "type": "boolean"
+              },
+              "user_speech_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "silence_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "requires_response": {
+                "type": "boolean"
+              },
+              "user_cue": {
+                "enum": [
+                  "none",
+                  "pause",
+                  "backchannel_cue",
+                  "long_monologue"
+                ]
+              },
+              "last_user_text": {
+                "type": "string"
+              },
+              "last_agent_text": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "latency_budget": {
+      "type": "object",
+      "required": [
+        "first_token_ms",
+        "interrupt_response_ms",
+        "yield_ms"
+      ],
+      "properties": {
+        "first_token_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "interrupt_response_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "yield_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
