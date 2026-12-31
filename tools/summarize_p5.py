@@ -40,7 +40,10 @@ def main(argv: list[str] | None = None) -> int:
             compat.get("providers", {}).get("qwen", {}).get("model"),
             compat.get("n_prompts", 0), compat.get("n_dataset", 0)))
         lines.append("")
-        lines.append("| 域 | n | 一致率 | 冲突率 | 平均相似度 | DS准确率 | Qwen准确率 | 主教师 | 加权 |")
+        prov = compat.get("providers", {})
+        ds_name = (prov.get("deepseek") or {}).get("model", "deepseek")
+        qw_name = (prov.get("qwen") or {}).get("model", "qwen")
+        lines.append("| 域 | n | 一致率 | 冲突率 | 平均相似度 | deepseek(%s)准确率 | qwen(%s)准确率 | 主教师 | 加权 |" % (ds_name, qw_name))
         lines.append("|---|---|---|---|---|---|---|---|---|")
         for domain, d in compat.get("diagnostics", {}).items():
             acc = d.get("teacher_accuracy", {})

@@ -29,6 +29,7 @@ from train.p5.teacher_api import (  # noqa: E402
     DEFAULT_QWEN_BASE,
     TeacherError,
     call_teacher,
+    record_matches_provider,
 )
 
 
@@ -53,8 +54,10 @@ def write_report(path: Path, prompts: list[dict], diagnostics: dict, records: li
     lines.append("")
     lines.append("| 项 | 值 |")
     lines.append("|---|---|")
-    lines.append("| 教师模型 | DeepSeek=%s；Qwen=%s |" % (
+    lines.append("| 教师模型 | deepseek 槽=%s；qwen 槽=%s（槽名仅为标签，实际以模型/端点为准） |" % (
         providers["deepseek"]["model"], providers["qwen"]["model"]))
+    lines.append("| 教师端点 | deepseek=%s；qwen=%s |" % (
+        providers["deepseek"]["base"], providers["qwen"]["base"]))
     lines.append("| 路由（主教师） | dialogue=%s；knowledge=%s；math=%s |" % (
         args.primary_dialogue, args.primary_knowledge, args.primary_math))
     lines.append("| 一致阈值 | dialogue 相似度 ≥ %.2f；knowledge 选项字母一致；math 最终数字一致 |" % args.conflict_threshold)
@@ -86,7 +89,9 @@ def write_report(path: Path, prompts: list[dict], diagnostics: dict, records: li
     # 诊断表
     lines.append("## 兼容性诊断")
     lines.append("")
-    lines.append("| 域 | n | 双答 | 一致率 | 冲突率 | 平均相似度 | DeepSeek准确率 | Qwen准确率 | 主教师 | 主教师相对权重 | 加权 |")
+    h_a = "deepseek(%s)" % providers["deepseek"]["model"]
+    h_b = "qwen(%s)" % providers["qwen"]["model"]
+    lines.append("| 域 | n | 双答 | 一致率 | 冲突率 | 平均相似度 | %s 准确率 | %s 准确率 | 主教师 | 主教师相对权重 | 加权 |" % (h_a, h_b))
     lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
     for domain, d in diagnostics.items():
         acc = d.get("teacher_accuracy", {})
@@ -199,10 +204,8 @@ def main(argv: list[str] | None = None) -> int:
         teacher = rec.get("teacher")
         if not ph or teacher not in providers:
             continue
-        if rec.get("model") != providers[teacher]["model"]:
-            continue  # 模型变了就重查
-        if rec.get("error") or not rec.get("content"):
-            continue
+        if not record_matches_provider(rec, providers[teacher]):
+            continue  # 模型或端点变了就重查
         cached[(ph, teacher)] = rec
     print("已缓存成功响应 %d 条（按内容哈希）；prompts=%d" % (len(cached), len(prompts)), flush=True)
 
@@ -260,14 +263,12 @@ def main(argv: list[str] | None = None) -> int:
     current_records: list[dict] = []
     for rec in all_records:
         teacher = rec.get("teacher")
-        if teacher not in providers or rec.get("model") != providers[teacher]["model"]:
+        if teacher not in providers or not record_matches_provider(rec, providers[teacher]):
             continue
         ph = rec.get("prompt_hash")
         if not ph or ph not in hash_to_pid:
             continue
         current_records.append(rec)
-        if rec.get("error") or not rec.get("content"):
-            continue
         responses[(hash_to_pid[ph], teacher)] = rec
 
     primary = {

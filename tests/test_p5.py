@@ -26,6 +26,7 @@ from train.p5.teacher_api import (  # noqa: E402
     build_payload,
     call_teacher,
     chat_endpoint,
+    record_matches_provider,
 )
 
 
@@ -184,6 +185,14 @@ class TestP5TeacherApi(unittest.TestCase):
         p = build_payload("m", [{"role": "user", "content": "hi"}], temperature=0, max_tokens=16)
         self.assertEqual(p["model"], "m")
         self.assertEqual(p["stream"], False)
+
+    def test_record_matches_provider(self):
+        prov = {"model": "m1", "base": "https://a.example/v1/"}
+        rec = {"model": "m1", "base_url": "https://a.example/v1", "content": "ok", "error": None}
+        self.assertTrue(record_matches_provider(rec, prov))
+        self.assertFalse(record_matches_provider({**rec, "base_url": "https://b.example/v1"}, prov))
+        self.assertFalse(record_matches_provider({**rec, "model": "m2"}, prov))
+        self.assertFalse(record_matches_provider({**rec, "error": "x"}, prov))
 
     def test_call_teacher_mock_server(self):
         server = HTTPServer(("127.0.0.1", 0), _Handler)

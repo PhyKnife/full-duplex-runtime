@@ -18,6 +18,15 @@ class TeacherError(RuntimeError):
     pass
 
 
+def record_matches_provider(rec: dict, provider: dict) -> bool:
+    """缓存记录是否对应当前 provider（模型名 + base_url 都要一致；换端点不能复用旧响应）。"""
+    if not rec or rec.get("error") or not rec.get("content"):
+        return False
+    if rec.get("model") != provider.get("model"):
+        return False
+    return str(rec.get("base_url") or "").rstrip("/") == str(provider.get("base") or "").rstrip("/")
+
+
 def chat_endpoint(base_url: str) -> str:
     return base_url.rstrip("/") + "/chat/completions"
 

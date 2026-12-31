@@ -203,7 +203,7 @@ bash scripts/run_p5_pilot.sh
 bash scripts/push_results.sh
 ```
 
-Qwen 教师默认 `qwen3.8-max`（晚间 22:00 后限时 4 折；可选 `P5_QWEN_MODEL=qwen3.8-flash`；不用 `auto` 以保证复现）。
+Qwen 教师默认 `qwen3.8-max`（晚间 22:00 后限时 4 折；可选 `P5_QWEN_MODEL=qwen3.8-flash`；不用 `auto` 以保证复现）。若要替换第一教师（默认 DeepSeek 官方）为其他 OpenAI 兼容端点（如 SCNet）：设 `P5_DEEPSEEK_BASE`、`P5_DEEPSEEK_MODEL`，key 仍放 `DEEPSEEK_API_KEY`；报告表头会显示实际模型，缓存按内容哈希+模型+base_url 校验。
 
 流程：构建 200 条 pilot prompt（对话 100 = InteractSpeech train；知识 50 = MMLU validation；数学 50 = GSM8K train；不用 test）→ DeepSeek + Qwen/DashScope 双教师调用 → 兼容性诊断 → 动态加权 → Qwen3-4B + 自定义 LoRA（加权 CE + KL 锚定基座）→ P0 MMLU/GSM8K 对照（≥0.98×）。产出 `reports/p5_compatibility_report.md`、`p5_pilot_summary.md`、`p5_semantic_compare.md`、`p5_training_metrics.json`、`p5_lora_config.json`；adapter 在 `.cache/p5/lora_adapter.pt`（不入库）。设计见 `docs/P5.md`。
 
