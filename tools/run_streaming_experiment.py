@@ -40,6 +40,13 @@ def ms(seconds: float) -> float:
     return seconds * 1000.0
 
 
+def choose_chunk_size(prompt_len: int, base_chunk: int) -> int:
+    """prompt 不足 2×base_chunk 时自动缩小 chunk，保证真正分块（至少 2 块）。"""
+    if prompt_len > 2 * base_chunk:
+        return base_chunk
+    return max(8, prompt_len // 3)
+
+
 def collect_prompts(ir_path: str, n_prompts: int, tokenizer, max_history: int = 10) -> list[dict]:
     """每条 episode 取“历史最长”的一个 ready_to_speak/speak 决策生成 prompt。"""
     out: list[dict] = []
@@ -372,7 +379,7 @@ def main(argv: list[str] | None = None) -> int:
             prefill_ms.append(ms(res["prefill_s"]))
             ttft_ms.append(ms(res["ttft_s"]))
             step_ms.extend(ms(t) for t in res["step_times"])
-            chunk_for_prompt = args.chunk_size if len(pid) > 2 * args.chunk_size else max(8, len(pid) // 3)
+            chunk_for_prompt = choose_chunk_size(len(pid), args.chunk_size)
             chunk_sizes.append(chunk_for_prompt)
             chunk_counts.append((len(pid) + chunk_for_prompt - 1) // chunk_for_prompt)
             ch = chunked_prefill(model, pid, chunk_for_prompt, device)
