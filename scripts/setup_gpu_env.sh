@@ -1,29 +1,65 @@
 #!/usr/bin/env bash
-# 检查 GPU，并按需安装 PyTorch/transformers/accelerate 到 .cache/vendor
-# 环境变量：SKIP_TORCH=1 跳过安装；TORCH_SPEC="torch==..." 指定版本
+# 检查 GPU 并安装与驱动匹配的 torch（按 nvidia-smi 的 CUDA Version 自动选 wheel）
+# 环境变量：SKIP_TORCH=1 只检查；TORCH_SPEC / TORCH_INDEX_URL 覆盖；FORCE_REINSTALL=1 强制重装
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 VENDOR="$ROOT/.cache/vendor"
 
 echo "== GPU 检查 =="
+DRIVER_CUDA=""
 if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
   nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null || true
+  DRIVER_CUDA="$(nvidia-smi 2>/dev/null | sed -n 's/.*CUDA Version: *\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)"
+  echo "驱动支持的 CUDA: ${DRIVER_CUDA:-未知}"
 else
   echo "nvidia-smi 不可用（无 GPU 或驱动受限）"
 fi
 echo "python: $(python3 --version 2>&1)"
 
-if python3 -c "import torch" >/dev/null 2>&1; then
-  echo "系统已有 torch，跳过安装"
-  python3 -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
+check_cuda_system() { python3 -c "import torch; assert torch.cuda.is_available()" >/dev/null 2>&1; }
+check_cuda_vendor() { PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 -c "import torch; assert torch.cuda.is_available()" >/dev/null 2>&1; }
+
+need_install=0
+if check_cuda_system; then
+  echo "系统 torch 可用:"; python3 -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+elif [ "${SKIP_TORCH:-0}" = "1" ]; then
+  echo "SKIP_TORCH=1，跳过 torch 安装"
+elif check_cuda_vendor && [ "${FORCE_REINSTALL:-0}" != "1" ]; then
+  echo "vendor torch 可用:"
+  PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 else
+  need_install=1
+fi
+
+if [ "$need_install" = "1" ]; then
+  echo "清理 vendor 中旧的 torch（若存在）..."
+  rm -rf "$VENDOR/torch" "$VENDOR/torchgen" "$VENDOR/functorch" "$VENDOR/triton" \
+    "$VENDOR"/torch-*.dist-info "$VENDOR"/torch-*.egg-info \
+    "$VENDOR"/nvidia "$VENDOR"/nvidia_*.dist-info "$VENDOR"/triton-*.dist-info 2>/dev/null || true
   if [ "${SKIP_TORCH:-0}" = "1" ]; then
-    echo "SKIP_TORCH=1，跳过 torch 安装"
+    echo "SKIP_TORCH=1，跳过安装"
   else
-    echo "安装 torch/transformers/accelerate 到 .cache/vendor（约 2-3GB，需要几分钟）"
-    SPEC="${TORCH_SPEC:-torch}"
-    python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" "$SPEC" transformers accelerate
+    TORCH_SPEC="${TORCH_SPEC:-}"
+    TORCH_INDEX_URL="${TORCH_INDEX_URL:-}"
+    if [ -z "$TORCH_SPEC" ] && [ -z "$TORCH_INDEX_URL" ]; then
+      case "$DRIVER_CUDA" in
+        12.4|12.5) TORCH_SPEC="torch==2.6.0+cu124"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu124" ;;
+        12.6|12.7) TORCH_SPEC="torch==2.10.0+cu126"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu126" ;;
+        12.8|12.9|13.*) TORCH_SPEC="torch==2.10.0+cu128"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu128" ;;
+        12.1|12.2|12.3) TORCH_SPEC="torch==2.5.1+cu121"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu121" ;;
+        11.*) TORCH_SPEC="torch==2.6.0+cu118"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu118" ;;
+        *) TORCH_SPEC="torch"; TORCH_INDEX_URL="" ;;
+      esac
+    fi
+    echo "安装 $TORCH_SPEC（index: ${TORCH_INDEX_URL:-默认 PyPI}）..."
+    if [ -n "$TORCH_INDEX_URL" ]; then
+      python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" \
+        --extra-index-url "$TORCH_INDEX_URL" "$TORCH_SPEC"
+    else
+      python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" "$TORCH_SPEC"
+    fi
+    python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" transformers accelerate
   fi
 fi
 
@@ -31,7 +67,7 @@ PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 - <<'PY'
 try:
     import torch
     print('torch', torch.__version__, 'cuda:', torch.cuda.is_available(),
-          'device_count:', torch.cuda.device_count() if torch.cuda.is_available() else 0)
+          'device:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none')
 except Exception as exc:
     print('torch 未安装或不可用:', exc)
 PY

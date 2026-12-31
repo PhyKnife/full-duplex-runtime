@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--layer", type=int, default=-1)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--dtype", default="bfloat16")
+    ap.add_argument("--allow-cpu", action="store_true", help="CUDA 不可用时允许退回 CPU（很慢）")
     args = ap.parse_args(argv)
 
     try:
@@ -45,13 +46,23 @@ def main(argv: list[str] | None = None) -> int:
 
     device = args.device
     if device == "cuda" and not torch.cuda.is_available():
+        if not args.allow_cpu:
+            print(
+                "CUDA 不可用：请先运行 bash scripts/setup_gpu_env.sh 修复 torch 与驱动匹配；"
+                "如确实要用 CPU，加 --allow-cpu。",
+                file=sys.stderr,
+            )
+            return 1
         print("CUDA 不可用，退回 cpu（会非常慢）", file=sys.stderr)
         device = "cpu"
     torch_dtype = torch.bfloat16 if args.dtype == "bfloat16" else torch.float32
 
     t0 = time.time()
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch_dtype)
+    try:
+        model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch_dtype)
+    except TypeError:
+        model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch_dtype)
     model.to(device)
     model.eval()
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
