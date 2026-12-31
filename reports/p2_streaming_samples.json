@@ -1,0 +1,32 @@
+[
+  {
+    "episode_id": "is-8aba490ee12c",
+    "turn_text": "I think I'll just email my research report to the science journal now.",
+    "generated_text": "That's a great step! Before you send it, make sure your report follows the journal's submission guidelines—check the word count, formatting, references, and any required sections like abstract or keywords. Also, confirm if they accept submissions via",
+    "interrupt_text": "I know, the department showcase is Friday, so I'll just make a poster.",
+    "committed_text": "That's a great step!",
+    "dropped_text": " Before you send it, make sure your report follows the journal's submission guidelines—check the word count, formatting",
+    "rollback_text": "  \n（用户正在计划提交研究报告，但突然决定改做海报展示",
+    "baseline_text": "  \n（用户正在计划提交研究报告，但突然决定改做海报展示"
+  },
+  {
+    "episode_id": "is-16d645ae6d48",
+    "turn_text": "These quantum fluid dynamics renders are lagging terribly today. Anyway, I need to book the main holo-deck for the hull stress testing.",
+    "generated_text": "Got it—booking the main holo-deck for hull stress testing. Just a quick note: if the quantum fluid dynamics renders are lagging, maybe we can pre-load the simulation data or switch to a lower-resolution view during the test",
+    "interrupt_text": "等一下，我打断一下。",
+    "committed_text": "Got it—booking the main holo-deck for hull stress testing.",
+    "dropped_text": " Just a quick note: if the quantum fluid dynamics renders are lag",
+    "rollback_text": "  \n用户说“These quantum fluid dynamics renders are lagging terribly today.”，",
+    "baseline_text": "  \n用户说“这些量子流体动力学渲染今天运行得非常慢"
+  },
+  {
+    "episode_id": "is-5167729bf6b0",
+    "turn_text": "Hey, I just got charged fifty bucks for two hours of parking and the sign was completely blank! Can I actually get that back?",
+    "generated_text": "That sounds frustrating! If the parking sign was completely blank, it likely means there was no visible fee or rate posted—which is a violation of most parking regulations. In many places, parking meters or spaces must display clear, visible pricing.",
+    "interrupt_text": "等一下，我打断一下。",
+    "committed_text": "That sounds frustrating!",
+    "dropped_text": " If the parking sign was completely blank, it likely means there was no visible fee or rate posted—which is a violation",
+    "rollback_text": "\n\nIf the sign was blank, it's likely the parking meter or attendant",
+    "baseline_text": "\n\nSure — if the sign was blank, it likely means there was no"
+  }
+]
