@@ -88,11 +88,11 @@
 
 | 维度 | 指标 | 来源 | 门禁 |
 |---|---|---|---|
-| 时机 | hold（让出话轮）F1；macro-F1（有支持类） | 留出 val 回放（reports/interactspeech_val_comparison.md、backbone_head_report.md） | hold F1 ≥ 0.90；macro-F1 ≥ 0.90 且相对规则基线提升 ≥ +0.10（实测全量 val 特征头 0.980；子集共享表征 0.999） |
+| 时机 | hold（让出话轮）F1；macro-F1（有支持类） | 留出 val 回放（reports/interactspeech_val_comparison.md、backbone_head_report.md、p4_grpo_report.md） | hold F1 ≥ 0.90；macro-F1 ≥ 0.90 且相对规则基线提升 ≥ +0.10（实测全量 val 特征头 0.980；子集共享表征 0.999；P4 GRPO 头 val 0.9949 / hold F1 0.9857，略低于 SFT 0.9959 / 0.9883，未启用） |
 | 安全 | 误打断率（FP/总决策）、抢话率（预测 speak 但金标 hold） | 回放 + 端到端 | 误打断率 ≤ 1%；抢话率 ≤ 1%（全量 val 规则/特征头实测 FP=0） |
 | 延迟 | TTFT p95；打断响应（回滚后首 token）p95 | 运行时埋点（4090 + Qwen3-4B，reports/p2_streaming_report.md） | TTFT p95 ≤ 300 ms；打断响应 p95 ≤ 200 ms（实测 TTFT p95 67 ms；回滚首 token 中位 43 ms） |
 | 语义 | 相对 P0 基座通用能力分数 | 评估集 | 待 P0 基座基线测出后填；建议 ≥ 0.98× |
-| 训练 | 组内奖励方差非零窗口占比；KL 散度；窗口数 | 训练日志 / P4 预检 reports/p4_precheck_report.md | 非零方差窗口占比 ≥ 20%（SFT 特征头实测 0.3%；采样温度 scale=4 可达 39.6%；均匀策略 99.3%）；KL 上限待定 |
+| 训练 | 组内奖励方差非零窗口占比；KL 散度；窗口数 | 训练日志 / P4 预检 reports/p4_precheck_report.md / P4 GRPO reports/p4_grpo_report.md | 非零方差窗口占比 ≥ 20%（SFT 特征头实测 0.3%；采样温度 scale=4 可达 39.6%；均匀策略 99.3%；P4 GRPO scale=4 首 epoch 34.2%→末 epoch 25.3%，KL 0.0085）；KL 上限待定 |
 | 统计 | 样本量；GRPO 组大小 | — | 单次实验 <20 条不下结论；组大小 G ≥ 4（建议 8） |
 | 工程 | 时机头延迟占比、KV 内存 | profiler | 待测（建议时机头延迟占比 ≤ 10%） |
 
@@ -178,6 +178,7 @@
 | Demo 版本 | `demo-v0.2` 完成：含共享 Qwen3-4B 表征时机头结果；Demo 预算记录 `reports/demo_budget.md` 已建、金额待填 |
 | P4 前置校验（2026-12-31） | 事件窗口覆盖 100%；特征头组内非零奖励方差 0.3%（未达 20% 门禁），采样温度 scale=4 可达 39.6%、均匀策略 99.3%；GRPO 需要探索/更不确定初始策略才有效 |
 | 消融/随机子集复测（2026-12-31） | 哈希随机 val 500 episode：完整 partial 共享表征头 macro-F1 0.994 / hold F1 0.984；仅首词 0.981 / 0.948；无 partial 0.807 / 0.475 → 结论复现，但高度依赖 oracle partial text；真实系统需增量 ASR/声学特征（先拿到首词即可恢复大部分） |
+| P4 事件级 GRPO（2026-12-31，CPU） | 已实现特征时机头 GRPO（G=8、采样温度 scale=4、FCDR 显式奖励、KL 锚定 SFT、PPO clip 0.2），通过非零方差 ≥20% 门禁（末 epoch 25.3%）；val macro-F1 0.9949 / hold F1 0.9857，**略低于 SFT 0.9959 / 0.9883**（未达“相对 P3 显著提升”退出条件）→ 默认保留 SFT 头，GRPO 头单独存 `weights_grpo_v0.1.json` 不启用；partial-1word/no-partial 下 SFT 与 GRPO 都退化为规则水平（hold F1 0），GRPO 无额外鲁棒性 |
 
 ## 10. 待决策事项
 

@@ -27,7 +27,7 @@
 
 ## 目录
 
-`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`runtime/timing_head/`（轻量时机头）、`replay/`（回放器 CLI 与时间线渲染）、`eval/`（指标）、`tools/`（数据转换与训练脚本）、`tests/`、`data/`（冒烟数据与数据说明）、`reports/`、`docs/`。
+`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`runtime/timing_head/`（轻量时机头）、`replay/`（回放器 CLI 与时间线渲染）、`eval/`（指标）、`tools/`（数据转换与训练脚本）、`train/grpo/`（事件级 GRPO 离线训练）、`tests/`、`data/`（冒烟数据与数据说明）、`reports/`、`docs/`。
 
 ## 快速开始
 
@@ -46,6 +46,10 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 - 共享表征子集（val 1000 episode；训练 2000 episode）：规则 82.8% / 0.613；特征头 96.4% / 0.965；**共享 Qwen3-4B 表征时机头 99.9% / 0.999（hold F1 0.997，ECE 0.0006）**。子集非随机，见 [docs/DEMO.md](docs/DEMO.md) 限制说明。
 
 详见 [reports/interactspeech_val_comparison.md](reports/interactspeech_val_comparison.md)、[reports/backbone_head_report.md](reports/backbone_head_report.md)。
+
+## P4 事件级 GRPO（CPU）
+
+`bash scripts/run_p4_grpo.sh` 在特征时机头上做事件级 GRPO（G=8、采样温度 scale=4、FCDR 显式时间边沿奖励、KL 锚定 SFT）。实测 val macro-F1 0.9949 / hold F1 0.9857，略低于 SFT 0.9959 / 0.9883，未达显著提升，默认仍用 SFT 头。详见 [reports/p4_grpo_report.md](reports/p4_grpo_report.md)、[docs/P4.md](docs/P4.md)。
 
 租用成本记录见 [reports/demo_budget.md](reports/demo_budget.md)（金额待填）。
 

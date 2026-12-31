@@ -169,6 +169,16 @@ bash scripts/push_results.sh
 
 内容：按 episode_id 哈希取模随机抽 train/val 子集（默认 TRAIN_EPS=1000/TRAIN_MOD=24、VAL_EPS=500/VAL_MOD=12），`user_partial_text` 三档消融（none / no-partial / partial-1word），分别抽取 Qwen3-4B 共享表征并训练/对比时机头，最后汇总到 `reports/ablation_summary.md`。可调环境变量：`TRAIN_EPS VAL_EPS TRAIN_MOD VAL_MOD MAX_LENGTH BATCH_SIZE`。
 
+## 5.4 P4 事件级 GRPO 微调时机头（CPU，无需 GPU）
+
+```bash
+bash scripts/bootstrap.sh     # 或确保 data/derived/interactspeech_{train,val}.jsonl 已存在
+bash scripts/run_p4_grpo.sh   # 约 1 分钟；可 CONFIGS="4:3:0.001" 覆盖选参网格
+bash scripts/push_results.sh
+```
+
+产出 `reports/p4_grpo_report.md`、`p4_grpo_metrics.json` 与 `runtime/timing_head/weights_grpo_v0.1.json`；SFT 头 `weights_v0.1.json` 不被覆盖。设计见 `docs/P4.md`。
+
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）

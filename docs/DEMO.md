@@ -2,7 +2,8 @@
 
 > 目标：验证 H1 事件窗口可定义且训练/运行时同源、H2 时机决策可学且优于规则基线、H3 可审计可复现。
 > 已完成部分：事件 IR、规则状态机、回放器、InteractSpeech 接入、特征时机头、**共享 Qwen3-4B 表征时机头**。
-> 尚未做：实时语音链路、KV Cache 打断、GRPO、多教师蒸馏（不在 Demo 验收范围内）。
+> 尚未做：实时语音链路、多教师蒸馏（不在 Demo 验收范围内）。
+> 后续已完成：KV Cache 打断（P2，4090）、P4 事件级 GRPO 的 CPU 版实验（无增益，见 `reports/p4_grpo_report.md`）。
 
 ## 已完成
 
@@ -98,4 +99,4 @@ bash scripts/run_backbone_head.sh      # 或 scripts/run_backbone_and_push.sh
 - `demo-v0.1`：事件 IR + 规则状态机 + 回放器 + InteractSpeech 接入 + 特征时机头（f287c08）。
 - `demo-v0.2`：加入共享 Qwen3-4B 表征时机头、对比报告、预算记录与脚本。
 - 之后：随机子集 + 消融复测（结果 C）、P2 流式/KV 打断、P4 前置校验均已完成（见 docs/P2.md、reports/p4_precheck_report.md、docs/PLAN.md）。
-
+- P4 事件级 GRPO（CPU）：见 `docs/P4.md`、`reports/p4_grpo_report.md`；GRPO 头 val macro-F1 0.9949 / hold F1 0.9857（SFT 0.9959 / 0.9883），未达显著提升，默认仍用 SFT 头。

@@ -35,3 +35,9 @@
 - 云主机 GPU：RTX 4090（¥1.24/h），目前关机；需要 GPU 任务时由用户租用并在主机运行 `scripts/*.sh` 后 `bash scripts/push_results.sh` 推送结果（`docs/HANDOFF.md` 有云主机 AI 接手指令）。
 - 本地拉结果：`bash scripts/pull_results.sh`。
 
+## 2026-12-31 更新：P4 GRPO 已完成（CPU）
+
+- 实现：`train/grpo/grpo.py`、`tools/train_grpo_head.py`、`scripts/run_p4_grpo.sh`，测试 `tests/test_grpo.py`。
+- 结果：`reports/p4_grpo_report.md` / `reports/p4_grpo_metrics.json`；GRPO 头 `runtime/timing_head/weights_grpo_v0.1.json`（SFT 头未被覆盖）。
+- 结论：通过非零方差 ≥20% 门禁（末 epoch 25.3%），但 val macro-F1 0.9949 / hold F1 0.9857 略低于 SFT 0.9959 / 0.9883，未达“相对 P3 显著提升”；**默认仍用 SFT 头**。`partial-1word`/`no-partial` 下 SFT 与 GRPO 都退化为规则水平（hold F1 0）。
+- 待做（按优先级）：P0 基座通用能力基线（需 GPU）、P5 多教师蒸馏（GPU）、P6 端到端门禁与审计闭环、P7–P9 语音产品层。
