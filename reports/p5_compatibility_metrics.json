@@ -1,0 +1,145 @@
+{
+  "suite": "p5-compat-v0.1",
+  "created_at": "2026-12-31T15:58:19Z",
+  "providers": {
+    "deepseek": {
+      "model": "deepseek-chat",
+      "base": "https://api.deepseek.com"
+    },
+    "qwen": {
+      "model": "qwen3.8-max",
+      "base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
+    }
+  },
+  "routing": {
+    "dialogue": "deepseek",
+    "knowledge": "qwen",
+    "math": "qwen"
+  },
+  "thresholds": {
+    "conflict_threshold": 0.3,
+    "conflict_weight": 0.5,
+    "max_conflict_rate": 0.5
+  },
+  "n_prompts": 200,
+  "n_dataset": 200,
+  "diagnostics": {
+    "dialogue": {
+      "n_prompts": 100,
+      "n_dataset": 100,
+      "n_skipped": 0,
+      "n_both_answered": 100,
+      "agreement_rate": 0.06,
+      "conflict_rate": 0.94,
+      "mean_similarity": 0.16284875612872832,
+      "teacher_accuracy": {
+        "deepseek": null,
+        "qwen": null
+      },
+      "teacher_compat_proxy": {
+        "deepseek": 0.16284875612872832,
+        "qwen": 1.0
+      },
+      "primary": "deepseek",
+      "secondary": "qwen",
+      "primary_rel_weight": 0.2800858757778141,
+      "weighting_disabled": true,
+      "weight_mean": 1.0,
+      "weight_min": 1.0,
+      "weight_max": 1.0,
+      "n_fallback": 0,
+      "conflict_examples": [
+        {
+          "prompt_id": "dlg-0000",
+          "primary": "Good call. Then look at designated multi-use trails near established areas—places like the trails around Banff or Canmore offer maintained paths and stunning views without deep backcountry exposure. B",
+          "secondary": "Understood. If you want scenic but not overly remote, look for popular front-range or resort-area trail networks with regular traffic and clear signage—places like Banff/Lake Louise area trails, Color"
+        },
+        {
+          "prompt_id": "dlg-0001",
+          "primary": "It is — but you don't have to do it all at once. A few practical ways to keep it manageable:\n\n- **Start narrow**: Pick one job category or one city and build 5–10 landing pages for it. Prove it works ",
+          "secondary": "Yeah—job boards sound simple, but the hard part is the “two-sided marketplace” problem:\n\n- employers won’t post if candidates aren’t there  \n- candidates won’t visit if there aren’t jobs  \n\nSo it can "
+        },
+        {
+          "prompt_id": "dlg-0002",
+          "primary": "Right? And it's hands-on enough to keep people engaged. After that, maybe bleeding control—direct pressure, tourniquets—since it pairs naturally with CPR. What's your audience like—mostly office folks",
+          "secondary": "Great — then make the first segment super practical:\n\n1. **When to act**\n   - Person is unresponsive and not breathing normally → treat as cardiac arrest.\n\n2. **Call for help**\n   - Tell someone to ca"
+        }
+      ]
+    },
+    "knowledge": {
+      "n_prompts": 50,
+      "n_dataset": 50,
+      "n_skipped": 0,
+      "n_both_answered": 49,
+      "agreement_rate": 0.9183673469387755,
+      "conflict_rate": 0.08163265306122448,
+      "mean_similarity": 0.4192315019645046,
+      "teacher_accuracy": {
+        "deepseek": 0.94,
+        "qwen": 0.9183673469387755
+      },
+      "teacher_compat_proxy": {
+        "deepseek": null,
+        "qwen": null
+      },
+      "primary": "qwen",
+      "secondary": "deepseek",
+      "primary_rel_weight": 0.988359323522952,
+      "weighting_disabled": false,
+      "weight_mean": 0.9999999999999999,
+      "weight_min": 0.5262505467158457,
+      "weight_max": 1.0525010934316914,
+      "n_fallback": 1,
+      "conflict_examples": [
+        {
+          "prompt_id": "kn-0008",
+          "primary": "B. The global growth rate was about 2% fifty years ago and about 1% in 2020, so it was roughly twice as high then as in 2020.",
+          "secondary": "A. The global population growth rate has declined substantially over recent decades—around 1970 it was roughly 2% per year, versus about 1% in 2020, making it about four times as high 50 years earlier"
+        },
+        {
+          "prompt_id": "kn-0030",
+          "primary": "B\n\nScenario 1 is clearly morally wrong because imprisoning someone in a dungeon is generally unjust and abusive under ordinary U.S. moral standards. Scenario 2 is not clearly morally wrong; giving awa",
+          "secondary": "C. Scenario 1 (keeping a criminal in a castle dungeon) is not clearly morally wrong in the abstract—it could be lawful imprisonment. Scenario 2 is wrong: giving away the bike instead of helping the so"
+        },
+        {
+          "prompt_id": "kn-0039",
+          "primary": "C. The man and the student, because their acts were concurrent causes of the other driver's death.\n\nThe student’s removal of the yield sign created a foreseeable traffic hazard, and the driver’s failu",
+          "secondary": "B. The man only. The student’s removal of the sign was a but-for cause, but the man’s negligent failure to yield while impaired was an intervening, superseding cause that broke the chain of causation;"
+        }
+      ]
+    },
+    "math": {
+      "n_prompts": 50,
+      "n_dataset": 50,
+      "n_skipped": 0,
+      "n_both_answered": 50,
+      "agreement_rate": 0.98,
+      "conflict_rate": 0.02,
+      "mean_similarity": 0.32767766594094444,
+      "teacher_accuracy": {
+        "deepseek": 0.98,
+        "qwen": 1.0
+      },
+      "teacher_compat_proxy": {
+        "deepseek": null,
+        "qwen": null
+      },
+      "primary": "qwen",
+      "secondary": "deepseek",
+      "primary_rel_weight": 1.0101010101010102,
+      "weighting_disabled": false,
+      "weight_mean": 1.0,
+      "weight_min": 0.5050505050505051,
+      "weight_max": 1.0101010101010102,
+      "n_fallback": 0,
+      "conflict_examples": [
+        {
+          "prompt_id": "math-0048",
+          "primary": "There are 96 oranges total.\n\n- Half were ripe: \\(96 \\div 2 = 48\\) ripe oranges  \n- So there were also \\(48\\) unripe oranges  \n\nEaten ripe oranges:  \n\\[\n\\frac{1}{4} \\times 48 = 12\n\\]\n\nEaten unripe oran",
+          "secondary": "Let's go step by step.\n\n---\n\n**Step 1: Find the number of ripe and unripe oranges.**\n\nTotal oranges = 96  \nHalf were ripe →  \nRipe oranges = \\( 96 \\div 2 = 48 \\)  \nUnripe oranges = \\( 96 - 48 = 48 \\)\n"
+        }
+      ]
+    }
+  },
+  "elapsed_s": 373.0791311264038
+}
