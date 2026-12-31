@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # P2：流式解码 + 分块预填充 + 打断时 KV Cache 截断实验（需 GPU + 已下载 Qwen3-4B 模型）
-# 环境变量：N_PROMPTS（默认 20）、MAX_NEW_TOKENS（48）、ROLLBACK_NEW_TOKENS（16）、CHUNK_SIZE（256）
+# 环境变量：N_PROMPTS（默认 20）、MAX_NEW_TOKENS（64）、ROLLBACK_NEW_TOKENS（32）、CHUNK_SIZE（64）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -22,7 +22,7 @@ python3 tools/run_streaming_experiment.py \
   --model "$MODEL_DIR" \
   --ir data/derived/interactspeech_val.jsonl \
   --n-prompts "${N_PROMPTS:-20}" \
-  --max-new-tokens "${MAX_NEW_TOKENS:-48}" \
-  --rollback-new-tokens "${ROLLBACK_NEW_TOKENS:-16}" \
-  --chunk-size "${CHUNK_SIZE:-256}"
+  --max-new-tokens "${MAX_NEW_TOKENS:-64}" \
+  --rollback-new-tokens "${ROLLBACK_NEW_TOKENS:-32}" \
+  --chunk-size "${CHUNK_SIZE:-64}"
 echo "完成：报告 reports/p2_streaming_report.md；推送：bash scripts/push_results.sh"

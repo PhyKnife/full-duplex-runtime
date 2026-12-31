@@ -127,6 +127,8 @@ bash scripts/push_results.sh
 3. 打断回滚：生成到 60% 后在最后一个完整句子处截断 KV Cache，丢弃未完成半句，拼接打断段继续生成；与全量重算基线逐 token 对比匹配率，并比较耗时。
 
 产出 `reports/p2_streaming_report.md`、`p2_streaming_metrics.json`、`p2_streaming_samples.json`。可调：`N_PROMPTS=40 MAX_NEW_TOKENS=64 bash scripts/run_streaming_demo.sh`。
+
+重复运行前请注意当前版本（v2）：每条 episode 取历史最长的 `ready_to_speak/speak` 决策，prompt 更长；chunk 自适应（默认 64，prompt 较短时自动缩小）；回滚新增首 token 一致率、首步 logits 最大差、打断响应 TTFT 对比，用于区分数值噪声与真实缓存错误。默认参数已改为 `MAX_NEW_TOKENS=64`、`ROLLBACK_NEW_TOKENS=32`、`CHUNK_SIZE=64`。
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）

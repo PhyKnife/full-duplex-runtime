@@ -40,7 +40,8 @@ def ms(seconds: float) -> float:
     return seconds * 1000.0
 
 
-def collect_prompts(ir_path: str, n_prompts: int, tokenizer, max_history: int = 8) -> list[dict]:
+def collect_prompts(ir_path: str, n_prompts: int, tokenizer, max_history: int = 10) -> list[dict]:
+    """每条 episode 取“历史最长”的一个 ready_to_speak/speak 决策生成 prompt。"""
     out: list[dict] = []
     with open(ir_path, encoding="utf-8") as fh:
         for line in fh:
@@ -48,7 +49,8 @@ def collect_prompts(ir_path: str, n_prompts: int, tokenizer, max_history: int = 
             if not line:
                 continue
             ep = json.loads(line)
-            chosen = None
+            best = None
+            best_n = -1
             for dp in ep["decision_points"]:
                 if dp.get("state_before") != "ready_to_speak" or dp.get("gold_action") != "speak":
                     continue
@@ -63,29 +65,32 @@ def collect_prompts(ir_path: str, n_prompts: int, tokenizer, max_history: int = 
                 evs.sort(key=lambda e: (int(e["t_start_ms"]), int(e["t_end_ms"])))
                 if evs[-1].get("actor") != "user":
                     continue
-                msgs = [{"role": "system", "content": SYSTEM_PROMPT}]
-                for e in evs[-max_history:]:
-                    role = "user" if e.get("actor") == "user" else "assistant"
-                    msgs.append({"role": role, "content": str(e["text"]).strip()[:400]})
-                ids = tokenizer.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True)
-                if hasattr(ids, "keys"):
-                    ids = ids["input_ids"]
-                ids = [int(x) for x in ids]
-                intr = "等一下，我打断一下。"
-                for e in ep["events"]:
-                    if e.get("actor") == "user" and e.get("kind") == "interruption" and str(e.get("text") or "").strip():
-                        intr = str(e["text"]).strip()
-                        break
-                chosen = {
-                    "episode_id": ep["episode_id"],
-                    "decision_id": dp["decision_id"],
-                    "prompt_ids": ids,
-                    "last_user_text": msgs[-1]["content"],
-                    "interrupt_text": intr,
-                }
-                break
-            if chosen is not None:
-                out.append(chosen)
+                if len(evs) >= best_n:
+                    best_n = len(evs)
+                    best = (dp, evs)
+            if best is None:
+                continue
+            dp, evs = best
+            msgs = [{"role": "system", "content": SYSTEM_PROMPT}]
+            for e in evs[-max_history:]:
+                role = "user" if e.get("actor") == "user" else "assistant"
+                msgs.append({"role": role, "content": str(e["text"]).strip()[:400]})
+            ids = tokenizer.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True)
+            if hasattr(ids, "keys"):
+                ids = ids["input_ids"]
+            ids = [int(x) for x in ids]
+            intr = "等一下，我打断一下。"
+            for e in ep["events"]:
+                if e.get("actor") == "user" and e.get("kind") == "interruption" and str(e.get("text") or "").strip():
+                    intr = str(e["text"]).strip()
+                    break
+            out.append({
+                "episode_id": ep["episode_id"],
+                "decision_id": dp["decision_id"],
+                "prompt_ids": ids,
+                "last_user_text": msgs[-1]["content"],
+                "interrupt_text": intr,
+            })
             if len(out) >= n_prompts:
                 break
     return out
@@ -228,6 +233,8 @@ def rollback_experiment(
         attention_mask=mask,
     )
     past = out.past_key_values
+    logits_rb = out.logits[0, -1].detach().float().cpu()
+    ttft_rb_s = time.perf_counter() - t0
     rb = [int(torch.argmax(out.logits[0, -1], dim=-1).item())]
     pos = target_len + len(seg_ids)
     for _ in range(max(0, rollback_new_tokens - 1)):
@@ -253,6 +260,8 @@ def rollback_experiment(
     t1 = time.perf_counter()
     out = model(input_ids=torch.tensor([base_ids], device=device), use_cache=True)
     past2 = out.past_key_values
+    logits_base = out.logits[0, -1].detach().float().cpu()
+    ttft_base_s = time.perf_counter() - t1
     bb = [int(torch.argmax(out.logits[0, -1], dim=-1).item())]
     pos2 = len(base_ids)
     for _ in range(max(0, rollback_new_tokens - 1)):
@@ -275,6 +284,7 @@ def rollback_experiment(
     del past2
 
     matches = sum(1 for a, b in zip(rb, bb) if a == b)
+    max_diff = float((logits_rb - logits_base).abs().max().item())
     return {
         "k": k,
         "commit_tokens": c,
@@ -290,6 +300,10 @@ def rollback_experiment(
         "baseline_text": tokenizer.decode(bb, skip_special_tokens=True)[:200],
         "rollback_s": rb_s,
         "baseline_s": base_s,
+        "first_token_match": 1 if rb[0] == bb[0] else 0,
+        "logits_max_diff": max_diff,
+        "ttft_rollback_s": ttft_rb_s,
+        "ttft_baseline_s": ttft_base_s,
     }
 
 
@@ -298,9 +312,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", default=str(ROOT / ".cache" / "models" / "Qwen3-4B-Instruct-2507"))
     ap.add_argument("--ir", default=str(ROOT / "data" / "derived" / "interactspeech_val.jsonl"))
     ap.add_argument("--n-prompts", type=int, default=20)
-    ap.add_argument("--max-new-tokens", type=int, default=48)
-    ap.add_argument("--rollback-new-tokens", type=int, default=16)
-    ap.add_argument("--chunk-size", type=int, default=256)
+    ap.add_argument("--max-new-tokens", type=int, default=64)
+    ap.add_argument("--rollback-new-tokens", type=int, default=32)
+    ap.add_argument("--chunk-size", type=int, default=64)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--dtype", default="bfloat16")
     ap.add_argument("--allow-cpu", action="store_true")
@@ -343,6 +357,8 @@ def main(argv: list[str] | None = None) -> int:
     step_ms: list[float] = []
     chunk_ms: list[float] = []
     chunk_first_match = 0
+    chunk_sizes: list[int] = []
+    chunk_counts: list[int] = []
     rollback_rows: list[dict] = []
     samples: list[dict] = []
     prompt_lens: list[int] = []
@@ -356,7 +372,10 @@ def main(argv: list[str] | None = None) -> int:
             prefill_ms.append(ms(res["prefill_s"]))
             ttft_ms.append(ms(res["ttft_s"]))
             step_ms.extend(ms(t) for t in res["step_times"])
-            ch = chunked_prefill(model, pid, args.chunk_size, device)
+            chunk_for_prompt = args.chunk_size if len(pid) > 2 * args.chunk_size else max(8, len(pid) // 3)
+            chunk_sizes.append(chunk_for_prompt)
+            chunk_counts.append((len(pid) + chunk_for_prompt - 1) // chunk_for_prompt)
+            ch = chunked_prefill(model, pid, chunk_for_prompt, device)
             chunk_ms.append(ms(ch["total_s"]))
             if ch["first_token"] == res["generated_ids"][0]:
                 chunk_first_match += 1
@@ -394,6 +413,11 @@ def main(argv: list[str] | None = None) -> int:
     base_ms = [ms(r["baseline_s"]) for r in rollback_rows]
     rb_ms = [ms(r["rollback_s"]) for r in rollback_rows]
     rb_speedup = (sum(base_ms) / sum(rb_ms)) if sum(rb_ms) > 0 else 0.0
+    first_tok_match = sum(r["first_token_match"] for r in rollback_rows)
+    logit_diffs = [r["logits_max_diff"] for r in rollback_rows]
+    rb_ttft_ms = [ms(r["ttft_rollback_s"]) for r in rollback_rows]
+    base_ttft_ms = [ms(r["ttft_baseline_s"]) for r in rollback_rows]
+    rb_ttft_speedup = (sum(base_ttft_ms) / sum(rb_ttft_ms)) if sum(rb_ttft_ms) > 0 else 0.0
 
     metrics = {
         "model": args.model,
@@ -415,12 +439,20 @@ def main(argv: list[str] | None = None) -> int:
         "chunked_prefill_ms_p95": percentile(chunk_ms, 0.95),
         "chunked_prefill_slowdown": (chunk_total_s / prefill_total_s) if prefill_total_s else 0.0,
         "chunked_first_token_match": chunk_first_match,
+        "chunk_size_used_p50": percentile(chunk_sizes, 0.5),
+        "chunk_count_p50": percentile(chunk_counts, 0.5),
         "rollback_tokens_match": match_total,
         "rollback_tokens_total": rollback_tokens_total,
         "rollback_match_rate": match_total / rollback_tokens_total if rollback_tokens_total else 0.0,
         "rollback_ms_p50": percentile(rb_ms, 0.5),
         "baseline_recompute_ms_p50": percentile(base_ms, 0.5),
         "rollback_speedup": rb_speedup,
+        "rollback_first_token_match": first_tok_match,
+        "rollback_first_token_match_rate": (first_tok_match / n_ok) if n_ok else 0.0,
+        "rollback_logits_max_diff_p50": percentile(logit_diffs, 0.5),
+        "rollback_ttft_ms_p50": percentile(rb_ttft_ms, 0.5),
+        "baseline_ttft_ms_p50": percentile(base_ttft_ms, 0.5),
+        "rollback_ttft_speedup": rb_ttft_speedup,
         "commit_tokens_p50": percentile([r["commit_tokens"] for r in rollback_rows], 0.5),
     }
     Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
@@ -432,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("# P2 流式解码与 KV Cache 打断实验")
     lines.append("")
     lines.append("- 模型：%s；GPU：%s；torch：%s；dtype：%s" % (args.model, gpu_name, torch.__version__, args.dtype))
-    lines.append("- 样本：%d 条 prompt（InteractSpeech val 中 state=ready_to_speak / gold=speak 的决策）；max_new_tokens=%d；chunk_size=%d" % (n_ok, args.max_new_tokens, args.chunk_size))
+    lines.append("- 样本：%d 条 prompt（%s 中 state=ready_to_speak / gold=speak 的决策）；max_new_tokens=%d；chunk_size=%d" % (n_ok, Path(args.ir).name, args.max_new_tokens, args.chunk_size))
     lines.append("")
     lines.append("## 流式解码延迟（单条、greedy）")
     lines.append("")
@@ -445,8 +477,9 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("")
     lines.append("- 总吞吐（prefill+decode）：%.1f tokens/s" % metrics["tokens_per_s_total"])
     lines.append("")
-    lines.append("## 分块预填充（chunked prefill, chunk=%d）" % args.chunk_size)
+    lines.append("## 分块预填充（chunked prefill, chunk=%d；prompt 较短时自适应分块）" % args.chunk_size)
     lines.append("")
+    lines.append("- 实际 chunk 大小 p50：%.0f tokens；chunk 数 p50：%.0f" % (metrics["chunk_size_used_p50"], metrics["chunk_count_p50"]))
     lines.append("- chunked prefill p50：%.1f ms；相对整段 prefill 的耗时比：%.2f×" % (metrics["chunked_prefill_ms_p50"], metrics["chunked_prefill_slowdown"]))
     lines.append("- chunked 与整段的首 token 一致数：%d/%d" % (chunk_first_match, n_ok))
     lines.append("")
@@ -454,7 +487,9 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("")
     lines.append("- 提交边界（句末标点）保留 token 数 p50：%.0f" % metrics["commit_tokens_p50"])
     lines.append("- 回滚（截断 KV + 复用缓存 + 新增打断段）与全量重算的贪心 token 匹配率：%d/%d（%.1f%%）" % (match_total, rollback_tokens_total, 100.0 * metrics["rollback_match_rate"]))
+    lines.append("- 回滚后首 token 与全量重算一致：%d/%d；首步 logits 最大绝对差 p50：%.4f" % (first_tok_match, n_ok, metrics["rollback_logits_max_diff_p50"]))
     lines.append("- 回滚重生成耗时 p50：%.1f ms；全量重算基线 p50：%.1f ms；加速比（总耗时）：%.2f×" % (metrics["rollback_ms_p50"], metrics["baseline_recompute_ms_p50"], metrics["rollback_speedup"]))
+    lines.append("- 打断响应（到新首 token）耗时：回滚 p50 %.1f ms vs 全量重算 p50 %.1f ms；加速比 %.2f×" % (metrics["rollback_ttft_ms_p50"], metrics["baseline_ttft_ms_p50"], metrics["rollback_ttft_speedup"]))
     lines.append("- 保留策略：只保留到最后一个完整句子的已提交 token 的 KV；未完成的半句 token 从 KV 丢弃，其文本作为 dropped 记录不入缓存。")
     lines.append("")
     lines.append("## 示例")
@@ -476,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.report).write_text("\n".join(lines), encoding="utf-8")
     print("report ->", args.report)
-    print("metrics:", json.dumps({k: metrics[k] for k in ["ttft_ms_p50", "ttft_ms_p95", "decode_ms_per_token_p50", "rollback_match_rate", "rollback_speedup"]}, ensure_ascii=False))
+    print("metrics:", json.dumps({k: metrics[k] for k in ["ttft_ms_p50", "ttft_ms_p95", "decode_ms_per_token_p50", "rollback_match_rate", "rollback_ttft_speedup"]}, ensure_ascii=False))
     return 0
 
 
