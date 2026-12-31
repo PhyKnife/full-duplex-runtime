@@ -1,0 +1,37 @@
+# 新会话任务树重建说明（旧 Timeline 树不能跨会话复用）
+
+> 旧会话的 Timeline 树 `tree-6fe507f6849556af` 绑定在旧会话/goal 上；新会话选择它会报 `Unknown task tree`。
+> 这是正常的——状态不靠 Timeline 保存，而是保存在本仓库文档与 reports/ 里。新会话直接新建一棵树即可。
+
+## 给新会话的开场指令（可直接粘贴）
+
+```
+继续 full-duplex-runtime 项目（工作区 /home/frankli/dsh-workspace，GitHub: PhyKnife/full-duplex-runtime）。
+先读 AGENTS.md、docs/PLAN.md、docs/DEMO.md、docs/P2.md、docs/TIMELINE_RESUME.md、data/README.md 和 reports/ 下的报告。
+旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 的清单填入任务与状态。
+然后开始下一步：P4 事件级 GRPO 微调轻量时机头（CPU 可跑）。
+```
+
+## 新树建议任务清单（状态截至 2026-12-31）
+
+已完成（可建为 done 或只作为背景不建）：
+- 验证型 Demo v0.2（事件 IR、规则状态机、回放器、InteractSpeech 接入、特征时机头、共享 Qwen3-4B 表征时机头）
+- P2 流式解码 / 分块预填充 / KV Cache 打断（4090 报告 reports/p2_streaming_report.md）
+- P4 前置校验（reports/p4_precheck_report.md）
+- 随机子集 + partial text 消融复测（reports/ablation_summary.md）
+- 门禁表冻结（docs/PLAN.md §4）、预算记录（reports/demo_budget.md，金额待填）
+
+待做（按优先级）：
+1. **P4 事件级 GRPO（时机头，CPU）**：G=8、采样温度约 scale 2–4 保证组内方差、FCDR 显式时间边沿奖励、KL 锚定 SFT 头；在 val 对比 SFT/规则，并检查 partial-1word / no-partial 两档稳定性。
+2. **P0 基座通用能力基线**（需 GPU，4090 已关机，等用户租用后跑；用于后续 LoRA/蒸馏的灾难性遗忘监控）。
+3. **P5 多教师蒸馏**（先路由→兼容性诊断→动态加权；GPU）。
+4. **P6 端到端门禁与审计闭环**（回放抽检、门禁报告）。
+5. **P7–P9 语音产品层**（VAD/ASR/TTS 级联、AEC/实时打断、产品化门禁；需设备与音频数据）。
+
+## 当前环境事实
+
+- 本地工作区 `.cache/vendor` 已有 numpy / scikit-learn / pyarrow / torch 2.14.1 CPU / transformers 5.20.2；`data/derived/` 有 InteractSpeech 派生 IR（不入库）。
+- 特征时机头权重 `runtime/timing_head/weights_v0.1.json`；共享表征权重 `runtime/timing_head/weights_backbone_v0.1.npz` 及消融权重在 `runtime/timing_head/weights_backbone_*.npz`。
+- 云主机 GPU：RTX 4090（¥1.24/h），目前关机；需要 GPU 任务时由用户租用并在主机运行 `scripts/*.sh` 后 `bash scripts/push_results.sh` 推送结果（`docs/HANDOFF.md` 有云主机 AI 接手指令）。
+- 本地拉结果：`bash scripts/pull_results.sh`。
+
