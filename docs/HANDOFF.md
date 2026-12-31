@@ -1,0 +1,47 @@
+# 云主机接手清单（给 4090 主机上的 AI agent）
+
+> 用途：你人在本地，让租用主机上的 DSH/agent 接手跑脚本。当前状态（截至 2026-12-31）：
+> Demo v0.2 已完成并打 tag；P2 流式解码/KV 打断脚本已写好（commit 446356b），**尚未在 GPU 上运行出报告**。
+
+## 可直接粘贴给云主机 AI 的开场指令
+
+```
+你是运行在租用 4090 主机上的开发 agent，工作目录是 /root/full-duplex-runtime。
+先读 AGENTS.md、docs/PLAN.md、docs/DEMO.md、docs/RUN_ON_REMOTE.md、docs/IR_v0.1.md、data/README.md。
+当前状态：Demo v0.2 已完成；P2 脚本已就绪但未在 GPU 上跑过。
+现在只做这一件事：先确认 GPU 可用（nvidia-smi、python3 -c "import torch; print(torch.cuda.is_available())"），
+然后运行 bash scripts/run_streaming_demo.sh；若因库 API 报错，先定位并最小修改修复，再重试。
+跑通后运行 bash scripts/push_results.sh，把 reports/p2_streaming_report.md 的摘要打印出来。
+不要重复跑已经完成的 backbone 抽取、不要重装环境、不要重训练已有模型；
+遇到阻塞先报告错误与你的判断，不要空转。
+```
+
+## 在云主机启动 DSH（若尚未装）
+
+```bash
+bash scripts/setup_dsh.sh     # Node 26 + @deepseek-ai/dsh
+bash scripts/start_dsh_web.sh # 启动 dsh web，并打印 SSH 隧道命令
+# 本地执行: ssh -N -L 3080:127.0.0.1:3080 <user>@<云主机IP>
+# 浏览器打开 http://127.0.0.1:3080，首次登录 DeepSeek 账号，工作区选 /root/full-duplex-runtime
+```
+
+无人值守单任务（需先完成一次登录）：
+
+```bash
+cd /root/full-duplex-runtime
+dsh headless "按 docs/HANDOFF.md 的指令，读取仓库文档并运行 bash scripts/run_streaming_demo.sh，出错则修复，最后运行 bash scripts/push_results.sh 并汇报结果"
+```
+
+## 耗费估算（2026-12-31）
+
+- GPU：¥1.24/小时。P2 实验（20 条 prompt、48 token）本身约 5–20 分钟；一次“agent 读文档 + 跑脚本 + 修错 + push”通常 20–60 分钟 → 约 ¥0.5–1.3/次。
+- LLM token：DSH 本身不收钱；消耗的是 DeepSeek 账号（本仓库默认模型 deepseek-flash）的调用额度/费用，以你的账号计费为准。
+  一次任务约读 5–8 个文档/脚本、跑几个工具调用，token 量大致在几十万到 1M 级别。
+- 省钱建议：只在需要 GPU 迭代时启动实例；不需要时停实例；不要让它无界循环重跑；
+  优先本地（无 GPU）讨论与改代码，云端只做“运行 + 报错修复 + push”。
+
+## 安全/边界
+
+- 云端 agent 没有本会话的历史上下文，只信仓库文档与工具输出；不要让它改数据许可、不要上传数据/模型到非预期位置。
+- 不要复制本地凭据文件；DSH 登录按页面引导完成。
+- 只把 3080 走 SSH 隧道，不对公网开放。
