@@ -22,7 +22,7 @@ if git diff --cached --quiet; then
 fi
 echo "== 将提交以下文件 =="
 git diff --cached --stat
-MSG="results: $(date +%F_%H:%M) 共享backbone时机头结果"
+MSG="${MSG:-results: $(date +%F_%H:%M) 实验报告与指标}"
 git commit -q -m "$MSG"
 echo "== 推送到 origin main =="
 git push origin HEAD:main
