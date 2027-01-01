@@ -1,0 +1,20 @@
+{"prompt_id": "p7-sem-01", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "你好，今天天气怎么样？"}]}
+{"prompt_id": "p7-sem-02", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "用一句话解释什么是全双工语音对话。"}]}
+{"prompt_id": "p7-sem-03", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "帮我确认一下明天下午三点的会议室。"}]}
+{"prompt_id": "p7-sem-04", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "我说错了，改成后天上午十点。"}]}
+{"prompt_id": "p7-sem-05", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "你为什么刚刚停下来了？"}]}
+{"prompt_id": "p7-sem-06", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "用一句话总结你刚才听到的内容。"}]}
+{"prompt_id": "p7-sem-07", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "我想取消刚才的安排，可以吗？"}]}
+{"prompt_id": "p7-sem-08", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "请用更简单的说法再解释一遍。"}]}
+{"prompt_id": "p7-sem-09", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "你现在能听到我说话吗？"}]}
+{"prompt_id": "p7-sem-10", "language": "zh", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "如果我没说完，你会怎么做？"}]}
+{"prompt_id": "p7-sem-11", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Hello, how can you help me today?"}]}
+{"prompt_id": "p7-sem-12", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Explain in one sentence what a full-duplex voice assistant is."}]}
+{"prompt_id": "p7-sem-13", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Please confirm the meeting room for tomorrow at 3 p.m."}]}
+{"prompt_id": "p7-sem-14", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Actually, change that to the day after tomorrow at 10 a.m."}]}
+{"prompt_id": "p7-sem-15", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Why did you pause just now?"}]}
+{"prompt_id": "p7-sem-16", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Summarize in one sentence what you just heard."}]}
+{"prompt_id": "p7-sem-17", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "I want to cancel the previous plan, is that okay?"}]}
+{"prompt_id": "p7-sem-18", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Can you say that again in simpler words?"}]}
+{"prompt_id": "p7-sem-19", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "Can you hear me right now?"}]}
+{"prompt_id": "p7-sem-20", "language": "en", "source": "synthetic-p7-semantic", "messages": [{"role": "user", "content": "What will you do if I haven't finished speaking?"}]}

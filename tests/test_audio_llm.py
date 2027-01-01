@@ -1,5 +1,6 @@
 import asyncio
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,6 +49,25 @@ class TestTransformersLLM(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(str(llm.model_path).endswith("Qwen3-4B-Instruct-2507"))
         llm2 = create_llm("qwen3-0.6b")
         self.assertTrue(str(llm2.model_path).endswith("Qwen3-0.6B"))
+
+    async def test_preload_and_lora_adapter(self):
+        import torch
+        from transformers import AutoModelForCausalLM
+        from train.p5.lora import adapter_config, apply_lora, save_adapter
+
+        with tempfile.TemporaryDirectory() as td:
+            model = AutoModelForCausalLM.from_pretrained(str(TINY), dtype=torch.float32, local_files_only=True)
+            n = apply_lora(model, r=4, alpha=8.0, dropout=0.0)
+            self.assertGreater(n, 0)
+            path = Path(td) / "tiny_lora.pt"
+            save_adapter(path, model, adapter_config(r=4, alpha=8.0, dropout=0.0, base_model=str(TINY)))
+            llm = TransformersLLM(TINY, device="cpu", dtype="float32", max_new_tokens=8, adapter_path=path)
+            load_s = llm.preload()
+            self.assertGreaterEqual(load_s, 0.0)
+            self.assertIsNotNone(llm.adapter_meta)
+            self.assertIn("+lora", llm.name)
+            chunks = [c async for c in llm.stream("t3", [{"role": "user", "content": "hello"}])]
+            self.assertTrue(chunks)
 
 
 if __name__ == "__main__":

@@ -727,6 +727,7 @@ def server_args(args: argparse.Namespace, port: int, session_dir: Path) -> list[
     elif args.scenario == "llm_local":
         cmd += [
             "--llm", "transformers", "--llm-model", args.llm_model,
+            "--llm-adapter", args.llm_adapter or "",
             "--llm-device", args.llm_device, "--llm-dtype", args.llm_dtype,
             "--llm-max-new-tokens", str(args.llm_max_new_tokens),
             "--asr", "stub", "--vad", "stub", "--tts", "browser",
@@ -737,7 +738,7 @@ def server_args(args: argparse.Namespace, port: int, session_dir: Path) -> list[
     return cmd
 
 
-def wait_health(port: int, proc: subprocess.Popen, timeout: float = 60.0) -> None:
+def wait_health(port: int, proc: subprocess.Popen, timeout: float = 60.0) -> dict[str, Any]:
     deadline = time.monotonic() + timeout
     last_err: Exception | None = None
     while time.monotonic() < deadline:
@@ -746,7 +747,10 @@ def wait_health(port: int, proc: subprocess.Popen, timeout: float = 60.0) -> Non
         try:
             with urllib.request.urlopen("http://127.0.0.1:%d/health" % port, timeout=2) as resp:
                 if resp.status == 200:
-                    return
+                    try:
+                        return json.loads(resp.read().decode("utf-8"))
+                    except Exception:
+                        return {"ok": True}
         except Exception as exc:
             last_err = exc
         time.sleep(0.25)
@@ -867,6 +871,12 @@ def render_report(metrics: dict[str, Any]) -> str:
         metrics.get("session_id"), metrics.get("timeline", "-"), int(metrics.get("n_records", 0))))
     lines.append("- 时间轴完整性：%s（%s）" % (
         "通过" if metrics.get("timeline_verified") else "未通过", metrics.get("timeline_verify_message", "-")))
+    health = metrics.get("server_health") or {}
+    if health:
+        keys = ("mode", "llm", "llm_model", "llm_device", "llm_dtype", "llm_adapter",
+                "llm_preloaded", "llm_load_ms", "vad", "asr", "tts")
+        lines.append("- 服务端预加载/健康：`%s`" % json.dumps(
+            {k: health.get(k) for k in keys if k in health}, ensure_ascii=False))
     if metrics.get("error"):
         lines.append("- 错误：`%s`；服务端日志：`%s`" % (metrics.get("error"), metrics.get("server_log", "-")))
     lines.append("")
@@ -924,6 +934,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="llm_local 场景的本地模型目录（4090 上换成 Qwen3-4B 模型目录）")
     ap.add_argument("--llm-device", default="cpu", help="llm_local: auto|cpu|cuda（4090 用 cuda）")
     ap.add_argument("--llm-dtype", default="float32", help="llm_local: auto|float32|bfloat16|float16")
+    ap.add_argument("--llm-adapter", default="", help="llm_local 可选 P5 LoRA adapter 路径")
     ap.add_argument("--llm-max-new-tokens", type=int, default=16, help="llm_local 生成上限（tiny 用 16；4B 用 64–128）")
     ap.add_argument("--llm-turns", type=int, default=1,
                     help="llm_local 同一会话轮数（4B 测量用 2：第 1 轮含模型加载，第 2 轮为热 TTFT）")
@@ -949,8 +960,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     error: str | None = None
     result: dict[str, Any] = {}
+    health_info: dict[str, Any] = {}
     try:
-        wait_health(port, proc, timeout=args.timeout if args.scenario == "real" else 30.0)
+        health_info = wait_health(port, proc, timeout=args.timeout if args.scenario == "real" else 30.0)
         result = asyncio.run(asyncio.wait_for(run_client(args, port, session_id), timeout=args.timeout))
     except Exception as exc:
         error = repr(exc)
@@ -1010,6 +1022,7 @@ def main(argv: list[str] | None = None) -> int:
                 "align": {"status": "未通过", "checks": [], "timeline": str(timeline_path), "n_records": 0},
                 "elapsed_s": round(time.monotonic() - started, 2),
             })
+    metrics["server_health"] = health_info
     text = render_report(metrics)
     if args.metrics:
         Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)

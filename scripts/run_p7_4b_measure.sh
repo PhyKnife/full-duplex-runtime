@@ -20,6 +20,7 @@ for i in $(seq 1 "$RUNS"); do
     --session-id "$SID" \
     --llm-model "$MODEL" --llm-device "$DEVICE" --llm-dtype "$DTYPE" \
     --llm-max-new-tokens "$MAX_TOKENS" \
+    --llm-adapter "${P7_LLM_ADAPTER:-}" \
     --llm-turns "${P7_LLM_TURNS:-2}" \
     --metrics "reports/p7_smoke_llm_4b_${i}.json" \
     --report "reports/p7_smoke_llm_4b_${i}.md"

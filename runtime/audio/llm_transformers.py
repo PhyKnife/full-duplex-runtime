@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 import threading
+import time
 from pathlib import Path
 from typing import Any, AsyncIterator
 
@@ -33,13 +34,17 @@ class TransformersLLM(LLMAdapter):
         dtype: str = "auto",
         max_new_tokens: int = 128,
         timeout_s: float = 120.0,
+        adapter_path: str | Path | None = None,
     ):
         self.model_path = resolve_model_path(model_path)
-        self.name = "transformers-" + self.model_path.name
+        self.adapter_path = resolve_model_path(adapter_path) if adapter_path else None
+        self.name = "transformers-" + self.model_path.name + ("+lora" if self.adapter_path else "")
         self.device_arg = str(device or "auto")
         self.dtype_arg = str(dtype or "auto")
         self.max_new_tokens = int(max_new_tokens)
         self.timeout_s = float(timeout_s)
+        self.load_seconds: float | None = None
+        self.adapter_meta: dict[str, Any] | None = None
         self._tokenizer: Any | None = None
         self._model: Any | None = None
         self._device = "cpu"
@@ -84,10 +89,27 @@ class TransformersLLM(LLMAdapter):
                 str(self.model_path), torch_dtype=dtype, local_files_only=True
             )
         model.eval()
+        if self.adapter_path is not None:
+            if not self.adapter_path.exists():
+                raise RuntimeError("缺少 LoRA adapter 文件: %s" % self.adapter_path)
+            try:
+                from train.p5.lora import load_adapter
+            except Exception as exc:  # pragma: no cover
+                raise RuntimeError("加载 LoRA 需要 train.p5.lora（P5 代码）: " + str(exc)) from exc
+            self.adapter_meta = load_adapter(model, self.adapter_path)
+            model.eval()
         if device != "cpu":
             model = model.to(device)
         self._device = device
         self._model = model
+
+    def preload(self) -> float:
+        """预加载模型（服务启动时调用）；返回加载秒数。"""
+        t0 = time.monotonic()
+        self._load()
+        if self.load_seconds is None:
+            self.load_seconds = time.monotonic() - t0
+        return float(self.load_seconds)
 
     def cancel(self, turn_id: str) -> None:
         key = str(turn_id)

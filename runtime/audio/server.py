@@ -73,6 +73,8 @@ class ServerState:
         self.session_root = Path(args.session_dir)
         self.session_root.mkdir(parents=True, exist_ok=True)
         self.shared_whisper: Any | None = None
+        self.shared_llm: Any | None = None
+        self.llm_load_ms: float | None = None
         self.active: dict[str, SessionOrchestrator] = {}
 
     def preload(self) -> None:
@@ -88,6 +90,25 @@ class ServerState:
             )
             proto._load()
             self.shared_whisper = proto._model
+        if self.args.llm in ("transformers", "hf", "qwen3-0.6b", "qwen3-4b", "qwen3"):
+            llm = create_llm(
+                self.args.llm,
+                model_path=self.args.llm_model or None,
+                adapter_path=self.args.llm_adapter or None,
+                device=self.args.llm_device,
+                dtype=self.args.llm_dtype,
+                max_new_tokens=self.args.llm_max_new_tokens,
+            )
+            if hasattr(llm, "preload"):
+                t0 = time.monotonic()
+                llm.preload()
+                self.llm_load_ms = round((time.monotonic() - t0) * 1000.0, 1)
+            self.shared_llm = llm
+            print(
+                "[P7] LLM 预加载完成: %s load_ms=%s adapter=%s"
+                % (getattr(llm, "name", self.args.llm), self.llm_load_ms, self.args.llm_adapter or "-"),
+                flush=True,
+            )
 
     def make_session(self, session_id: str, transport: Transport, clock: SessionClock) -> SessionOrchestrator:
         args = self.args
@@ -118,6 +139,7 @@ class ServerState:
         elif args.llm in ("transformers", "hf", "qwen3-0.6b", "qwen3-4b", "qwen3"):
             llm_kwargs = {
                 "model_path": args.llm_model or None,
+                "adapter_path": args.llm_adapter or None,
                 "device": args.llm_device,
                 "dtype": args.llm_dtype,
                 "max_new_tokens": args.llm_max_new_tokens,
@@ -132,7 +154,7 @@ class ServerState:
             weights_path=str(ROOT / "runtime" / "timing_head" / "weights_v0.1.json"),
             vad=create_vad(args.vad, **vad_kwargs),
             asr=create_asr(args.asr, **asr_factory_kwargs),
-            llm=create_llm(args.llm, **llm_kwargs),
+            llm=(self.shared_llm if self.shared_llm is not None else create_llm(args.llm, **llm_kwargs)),
             tts=create_tts(args.tts, **tts_kwargs),
             tts_mode=args.tts,
             transport=transport,
@@ -169,6 +191,9 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 "llm_model": args.llm_model,
                 "llm_device": args.llm_device,
                 "llm_dtype": args.llm_dtype,
+                "llm_adapter": args.llm_adapter,
+                "llm_preloaded": state.shared_llm is not None,
+                "llm_load_ms": state.llm_load_ms,
                 "asr": args.asr,
                 "asr_model": args.asr_model,
                 "vad": args.vad,
@@ -334,6 +359,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--llm-device", default="auto", help="auto | cpu | cuda")
     ap.add_argument("--llm-dtype", default="auto", help="auto | float32 | bfloat16 | float16")
     ap.add_argument("--llm-max-new-tokens", type=int, default=96)
+    ap.add_argument("--llm-adapter", default="", help="可选 P5 LoRA adapter 路径（.cache/p5/lora_adapter.pt；仅在本地 transformers LLM 使用）")
     ap.add_argument("--llm-reply", default="", help="stub LLM 固定回复（留空用模板）")
     ap.add_argument("--llm-chunk-delay-ms", type=int, default=80)
     ap.add_argument("--llm-chunk-chars", type=int, default=2)

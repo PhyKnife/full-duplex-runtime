@@ -42,6 +42,7 @@ exec python3 -m runtime.audio.server \
   --llm-device "${P7_LLM_DEVICE:-auto}" \
   --llm-dtype "${P7_LLM_DTYPE:-auto}" \
   --llm-max-new-tokens "${P7_LLM_MAX_NEW_TOKENS:-96}" \
+  --llm-adapter "${P7_LLM_ADAPTER:-}" \
   --llm-reply "${P7_LLM_REPLY:-}" \
   --llm-chunk-delay-ms "${P7_LLM_CHUNK_DELAY_MS:-80}" \
   --llm-chunk-chars "${P7_LLM_CHUNK_CHARS:-2}" \
