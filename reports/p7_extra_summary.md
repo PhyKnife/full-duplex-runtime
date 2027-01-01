@@ -6,7 +6,7 @@
 ## A 扩样本（llm_local Qwen3-4B，10 会话 × 2 轮）
 
 - 状态：`pass(10/10)`；延迟报告会话数：10
-- 成功/失败会话：%d 份 smoke 报告；报告：`reports/p7_extra_smoke_llm_4b_*.md`、`reports/p7_extra_latency_4b_report.md` / `.json`
+- 成功/失败会话：10 份 smoke 报告（10/10 通过）；报告：`reports/p7_extra_smoke_llm_4b_*.md`、`reports/p7_extra_latency_4b_report.md` / `.json`
 
 | 指标 | n | p50 | p95 | max |
 |---|---|---|---|---|

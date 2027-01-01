@@ -100,6 +100,7 @@ bash scripts/run_p7_gpu_extra.sh
 - 边界：这是**可选自动补测**（stub VAD/ASR + 浏览器 TTS 协议），只用于扩样本 p95 与 LoRA server 路径验证；
   **不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁，不作门禁通过结论；模型/adapter/`.cache` 不入库；
   跑完把 4090 时长记入 `reports/demo_budget.md` 并停实例。本脚本在本机（无 GPU）只做了语法检查，**未在 4090 上验证**。
+- **2027-01-01 实测（4090，批次 20270101-234843）**：A 扩样本 10 会话 × 2 轮全部通过（TTFT p50 70.5 / p95 75.0ms，n=20；首轮 72/75.5，热 62/70；首音频 p50 652.5 / p95 660.3ms；启动 load p50 6766ms + warmup p50 449ms 不计 TTFT）；B 服务端 `--llm-adapter` 4B+P5 LoRA smoke 通过（adapter `e09edc0a…`，2 轮 14 token，8/8 检查，load 7099.3ms + warmup 509.6ms）。结果见 `reports/p7_extra_summary.md`、`reports/p7_audio_report.md` §15；仍**不替代**真实设备门禁。
 
 ## 3. 延迟拆账（P7.2）
 

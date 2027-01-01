@@ -190,3 +190,11 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - `local_vs_lora`（本地 4B base vs 4B+P5 LoRA，adapter sha256 `e09edc0a…`；Qwen 裁判，n=20）：LoRA 15 胜 / base 1 胜 / 平 4 / 未知 0；LoRA 胜率 **0.938 ± 0.119**（95% CI，n=16）。P5 LoRA 在 4090 本地 4B 上真实推理有效（通过 P5 LoRA loader；服务端 `--llm-adapter` 路径仅 tiny 验证）。
 - 限制：裁判与Qwen同厂有偏差风险；合成 prompts 仅 20 条、单次 greedy；结论只作方向性参考，不据此做架构决策；`.cache` 输出与 judge 缓存不入库，key 不落盘。
 - 报告：`reports/p7_semantic_cloud_report.md`、`reports/p7_semantic_lora_report.md`（及对应 metrics JSON）；复现：`scripts/run_p7_semantic_eval.sh`（需 4090 + `DASHSCOPE_API_KEY`）。
+
+## 15. 4090 可选补测：扩样本 10 会话 + 服务端 4B+P5 LoRA smoke（2027-01-01 追加；自动协议，非正式门禁）
+
+- 来源：`scripts/run_p7_gpu_extra.sh` 在 4090 运行（批次 `20270101-234843`；Qwen3-4B-Instruct-2507，cuda/bfloat16）；结果 `reports/p7_extra_summary.md`、`reports/p7_extra_smoke_llm_4b_1..10.{md,json}`、`reports/p7_extra_latency_4b_report.md` / `metrics.json`、`reports/p7_extra_smoke_llm_4b_lora.{md,json}`（推送 commit `13e6896`）。
+- **A 扩样本**：10 会话 × 2 轮全部通过（10/10；每会话 2 回合 completed，时间轴/对齐检查通过）。启动预加载 `llm_load_ms` p50 6766ms / p95 6892ms（min 6580 / max 6902）；启动 warmup `llm_warmup_ms` p50 449ms / p95 527ms（均不计入 TTFT）。**TTFT p50 70.5ms / p95 75.0ms（n=20）**；首轮 TTFT p50 72ms / p95 75.5ms；热态 TTFT p50 62ms / p95 70ms（n=10）；首音频（声学说完→playback started）p50 652.5 / p95 660.3ms；回合时长 p50 367 / p95 375.3ms。
+- **B 服务端 `--llm-adapter` 4B+P5 LoRA smoke**：**通过**（8/8 检查；adapter sha256 前缀 `e09edc0a48b5`；2 轮、14 token，回复 “The capital of France is Paris.”；`llm_preloaded=true`，`llm_load_ms=7099.3ms`、`llm_warmup_ms=509.6ms`）。此前“server `--llm-adapter` 路径仅 tiny 验证”的限制已由本次 4090 smoke 补上（仅证明服务端 LoRA 加载 + 流式 + 回合/取消协议；语义质量仍以离线语义对照与真实设备评估为准）。
+- **限制**：可选自动补测（stub VAD/ASR + 浏览器 TTS 协议），**不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁，不作门禁通过结论；10 会话仅扩样本初值；真实设备播放/打断/AEC、Android/iPhone 与更多真实样本仍待；4090 时长/费用由用户记入 `reports/demo_budget.md`。
+- **复现**：`bash scripts/run_p7_gpu_extra.sh`（在 4090 主机；产出独立 `reports/p7_extra_*`，不覆盖既有 3 次基线报告）。本次摘要的“成功/失败会话：%d”模板未渲染 bug 已修复并回填为“10 份 smoke 报告（10/10 通过）”。

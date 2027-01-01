@@ -33,6 +33,7 @@
 | 日期 | 任务 | GPU 小时（估） | 花费 | 备注 |
 |---|---|---|---|---|
 | 2026-12-31 | bootstrap（依赖/数据/测试/特征时机头）+ 共享 backbone 抽取与训练（train 2000 / val 1000 episodes） | 待填 | 待填 | 结果见 reports/backbone_head_report.md |
+| 2027-01-01 | P7 可选补测：10 会话 × 2 轮 4B 扩样本 + 服务端 `--llm-adapter` 4B+P5 LoRA smoke（`scripts/run_p7_gpu_extra.sh`） | 待填 | 待填 | 结果见 reports/p7_extra_summary.md、p7_audio_report.md §15；金额/时长由用户填写 |
 | 待填 | | | | |
 
 ## 合计
@@ -41,4 +42,3 @@
 - 实际花费合计：**待填**（= 1.24 × 使用小时数）
 - 参考：按 1 小时计 ¥1.24，按 2 小时计 ¥2.48，按 5 小时计 ¥6.20；仍远低于 PLAN §12 的 ¥60–325 预算。
 - 与预算对比：待填
-

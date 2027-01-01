@@ -250,7 +250,7 @@ lines.append("")
 lines.append("## A 扩样本（llm_local Qwen3-4B，%d 会话 × %d 轮）" % (runs, turns))
 lines.append("")
 lines.append("- 状态：`%s`；延迟报告会话数：%d" % (expand_status, n_sessions))
-lines.append("- 成功/失败会话：%d 份 smoke 报告；报告：`reports/p7_extra_smoke_llm_4b_*.md`、`reports/p7_extra_latency_4b_report.md` / `.json`")
+lines.append("- 成功/失败会话：%d 份 smoke 报告；报告：`reports/p7_extra_smoke_llm_4b_*.md`、`reports/p7_extra_latency_4b_report.md` / `.json`" % len(smoke_rows))
 lines.append("")
 if agg:
     lines.append("| 指标 | n | p50 | p95 | max |")

@@ -216,3 +216,12 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 文档：`docs/P7_2_RUNBOOK.md` §1 更新 LoRA 现状、新增 §2.1 补测说明；`docs/HANDOFF.md` 新增云主机补测指令；`README.md`、`docs/PLAN.md` §9 记录。
 - 验证状态：本机仅做 `bash -n` 与内嵌 Python 编译检查，**未在 4090 上运行**；需用户租卡后执行（模型/adapter/`.cache` 不入库；跑完记 `reports/demo_budget.md` 并停实例）。
 - 边界不变：补测只作可选自动结果，**不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁，不作门禁通过结论；未改动 `docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`。
+
+## 2027-01-01 追加：4090 可选补测结果已回填（扩样本 10 会话 + 4B+P5 LoRA smoke 通过）
+
+- 用户租用 4090 运行 `scripts/run_p7_gpu_extra.sh` 并推送（commit `13e6896`，批次 `20270101-234843`，Qwen3-4B-Instruct-2507 cuda/bfloat16）；已 `git pull` 入档。
+- **A 扩样本**：10 会话 × 2 轮全部通过（10/10）。启动预加载 `llm_load_ms` p50 6766ms / p95 6892ms + warmup `llm_warmup_ms` p50 449ms / p95 527ms（均不计 TTFT）；**TTFT p50 70.5 / p95 75.0ms（n=20；首轮 72/75.5，热 62/70）**；首音频 p50 652.5 / p95 660.3ms；回合时长 p50 367 / p95 375.3ms。
+- **B 服务端 `--llm-adapter` 4B+P5 LoRA smoke 通过**：adapter sha256 前缀 `e09edc0a48b5`、2 轮、14 token、8/8 检查、`llm_preloaded=true`、load 7099.3ms + warmup 509.6ms → 补上“server `--llm-adapter` 路径仅 tiny 验证”的缺口（仅证明 LoRA 加载/流式/回合协议；语义质量另评）。
+- 修复摘要模板 `%d` 未渲染 bug（`scripts/run_p7_gpu_extra.sh`）并回填 `reports/p7_extra_summary.md` 为“10 份 smoke 报告（10/10 通过）”。
+- 报告：`reports/p7_extra_summary.md`、`p7_extra_smoke_llm_4b_1..10.*`、`p7_extra_latency_4b_report.md/.json`、`p7_extra_smoke_llm_4b_lora.*`、`reports/p7_audio_report.md` §15；docs/PLAN.md §4/§9、docs/P7.md、docs/P7_2_RUNBOOK.md §2.1、README 已同步。
+- 边界不变：仅可选自动补测（stub VAD/ASR + 浏览器 TTS 协议）；**仍不替代 P7.1 人工/设备验收与 P7.2 真实设备正式门禁**；10 会话仅扩样本初值，语义质量与真实设备行为未测；4090 时长/费用待用户记入 `reports/demo_budget.md`；`reports/p7_1_manual_acceptance.md` 仍为用户本地未提交状态。
