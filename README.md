@@ -61,11 +61,11 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 ## P5 多教师蒸馏（pilot 已完成，待扩量）
 
-离线多教师蒸馏：SCNet DeepSeek-V4.1-Flash-1017-Event（对话域）+ Qwen `qwen3.8-max`（知识/数学域）→ 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。扩量 900 条 prompt → 894 样本：语义门禁通过（MMLU 70.0% vs 68.8%、GSM8K 95.5% vs 92.0%）；对话域因教师冲突率仍高触发单教师回退；仍缺 held-out 与对话域语义评判，暂不声称显著提升。设计见 [docs/P5.md](docs/P5.md)，结果见 [reports/p5_pilot_summary.md](reports/p5_pilot_summary.md)。
+离线多教师蒸馏：SCNet DeepSeek-V4.1-Flash-1017-Event（对话域）+ Qwen `qwen3.8-max`（知识/数学域）→ 兼容性诊断（对话域 LLM 语义裁判一致率 0.706，3-gram 代理仅 0.120）→ 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照 → held-out 偏好评估。最终 895 样本：语义门禁通过（MMLU 68.7% vs 68.8%、GSM8K 95.5% vs 92.0%）；held-out 50 条 LoRA 胜率 **82.0%±10.6%**；**P5 退出条件（方向性）通过**。设计见 [docs/P5.md](docs/P5.md)，结果见 [reports/p5_pilot_summary.md](reports/p5_pilot_summary.md)、[reports/p5_heldout_eval.md](reports/p5_heldout_eval.md)。
 
-## P5 正式结论评估（脚本已就绪）
+## P5 正式结论（已完成）
 
-`bash scripts/run_p5_eval.sh`：对话域 LLM 语义裁判兼容性（覆盖 3-gram 代理）→ 重新加权/重训 LoRA → P0 对照 → held-out 50 条 base vs LoRA 偏好评估。需 4090 + 两个 API key（复用缓存教师响应，仅追加裁判调用）。详见 [docs/P5.md](docs/P5.md)。
+`bash scripts/run_p5_eval.sh`：对话域 LLM 语义裁判兼容性 → 重新加权/重训 LoRA → P0 对照 → held-out 50 条 base vs LoRA 偏好评估。2027-01-01 已跑完：对话域一致率 0.706（代理 0.120）恢复加权；MMLU 68.7% / GSM8K 95.5% 门禁通过；held-out LoRA 胜率 82.0%±10.6%。详见 [docs/P5.md](docs/P5.md)。
 
 ## P6 门禁与审计（本地部分已完成）
 

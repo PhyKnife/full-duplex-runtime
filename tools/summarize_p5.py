@@ -30,10 +30,17 @@ def main(argv: list[str] | None = None) -> int:
 
     n_samples = ((train or {}).get("data") or {}).get("n_samples", "?")
     domains = ((train or {}).get("data") or {}).get("domains", {})
+    heldout = read_json(reports / "p5_heldout_eval_metrics.json")
     lines = ["# P5 多教师蒸馏汇总", ""]
-    lines.append("> 流程：域路由 → 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。")
-    lines.append("> 当前数据规模：%s 条 %s；语义门禁通过，但尚无 held-out 语料与对话域语义评判，暂不对外声称“显著语义提升”。" % (
-        n_samples, json.dumps(domains, ensure_ascii=False)))
+    lines.append("> 流程：域路由 → 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照 → held-out 偏好评估。")
+    if heldout:
+        lines.append("> 当前数据规模：%s 条 %s；语义门禁通过；held-out 偏好评估 LoRA 胜率 %.3f ± %.3f（n=%s，judge %s）。" % (
+            n_samples, json.dumps(domains, ensure_ascii=False),
+            heldout.get("win_rate_excl_ties", 0.0), heldout.get("ci95", 0.0),
+            heldout.get("n_heldout", "?"), (heldout.get("judge") or {}).get("model")))
+    else:
+        lines.append("> 当前数据规模：%s 条 %s；语义门禁通过，尚无 held-out 语料与对话域语义评判，暂不对外声称“显著语义提升”。" % (
+            n_samples, json.dumps(domains, ensure_ascii=False)))
     lines.append("")
     if compat:
         lines.append("## 兼容性诊断与动态加权")
@@ -82,7 +89,6 @@ def main(argv: list[str] | None = None) -> int:
             cfg.get("r"), cfg.get("alpha"), cfg.get("lr"), cfg.get("max_len"),
             cfg.get("grad_accum"), cfg.get("kl_coef")))
         lines.append("")
-    heldout = read_json(reports / "p5_heldout_eval_metrics.json")
     if heldout:
         lines.append("## 对话域 held-out 偏好评估（base vs LoRA，LLM 裁判）")
         lines.append("")

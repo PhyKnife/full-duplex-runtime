@@ -1,6 +1,6 @@
 {
   "suite": "p6-gate-v0.1",
-  "created_at": "2027-01-01T01:27:40Z",
+  "created_at": "2027-01-01T03:02:22Z",
   "overall_status": "通过",
   "gate_counts": {
     "通过": 10
@@ -50,9 +50,9 @@
       "id": "semantic_vs_p0",
       "dim": "语义",
       "criterion": "相对 P0 基座 ≥ 0.98×",
-      "measured": "mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380）",
+      "measured": "mmlu 68.8%→68.7%（ratio 0.9981）；gsm8k 92.0%→95.5%（ratio 1.0380）；held-out 偏好 LoRA 胜率 0.820 ± 0.106（n=50，judge qwen3.8-flash）",
       "status": "通过",
-      "source": "reports/p5_semantic_compare_metrics.json"
+      "source": "reports/p5_semantic_compare_metrics.json / p5_heldout_eval_metrics.json"
     },
     {
       "id": "training_variance",
@@ -66,7 +66,7 @@
       "id": "statistical_sample_size",
       "dim": "统计",
       "criterion": "单次实验 ≥ 20 条；组大小 G ≥ 4",
-      "measured": "val 95858 决策点；MMLU 14042；GSM8K 200；P5 数据 894 条；G=8",
+      "measured": "val 95858 决策点；MMLU 14042；GSM8K 200；P5 数据 895 条；G=8",
       "status": "通过",
       "source": "各报告 metrics"
     },
@@ -106,7 +106,7 @@
     {
       "item": "语义退化",
       "status": "通过",
-      "detail": "mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380）（P5 894 条，无 held-out；正式结论需补 held-out/对话域评判）"
+      "detail": "mmlu 68.8%→68.7%（ratio 0.9981）；gsm8k 92.0%→95.5%（ratio 1.0380）（P5 895 条；held-out 偏好 LoRA 胜率 0.820 ± 0.106（n=50，judge qwen3.8-flash））"
     },
     {
       "item": "灾难性遗忘（对照 P0 基线）",
@@ -154,7 +154,6 @@
     "audit": "reports/p6_audit_metrics.json"
   },
   "pending": [
-    "P5 对话域语义评判 + held-out 后重跑门禁",
     "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9"
   ]
 }

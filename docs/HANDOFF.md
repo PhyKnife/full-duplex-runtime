@@ -6,7 +6,8 @@
 > **P5 多教师蒸馏已扩量跑通**（2027-01-01）：SCNet DeepSeek-V4.1-Flash-1017-Event + Qwen qwen3.8-max；900 prompt → 894 样本；语义门禁通过（MMLU 70.0% / GSM8K 95.5%），对话域冲突率 0.879 仍触发单教师回退；adapter sha256 42a1d084…（主机 `.cache`，不入库）。
 > P6 本地门禁/审计已完成（审计 20 episode × 3 策略通过；门禁已用扩量 P5 数据重跑：8 通过/1 部分/1 待测；`bash scripts/run_p6_local.sh`；回滚 SOP `docs/ROLLBACK.md`）。
 > P6 GPU 补测也已完成（2027-01-01）：P2 v3（TTFT p95 59.4 ms、打断响应 p95 45.1 ms、KV cache 40.0 MB、CUDA 峰值 8.3/8.6 GB）；P6 门禁 **10/10 通过**；审计 20 episode × 3 策略通过。
-> 下一步 GPU 任务（P5 正式结论，约 30–45 分钟，需两个 API key）：`git pull` 后 `bash scripts/run_p5_eval.sh` → `bash scripts/push_results.sh`（复用缓存教师响应，仅追加裁判调用 + LoRA 重训 + P0 对照 + held-out 偏好评估）。P7–P9 语音端到端仍需设备/音频数据。
+> P5 正式结论也已完成（2027-01-01）：对话域语义裁判一致率 0.706（代理 0.120）→ 恢复动态加权重训（adapter e09edc0a）；语义门禁通过（MMLU 68.7% / GSM8K 95.5%）；held-out 50 条偏好 LoRA 胜率 82.0%±10.6%；P5 退出条件方向性通过。
+> 下一步仅剩 P7–P9 语音产品层（VAD/ASR/TTS 级联、AEC、实时打断、可取消 TTS、产品化门禁），需设备与音频数据；当前无 GPU 任务，可关机。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 

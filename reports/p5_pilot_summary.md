@@ -1,7 +1,7 @@
 # P5 多教师蒸馏汇总
 
-> 流程：域路由 → 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。
-> 当前数据规模：895 条 {"dialogue": 300, "knowledge": 296, "math": 299}；语义门禁通过，但尚无 held-out 语料与对话域语义评判，暂不对外声称“显著语义提升”。
+> 流程：域路由 → 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照 → held-out 偏好评估。
+> 当前数据规模：895 条 {"dialogue": 300, "knowledge": 296, "math": 299}；语义门禁通过；held-out 偏好评估 LoRA 胜率 0.820 ± 0.106（n=50，judge qwen3.8-flash）。
 
 ## 兼容性诊断与动态加权
 

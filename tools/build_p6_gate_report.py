@@ -49,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     p5_train = load_json(reports / "p5_training_metrics.json", {})
     precheck = load_json(reports / "p4_precheck_metrics.json", {})
     audit = load_json(reports / "p6_audit_metrics.json", {})
+    heldout = load_json(reports / "p5_heldout_eval_metrics.json", {}) or {}
 
     # 时机头延迟基准（CPU；对比 P2 TTFT）；--reuse-benchmark 时保留已有主机测量值
     prev_gate = load_json(reports / "p6_gate_metrics.json", {}) or {}
@@ -92,6 +93,11 @@ def main(argv: list[str] | None = None) -> int:
     compare = p5.get("compare") or {}
     axes = compare.get("axes") or {}
     sem_ok = bool(compare.get("passed"))
+    heldout_text = ""
+    if heldout:
+        heldout_text = "；held-out 偏好 LoRA 胜率 %.3f ± %.3f（n=%s，judge %s）" % (
+            heldout.get("win_rate_excl_ties", 0.0), heldout.get("ci95", 0.0),
+            heldout.get("n_heldout", "?"), (heldout.get("judge") or {}).get("model"))
     sem_text = "；".join(
         "%s %.1f%%→%.1f%%（ratio %.4f）" % (
             k, 100.0 * v["baseline_accuracy"], 100.0 * v["current_accuracy"], v["ratio"])
@@ -131,9 +137,9 @@ def main(argv: list[str] | None = None) -> int:
                    else ("部分通过" if (int_resp_p50 and int_resp_p50 <= 200.0) else "未通过"),
          "source": "reports/p2_streaming_metrics.json（rollback_ttft_ms_p50/p95）"},
         {"id": "semantic_vs_p0", "dim": "语义", "criterion": "相对 P0 基座 ≥ 0.98×",
-         "measured": sem_text,
+         "measured": sem_text + heldout_text,
          "status": "通过" if sem_ok else ("未通过" if axes else "待测"),
-         "source": "reports/p5_semantic_compare_metrics.json"},
+         "source": "reports/p5_semantic_compare_metrics.json / p5_heldout_eval_metrics.json"},
         {"id": "training_variance", "dim": "训练", "criterion": "组内非零奖励方差占比 ≥ 20%",
          "measured": "P4 GRPO %.1f%%（门禁 %s）；预检 SFT 0.3%%" % (
              100.0 * var_rate, "通过" if var_ok else "未通过"),
@@ -177,7 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         {"item": "抢话率", "status": "通过",
          "detail": "文本回放 FP=0%%（val %d 决策点）；端到端待 P7" % val_n},
         {"item": "语义退化", "status": "通过" if sem_ok else "未通过",
-         "detail": sem_text + ("（P5 %s 条，无 held-out；正式结论需补 held-out/对话域评判）" % n_p5 if sem_ok else "")},
+         "detail": sem_text + ("（P5 %s 条%s）" % (
+             n_p5, heldout_text if heldout else "，无 held-out；正式结论需补 held-out/对话域评判") if sem_ok else "")},
         {"item": "灾难性遗忘（对照 P0 基线）", "status": "通过" if bool(p0.get("scores")) and sem_ok else "待测",
          "detail": "P0 基线已记录（%s）；P5 对照%s" % (p0_text, "通过" if sem_ok else "未通过/待测")},
         {"item": "审计链抽检", "status": "通过" if audit.get("all_pass") else ("未通过" if audit else "待测"),
@@ -211,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         "pending": [x for x in [
             ("打断响应 p95（需重跑 P2：bash scripts/run_p6_gpu.sh）" if not int_resp_p95 else None),
             ("KV 内存/显存（需重跑 P2）" if not kv_parts else None),
-            "P5 对话域语义评判 + held-out 后重跑门禁",
+            (None if heldout else "P5 对话域语义评判 + held-out 后重跑门禁"),
             "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9",
         ] if x],
     }
@@ -255,7 +262,12 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("## 限制")
     lines.append("")
     lines.append("- 延迟来自单条串行 greedy 4090 朴素 HF 实现（P2 v3），不含并发/调度；非优化后推理性能。")
-    lines.append("- 语义/遗忘为 P5 扩量（%s 条）结论；仍缺 held-out 与对话域语义评判，正式发布前需补齐。" % n_p5)
+    if heldout:
+        lines.append("- 语义/遗忘为 P5（%s 条）结论；held-out 偏好 LoRA 胜率 %.3f ± %.3f（n=%s，judge 与 Qwen 教师同厂，有偏差风险，仍需人工评测/更大样本）。" % (
+            n_p5, heldout.get("win_rate_excl_ties", 0.0), heldout.get("ci95", 0.0),
+            heldout.get("n_heldout", "?")))
+    else:
+        lines.append("- 语义/遗忘为 P5 扩量（%s 条）结论；仍缺 held-out 与对话域语义评判，正式发布前需补齐。" % n_p5)
     lines.append("- 语音端到端（打断响应、让步延迟、抢话率）尚未实现（P7–P9）。")
     lines.append("- 时机头延迟基准平台：%s；KV 内存/显存来自 P2 v3（kv_cache_mb_p50 / cuda_max_memory_*）。" % bench["platform"])
     lines.append("")
