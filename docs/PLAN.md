@@ -129,7 +129,7 @@
 
 ## 7. 语音产品补充要点
 
-> 详细设计见 `docs/P7.md`：客户端用手机/电脑浏览器 Web App，服务端跑 4090；级联 VAD(Silero)→流式 ASR(faster-whisper)→IR/运行时→TTS；统一会话时间轴 timeline.jsonl；AEC 回环检查不通过则只保留 push-to-talk；里程碑 P7.0 能听 → P7.1 连续+打断+对齐 → P7.2 门禁。
+> 详细设计见 `docs/P7.md`：客户端用手机/电脑浏览器 Web App；级联 VAD(Silero)→流式 ASR(faster-whisper)→IR/运行时→TTS；统一会话时间轴 timeline.jsonl；AEC 回环检查不通过则只保留 push-to-talk；里程碑 P7.0 能听 → P7.1 连续+打断+对齐 → P7.2 门禁。**不绑定 4090**：P7.0/P7.1 可本机无 GPU 用 stub/0.6B LLM + 浏览器 TTS 验证链路，4090 仅在 P7.2/P8 真实 4B 演示与门禁数字时开机。
 
 - 先级联（VAD/ASR → 运行时 → TTS），不做端到端 speech-to-speech；级联可分层评估、分层回滚。
 - AEC 是打断检测的前置条件：没有回声消除，系统会把自己的声音当成用户。
