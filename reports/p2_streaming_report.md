@@ -8,16 +8,16 @@
 | 指标 | p50 | p95 |
 |---|---|---|
 | prompt tokens | 208 | 247 |
-| prefill | 40.1 ms | 66.9 ms |
-| TTFT（prefill + 首 token） | 40.2 ms | 67.2 ms |
-| decode 每 token | 36.0 ms | 36.7 ms |
+| prefill | 41.0 ms | 59.0 ms |
+| TTFT（prefill + 首 token） | 41.1 ms | 59.4 ms |
+| decode 每 token | 36.9 ms | 37.4 ms |
 
-- 总吞吐（prefill+decode）：110.9 tokens/s
+- 总吞吐（prefill+decode）：108.5 tokens/s
 
 ## 分块预填充（chunked prefill, chunk=64；prompt 较短时自适应分块）
 
 - 实际 chunk 大小 p50：64 tokens；chunk 数 p50：4
-- chunked prefill p50：163.9 ms；相对整段 prefill 的耗时比：2.90×
+- chunked prefill p50：169.0 ms；相对整段 prefill 的耗时比：2.93×
 - chunked 与整段的首 token 一致数：19/20
 
 ## 打断时 KV Cache 截断与恢复
@@ -25,9 +25,14 @@
 - 提交边界（句末标点）保留 token 数 p50：28
 - 回滚（截断 KV + 复用缓存 + 新增打断段）与全量重算的贪心 token 匹配率：446/640（69.7%）
 - 回滚后首 token 与全量重算一致：19/20；首步 logits 最大绝对差 p50：0.3828
-- 回滚重生成耗时 p50：1162.1 ms；全量重算基线 p50：1159.0 ms；加速比（总耗时）：1.00×
-- 打断响应（到新首 token）耗时：回滚 p50 43.0 ms vs 全量重算 p50 41.3 ms；加速比 0.96×
+- 回滚重生成耗时：p50 1193.6 ms / p95 1202.4 ms；全量重算基线：p50 1190.2 ms / p95 1198.9 ms；加速比（总耗时）：1.00×
+- 打断响应（到新首 token）耗时：回滚 p50 43.9 ms / p95 45.1 ms vs 全量重算 p50 42.3 ms / p95 46.6 ms；加速比 0.97×
 - 保留策略：只保留到最后一个完整句子的已提交 token 的 KV；未完成的半句 token 从 KV 丢弃，其文本作为 dropped 记录不入缓存。
+
+## KV Cache 与显存
+
+- KV cache 字节（生成 64 token 后统计 key/value 张量）：p50 40.0 MB / p95 45.8 MB；回滚后 p50 43.1 MB
+- CUDA 显存峰值：allocated 8319 MB / reserved 8609 MB / 总显存 23785 MB（单条串行实验，含模型权重；非并发稳态）
 
 ## 示例
 
@@ -53,3 +58,4 @@
 - 打断文本取该 episode 里的第一个 user interruption（没有则用固定句），属于离线模拟，不是真实音频打断。
 - 回滚一致性用贪心 token 匹配衡量；bfloat16 下重算与复用可能有极小数值差异，匹配率<100% 属正常。
 - 不涵盖 chunked prefill 的流水线调度与带宽优化；不含语音链路（VAD/AEC/TTS）。
+- KV cache 字节按张量 numel×element_size 统计；CUDA 显存峰值为 PyTorch allocator 口径（含权重与临时激活），仅作参考。

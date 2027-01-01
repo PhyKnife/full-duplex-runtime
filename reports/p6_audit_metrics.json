@@ -1,7 +1,7 @@
 {
   "suite": "p6-audit-v0.1",
-  "created_at": "2027-01-01T01:17:45Z",
-  "ir_path": "/home/frankli/dsh-workspace/data/derived/interactspeech_val.jsonl",
+  "created_at": "2027-01-01T01:26:01Z",
+  "ir_path": "/root/full-duplex-runtime/data/derived/interactspeech_val.jsonl",
   "n_episodes": 20,
   "seed": 0,
   "policies": [
@@ -124,7 +124,7 @@
     {
       "kind": "sft_head",
       "policy_name": "timing-head-timing-head-v0.1",
-      "weights": "/home/frankli/dsh-workspace/runtime/timing_head/weights_v0.1.json",
+      "weights": "/root/full-duplex-runtime/runtime/timing_head/weights_v0.1.json",
       "weights_sha256": "cb0a396311e8aad9395fd531f99fc0c3f6f5a17ca35ceea6d3cb10063b80bc88",
       "n_episodes": 20,
       "n_decisions": 175,
@@ -240,7 +240,7 @@
     {
       "kind": "grpo_head",
       "policy_name": "timing-head-timing-head-grpo-v0.1",
-      "weights": "/home/frankli/dsh-workspace/runtime/timing_head/weights_grpo_v0.1.json",
+      "weights": "/root/full-duplex-runtime/runtime/timing_head/weights_grpo_v0.1.json",
       "weights_sha256": "ff240b1c26a0242ec53ad34223d497d85f60b6da6fe32be960a9edfdcf7ca74a",
       "n_episodes": 20,
       "n_decisions": 175,

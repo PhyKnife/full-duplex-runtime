@@ -2,7 +2,7 @@
 
 > 每条决策核对：事件时间/状态、置信度、动作、延迟预算、版本号；`log_hash` 可复算且两次重放一致（H3）。
 
-- 数据：`/home/frankli/dsh-workspace/data/derived/interactspeech_val.jsonl`；随机抽 20 个 episode（seed=0）；时间（UTC）：2027-01-01T01:17:45Z
+- 数据：`/root/full-duplex-runtime/data/derived/interactspeech_val.jsonl`；随机抽 20 个 episode（seed=0）；时间（UTC）：2027-01-01T01:26:01Z
 
 | 策略 | episode | 决策点 | IR 有效 | 重放确定 | hash 可复算 | 字段错误 episode | 判定 |
 |---|---|---|---|---|---|---|---|
@@ -15,8 +15,8 @@
 | 策略 | 权重文件 | 权重 sha256 |
 |---|---|---|
 | rule | - | - |
-| sft_head | /home/frankli/dsh-workspace/runtime/timing_head/weights_v0.1.json | cb0a396311e8aad9… |
-| grpo_head | /home/frankli/dsh-workspace/runtime/timing_head/weights_grpo_v0.1.json | ff240b1c26a0242e… |
+| sft_head | /root/full-duplex-runtime/runtime/timing_head/weights_v0.1.json | cb0a396311e8aad9… |
+| grpo_head | /root/full-duplex-runtime/runtime/timing_head/weights_grpo_v0.1.json | ff240b1c26a0242e… |
 
 ## 抽样 episode 的 log_hash（默认 SFT 头）
 

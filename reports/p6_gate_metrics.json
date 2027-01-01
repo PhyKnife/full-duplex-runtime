@@ -1,11 +1,9 @@
 {
   "suite": "p6-gate-v0.1",
-  "created_at": "2027-01-01T01:17:45Z",
-  "overall_status": "部分通过",
+  "created_at": "2027-01-01T01:26:01Z",
+  "overall_status": "通过",
   "gate_counts": {
-    "通过": 8,
-    "部分通过": 1,
-    "待测": 1
+    "通过": 10
   },
   "gates": [
     {
@@ -36,7 +34,7 @@
       "id": "latency_ttft_p95",
       "dim": "延迟",
       "criterion": "TTFT p95 ≤ 300 ms",
-      "measured": "67.2 ms",
+      "measured": "59.4 ms",
       "status": "通过",
       "source": "reports/p2_streaming_metrics.json"
     },
@@ -44,9 +42,9 @@
       "id": "latency_interrupt_response",
       "dim": "延迟",
       "criterion": "打断响应 p95 ≤ 200 ms",
-      "measured": "p50 43.0 ms；p95 未记录",
-      "status": "部分通过",
-      "source": "reports/p2_streaming_metrics.json（rollback_ttft_ms_p50）"
+      "measured": "p50 43.9 ms / p95 45.1 ms",
+      "status": "通过",
+      "source": "reports/p2_streaming_metrics.json（rollback_ttft_ms_p50/p95）"
     },
     {
       "id": "semantic_vs_p0",
@@ -76,17 +74,17 @@
       "id": "engineering_timing_head_latency",
       "dim": "工程",
       "criterion": "时机头延迟占比 ≤ 10%（相对 TTFT）",
-      "measured": "本地 CPU p50 0.0477 ms / p95 0.0787 ms；占 TTFT p50 0.119% / p95 0.117%",
+      "measured": "本地 CPU p50 0.0479 ms / p95 0.0625 ms；占 TTFT p50 0.117% / p95 0.105%",
       "status": "通过",
       "source": "本地基准（featurize+线性头+softmax）；建议 4090 主机复测"
     },
     {
       "id": "engineering_kv_memory",
       "dim": "工程",
-      "criterion": "KV 内存实测",
-      "measured": "未测（P2 未采集显存/KV 字节数）",
-      "status": "待测",
-      "source": "reports/p2_streaming_metrics.json"
+      "criterion": "KV 内存/显存有实测记录",
+      "measured": "KV cache p50 40.0 MB（p95 45.8 MB）；CUDA 峰值 allocated 8319 MB / reserved 8609 MB",
+      "status": "通过",
+      "source": "reports/p2_streaming_metrics.json（kv_cache_mb_p50 / cuda_max_memory_*）"
     }
   ],
   "checklist": [
@@ -133,20 +131,20 @@
   ],
   "timing_head_benchmark": {
     "n_decisions": 2000,
-    "latency_ms_p50": 0.047747,
-    "latency_ms_p95": 0.07869505,
-    "latency_ms_mean": 0.05174609250000006,
-    "platform": "local CPU (WSL2); 建议在 4090 主机复测",
-    "weights": "/home/frankli/dsh-workspace/runtime/timing_head/weights_v0.1.json",
+    "latency_ms_p50": 0.047865000000000005,
+    "latency_ms_p95": 0.06245719999999999,
+    "latency_ms_mean": 0.048819235,
+    "platform": "CPU: Linux-5.4.0-215-generic-x86_64-with-glibc2.39; 144 cores",
+    "weights": "/root/full-duplex-runtime/runtime/timing_head/weights_v0.1.json",
     "states": {
       "listening": 756,
       "ready_to_speak": 756,
       "speaking": 488
     },
-    "ttft_ms_p50": 40.18842428922653,
-    "ttft_ms_p95": 67.2399239614608,
-    "ratio_vs_ttft_p50": 0.001188078429160999,
-    "ratio_vs_ttft_p95": 0.001170361971930617
+    "ttft_ms_p50": 41.08008835464716,
+    "ttft_ms_p95": 59.39589329063915,
+    "ratio_vs_ttft_p50": 0.0011651630246453768,
+    "ratio_vs_ttft_p95": 0.0010515407133348611
   },
   "sources": {
     "timing": "reports/p4_grpo_metrics.json",
@@ -156,9 +154,8 @@
     "audit": "reports/p6_audit_metrics.json"
   },
   "pending": [
-    "打断响应 p95（需 P2 脚本记录 p95 或运行时埋点）",
-    "KV 内存/时机头延迟主机复测（profiler）",
-    "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9",
-    "P5 扩量后重跑语义门禁与审计"
+    "时机头延迟：建议在 4090 主机跑本报告取主机 CPU 数值",
+    "P5 对话域语义评判 + held-out 后重跑门禁",
+    "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9"
   ]
 }
