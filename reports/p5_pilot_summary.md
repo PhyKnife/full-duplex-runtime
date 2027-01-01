@@ -5,19 +5,19 @@
 
 ## 兼容性诊断与动态加权
 
-- 教师：DeepSeek=deepseek-chat；Qwen=qwen3.8-max；prompts=200；dataset=200
+- 教师：DeepSeek=DeepSeek-V4.1-Flash-1017-Event；Qwen=qwen3.8-max；prompts=900；dataset=894
 
 | 域 | n | 一致率 | 冲突率 | 平均相似度 | DS准确率 | Qwen准确率 | 主教师 | 加权 |
 |---|---|---|---|---|---|---|---|---|
-| dialogue | 100 | 0.060 | 0.940 | 0.163 | - | - | deepseek | 切断(单教师) |
-| knowledge | 50 | 0.918 | 0.082 | 0.419 | 0.940 | 0.918 | qwen | 开 |
-| math | 50 | 0.980 | 0.020 | 0.328 | 0.980 | 1.000 | qwen | 开 |
+| dialogue | 300 | 0.121 | 0.879 | 0.206 | - | - | deepseek | 切断(单教师) |
+| knowledge | 295 | 0.978 | 0.022 | 0.428 | 0.946 | 0.928 | qwen | 开 |
+| math | 299 | 0.969 | 0.031 | 0.513 | 0.948 | 0.970 | qwen | 开 |
 
 ## LoRA 训练
 
-- 基座：Qwen3-4B-Instruct-2507；adapter sha256=6f974e7041524414；LoRA 模块 252；参数 33030144
-- 数据：{"path": "/root/full-duplex-runtime/.cache/p5/dataset.jsonl", "sha256": "633a0006912a756b443ec64fa321a4f34c417ce34c419e1f23f138469909f56b", "n_samples": 200, "n_examples_encoded": 200, "domains": {"dialogue": 100, "knowledge": 50, "math": 50}, "weight_mean": 1.0, "weight_min": 0.5050505050505051, "weight_max": 1.0525010934316914}
-- 训练：epochs=2 steps=100 examples=200 ce_mean=0.8911 kl_mean=1.5898 elapsed=202.5s
+- 基座：Qwen3-4B-Instruct-2507；adapter sha256=42a1d08484e04b2f；LoRA 模块 252；参数 33030144
+- 数据：{"path": "/root/full-duplex-runtime/.cache/p5/dataset.jsonl", "sha256": "1302ae4a954eca84ccb650f67a6d5c105fa07b7c29b42beabe743581c995d08d", "n_samples": 894, "n_examples_encoded": 893, "domains": {"dialogue": 300, "knowledge": 295, "math": 299}, "weight_mean": 1.0000000000000002, "weight_min": 0.5068565996552562, "weight_max": 1.0152801358234296}
+- 训练：epochs=2 steps=448 examples=893 ce_mean=0.8323 kl_mean=1.5319 elapsed=858.3s
 - 超参：r=16 alpha=32.0 lr=0.0002 max_len=768 grad_accum=4 kl_coef=0.1
 
 ## 语义门禁对照（相对 P0 基座）
@@ -25,8 +25,8 @@
 - adapter：/root/full-duplex-runtime/.cache/p5/lora_adapter.pt
 | 轴 | 基线 | 当前 | ratio | 判定(≥0.98×) |
 |---|---|---|---|---|
-| mmlu | 68.8% | 69.8% | 1.0148 | 通过 |
-| gsm8k | 92.0% | 94.5% | 1.0272 | 通过 |
+| mmlu | 68.8% | 70.0% | 1.0179 | 通过 |
+| gsm8k | 92.0% | 95.5% | 1.0380 | 通过 |
 
 - 总体判定：**通过**
 
