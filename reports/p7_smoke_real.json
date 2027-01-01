@@ -39,16 +39,16 @@
       "ok": true
     }
   ],
-  "session_id": "smoke-real-20270101-123047",
-  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-123047",
-  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-123047/timeline.jsonl",
-  "n_records": 385,
+  "session_id": "smoke-real-20270101-220827",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-220827",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-220827/timeline.jsonl",
+  "n_records": 386,
   "counts": {
     "session_start": 1,
     "frame": 271,
     "vad": 2,
     "state_update": 6,
-    "decision": 85,
+    "decision": 86,
     "asr_partial": 7,
     "agent_turn_start": 1,
     "llm_token": 3,
@@ -64,15 +64,15 @@
   "timeline_verified": true,
   "timeline_verify_message": "ok",
   "align": {
-    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-123047/timeline.jsonl",
-    "n_records": 385,
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-220827/timeline.jsonl",
+    "n_records": 386,
     "status": "通过（含不适用项）",
     "checks": [
       {
         "name": "timeline_integrity",
         "status": "通过",
         "detail": "ok",
-        "n_decisions": 85,
+        "n_decisions": 86,
         "field_errors": []
       },
       {
@@ -87,10 +87,10 @@
       {
         "name": "decision_audio_lag",
         "status": "通过",
-        "detail": "n=1，最大 tick 延迟 29ms，阈值 150ms",
+        "detail": "n=1，最大 tick 延迟 9ms，阈值 150ms",
         "threshold_ms": 150,
         "n_decisions": 1,
-        "max_lag_ms": 29.0,
+        "max_lag_ms": 9.0,
         "violations": []
       },
       {
@@ -120,39 +120,39 @@
     "words_sample": [
       {
         "text": "He",
-        "start_ms": 36,
-        "end_ms": 676,
+        "start_ms": 26,
+        "end_ms": 666,
         "prob": 0.879
       },
       {
         "text": "hoped",
-        "start_ms": 676,
-        "end_ms": 976,
+        "start_ms": 666,
+        "end_ms": 966,
         "prob": 0.996
       },
       {
         "text": "there",
-        "start_ms": 976,
-        "end_ms": 1156,
+        "start_ms": 966,
+        "end_ms": 1146,
         "prob": 0.9897
       },
       {
         "text": "would",
-        "start_ms": 1156,
-        "end_ms": 1296,
+        "start_ms": 1146,
+        "end_ms": 1286,
         "prob": 0.9918
       },
       {
         "text": "be",
-        "start_ms": 1296,
-        "end_ms": 1496,
+        "start_ms": 1286,
+        "end_ms": 1486,
         "prob": 0.9928
       }
     ],
     "tts_texts": [
       "Okay."
     ],
-    "log_hash": "91ce9334b5a644131c6454f85548092e3548a635c37b589e13c3cc0349c550f4",
+    "log_hash": "93ec3ff9ab20abb509930dda164a042b970caa5c50490bb77ccc9f6ef1dd6cd6",
     "n_binary_messages": 0
   },
   "received_types": [
@@ -178,7 +178,6 @@
     "decision",
     "decision",
     "decision",
-    "decision",
     "asr_partial",
     "decision",
     "decision",
@@ -234,7 +233,9 @@
     "decision",
     "decision",
     "decision",
+    "decision",
     "asr_partial",
+    "decision",
     "decision",
     "decision",
     "decision",
@@ -255,13 +256,13 @@
     "tts_text",
     "llm_done",
     "agent_turn_end",
-    "decision",
     "asr_partial",
+    "decision",
     "asr_committed",
     "decision",
     "decision",
     "session_end"
   ],
-  "elapsed_s": 14.19,
-  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-123047/server.log"
+  "elapsed_s": 14.11,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-220827/server.log"
 }

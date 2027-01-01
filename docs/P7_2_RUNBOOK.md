@@ -1,0 +1,106 @@
+# P7.2 准备与 4090 复测 Runbook（不改变 P7.1 人工验收计划）
+
+> 适用：P7.1 自动部分已完成、P7.1 人工验收待续（见 `docs/P7_1_MANUAL_ACCEPTANCE.md`）。
+> 本 runbook 只做 **P7.2 的准备与 4090 正式数字采集**；不改动 P7.1 的验收步骤/口径。
+> 现状：本机已加 **本地 Transformers 流式 LLM 适配器**（可用 tiny 模型验证接口；4B 需 GPU）、
+> **CPU/stub 延迟拆账基线**（`reports/p7_latency_cpu_report.md`）与 **llm_local 冒烟场景**。
+> 真正 P7.2 门禁数字仍需在租用的 4090 上跑 Qwen3-4B + 真实设备后填写，不能用 CPU/stub 数字冒充。
+
+## 1. 4090 主机准备
+
+```bash
+cd /root/full-duplex-runtime
+git pull
+bash scripts/setup_p7_env.sh
+# 需要 ASR small（推荐 4090 用 small）时：
+P7_ASR_MODEL=small bash scripts/setup_p7_env.sh
+```
+
+确认模型/依赖：
+
+- Qwen3-4B：`/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507`（P2 已用路径；不存在则按 P2/README 下载，不进 Git）。
+- Qwen3-4B 为 non-thinking 模型；适配器用 `--llm-dtype bfloat16 --llm-device cuda`（显存允许时）。
+- P5 LoRA 适配器 `.cache/p5/lora_adapter.pt` **当前未接入** P7.2 LLM 适配器（先跑基座 4B；LoRA 接入另立任务，避免未验证就加载）。如需，先按 `docs/P5.md` 的 adapter 配置评估。
+- 语音依赖已在 `.cache/vendor`；模型/音频时间轴都在 `.cache`，不入库。
+- 无需外部 API key（本地模型、本地 Piper TTS）。
+
+## 2. 自动冒烟：先 tiny 接口，再 4B
+
+本机（CPU）先确认接口链路（tiny 模型只验适配器/协议，不代表语义质量）：
+
+```bash
+python3 tools/p7_smoke.py --scenario llm_local \
+  --llm-model .cache/tiny_qwen3 --llm-device cpu --llm-dtype float32 --llm-max-new-tokens 16 \
+  --metrics reports/p7_smoke_llm_tiny.json --report reports/p7_smoke_llm_tiny.md
+```
+
+4090 上跑真实 4B smoke（同一场景，换模型/设备；每次生成一条会话）：
+
+```bash
+export PYTHONPATH="$PWD/.cache/vendor:$PWD${PYTHONPATH:+:$PYTHONPATH}"
+python3 tools/p7_smoke.py --scenario llm_local \
+  --llm-model /root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507 \
+  --llm-device cuda --llm-dtype bfloat16 --llm-max-new-tokens 64 \
+  --metrics reports/p7_smoke_llm_4b.json --report reports/p7_smoke_llm_4b.md
+```
+
+或在 4090 上跑 `N=3` 次并自动汇总（脚本只在主机执行；本机未在 GPU 上验证，命令都复用已测组件）：
+
+```bash
+P7_LLM_MODEL=/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507 \
+P7_RUNS=3 bash scripts/run_p7_4b_measure.sh
+```
+
+> `P7_RUNS` 指会话次数，用于 p50/p95；3 次只作链路/初值，不算统计门禁（样本量更大后再下结论，<20 条不做架构决策的约定仍适用）。
+
+## 3. 延迟拆账（P7.2）
+
+基线（本机已生成，CPU/stub）：
+
+```bash
+RUN_REAL=1 bash scripts/run_p7_smoke.sh          # 生成 smoke-* 会话（含 real / tts_piper / llm_local tiny）
+P7_SKIP_SMOKE=1 bash scripts/run_p7_latency.sh   # → reports/p7_latency_cpu_report.md / metrics.json
+```
+
+4090 上（会话为 `smoke-llm_local-*`，使用 4B）：
+
+```bash
+python3 tools/p7_latency_report.py \
+  --root .cache/p7/sessions --include 'smoke-llm_local-*' \
+  --metrics reports/p7_latency_4b_metrics.json \
+  --report reports/p7_latency_4b_report.md
+```
+
+口径说明（详见报告表头）：
+
+- `ttft_ms` = `agent_turn_start → 首 llm_token`（4B 才是有意义的数字；stub 只验协议）。
+- `first_tts_chunk_ms` / `tts_total_ms` = 服务端 Piper 合成（本机 CPU 可先看；4090 上复测）。
+- `first_audio_after_speech_end_event_ms` = 真实声学说完 → 客户端 playback started（服务端观测）；真机首音频延迟需结合客户端实际播放时间与人工记录。
+- `bargein_after_speech_start_*` / `playback_stop_after_speech_start_detect_ms` 仅在 `bargein.user_speaking=true` 时统计（按钮停止不计入打断响应）。
+- 对齐门禁：`python3 tools/align_audio_timeline.py --session <dir> --strict`（服务端 TTS 场景应全过）。
+
+## 4. 4090 手动演示（与 P7.1 同一套界面）
+
+在 4090 主机启动服务（本地/受信网络/SSH 隧道；不要公网暴露）：
+
+```bash
+P7_LLM=qwen3-4b \
+P7_LLM_MODEL=/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507 \
+P7_LLM_DEVICE=cuda P7_LLM_DTYPE=bfloat16 P7_LLM_MAX_NEW_TOKENS=96 \
+P7_VAD=silero P7_ASR=faster-whisper P7_ASR_MODEL=small P7_ASR_LANGUAGE=zh \
+P7_TTS=piper P7_MODE=duplex P7_AEC_CHECK=1 \
+bash scripts/run_p7_demo.sh
+```
+
+- 本机浏览器经 SSH 隧道访问：`ssh -N -L 8000:127.0.0.1:8000 <user>@<4090主机IP>`，浏览器打开 `http://127.0.0.1:8000/`。
+- 首次生成需加载 4B（数秒~数十秒）；health 可达不代表模型已加载，先等第一轮。
+- 顺序：连接 → 若 duplex 先点“AEC 回环检查”→ 3+ 轮对话 → 持续非附和说话打断/附和不打断/按钮停止 → 时间轴与对齐复核。
+- 真实 4B 的语义质量/延迟/打断/对齐数字与 P7.1 人工验收记录分开记；P7.1 验收记录模板不因 P7.2 改动（继续用 `reports/p7_1_manual_acceptance.md`）。
+
+## 5. 门禁与记录（P7.2）
+
+- 把 P7.2 实测数字填入 `docs/PLAN.md` §4 语音交互行与 `reports/p7_audio_report.md` 的 P7.2 段落；**没有足够样本/真机数据时保留“待测”，不要提前判通过**。
+- 现有设计目标（`docs/P7.md` §5）：首音频延迟合计 ≤1.5–2.0s、打断响应（停播）≤100–200ms（P8 才设最终门禁）；P7.2 先报 p50/p95 与拆账。
+- 4090 费用/时长记入 `reports/demo_budget.md`；停止实例后清理 SSH 隧道。
+- 结果提交：`report`/`metrics` 与 docs 更新；模型、`.cache` 会话、录音不提交；不贴凭据。
+- P5 LoRA 接入 Qwen3-4B 作为单独任务；当前 P7.2 LLM 为基座 4B（`TransformersLLM` 不加载 adapter）。

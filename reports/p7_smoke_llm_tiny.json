@@ -1,0 +1,152 @@
+{
+  "scenario": "llm_local",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "timeline_verified",
+      "ok": true
+    },
+    {
+      "name": "has_asr_committed",
+      "ok": true
+    },
+    {
+      "name": "has_decision_speak",
+      "ok": true
+    },
+    {
+      "name": "has_llm_tokens",
+      "ok": true
+    },
+    {
+      "name": "agent_turn_completed",
+      "ok": true
+    },
+    {
+      "name": "align_not_failed",
+      "ok": true
+    }
+  ],
+  "session_id": "smoke-llm_local-20270101-220842",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-llm_local-20270101-220842",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-llm_local-20270101-220842/timeline.jsonl",
+  "n_records": 50,
+  "counts": {
+    "session_start": 1,
+    "frame": 14,
+    "decision": 6,
+    "vad": 2,
+    "asr_partial": 1,
+    "state_update": 3,
+    "asr_committed": 1,
+    "client_event": 1,
+    "agent_turn_start": 1,
+    "llm_token": 16,
+    "llm_done": 1,
+    "agent_turn_end": 1,
+    "session_close": 1,
+    "session_end": 1
+  },
+  "timeline_verified": true,
+  "timeline_verify_message": "ok",
+  "align": {
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-llm_local-20270101-220842/timeline.jsonl",
+    "n_records": 50,
+    "status": "通过（含不适用项）",
+    "checks": [
+      {
+        "name": "timeline_integrity",
+        "status": "通过",
+        "detail": "ok",
+        "n_decisions": 6,
+        "field_errors": []
+      },
+      {
+        "name": "vad_asr_end",
+        "status": "通过",
+        "detail": "n=1，最大偏差 0ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_pairs": 1,
+        "max_deviation_ms": 0.0,
+        "violations": []
+      },
+      {
+        "name": "decision_audio_lag",
+        "status": "通过",
+        "detail": "n=1，最大 tick 延迟 41ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_decisions": 1,
+        "max_lag_ms": 41.0,
+        "violations": []
+      },
+      {
+        "name": "playback_order",
+        "status": "不适用",
+        "detail": "时间轴没有 tts_text（未播放语音）",
+        "n_tts": 0,
+        "n_matched": 0
+      },
+      {
+        "name": "playback_position",
+        "status": "不适用",
+        "detail": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）",
+        "threshold_ms": 100
+      }
+    ],
+    "thresholds_ms": {
+      "vad_asr_end": 150,
+      "decision_audio_lag": 150,
+      "playback_position": 100
+    }
+  },
+  "result": {
+    "committed_text": "What is the capital of France?",
+    "decision": {
+      "decision_id": "smoke-llm_local-20270101-220842-d00005",
+      "action": "speak",
+      "state_before": "ready_to_speak"
+    },
+    "llm_done_text": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
+    "n_llm_tokens": 16,
+    "tts_texts": [],
+    "turn_end_status": "completed",
+    "log_hash": "3738666905bd980bdb60acd53659d0fbfb8ee82c5884c792f73762ecf91fc900",
+    "n_binary_messages": 0
+  },
+  "received_types": [
+    "hello",
+    "session_ready",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_done",
+    "agent_turn_end",
+    "session_end"
+  ],
+  "elapsed_s": 5.4,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-llm_local-20270101-220842/server.log"
+}

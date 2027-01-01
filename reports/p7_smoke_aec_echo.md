@@ -1,7 +1,7 @@
 # P7.0 冒烟结果（aec_echo）
 
-- 判定：**通过**；耗时 0.8s
-- 会话：`smoke-aec_echo-20270101-123042`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-123042/timeline.jsonl`（43 条记录）
+- 判定：**通过**；耗时 0.7s
+- 会话：`smoke-aec_echo-20270101-220822`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-220822/timeline.jsonl`（43 条记录）
 - 时间轴完整性：通过（ok）
 
 ## 检查项
@@ -22,7 +22,7 @@
 
 ## 时间轴对齐核对
 
-> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-123042/timeline.jsonl`；记录数：43；总体：**通过（含不适用项）**
+> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-220822/timeline.jsonl`；记录数：43；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
@@ -50,7 +50,7 @@
   "lag_ms": 0.0,
   "echo_ratio": 1.0,
   "expected_pass": false,
-  "log_hash": "96da5a0b03ce7c3fbbd1f78de08de790940330f27aec66e6c0bb7b90abdb151f",
+  "log_hash": "02f7ec607cd65cab76738cf28265571f582c2985641f51c59f1a84808960b2fd",
   "n_binary_messages": 0
 }
 ```

@@ -1,0 +1,637 @@
+{
+  "created_at": "2027-01-01T14:08:55Z",
+  "root": "/home/frankli/dsh-workspace/.cache/p7/sessions",
+  "include": "smoke-*",
+  "latest_per_scenario": true,
+  "sessions": [
+    {
+      "session_id": "smoke-aec_check-20270101-220821",
+      "scenario": "smoke-aec_check",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_check-20270101-220821/timeline.jsonl",
+      "mode": "duplex",
+      "policy": "rule-fsm-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "stub-llm-v0.1",
+      "tts_mode": "browser",
+      "n_records": 43,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "8ac1674db8aada07a21e1bea1a689dd1e63d3d92ee4751d42ee46833f662f2c8",
+      "n_decisions": 0,
+      "n_turns": 0,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 0,
+      "bargein_sources": {},
+      "turn_status": {},
+      "metrics": {},
+      "turns": []
+    },
+    {
+      "session_id": "smoke-aec_echo-20270101-220822",
+      "scenario": "smoke-aec_echo",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-220822/timeline.jsonl",
+      "mode": "duplex",
+      "policy": "rule-fsm-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "stub-llm-v0.1",
+      "tts_mode": "browser",
+      "n_records": 43,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "02f7ec607cd65cab76738cf28265571f582c2985641f51c59f1a84808960b2fd",
+      "n_decisions": 0,
+      "n_turns": 0,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 0,
+      "bargein_sources": {},
+      "turn_status": {},
+      "metrics": {},
+      "turns": []
+    },
+    {
+      "session_id": "smoke-duplex_cancel-20270101-220814",
+      "scenario": "smoke-duplex_cancel",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-220814/timeline.jsonl",
+      "mode": "duplex",
+      "policy": "timing-head-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "stub-llm-v0.1",
+      "tts_mode": "browser",
+      "n_records": 90,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "f352daee27cfd9b7306ec63b7d266f0cc05d9fe8900285a216c676e869c97582",
+      "n_decisions": 21,
+      "n_turns": 1,
+      "n_bargein": 1,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 1,
+      "bargein_sources": {
+        "client": 1
+      },
+      "turn_status": {
+        "cancelled": 1
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          244.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          358.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          114.0
+        ],
+        "ttft_ms": [
+          122.0
+        ],
+        "first_tts_text_ms": [
+          1464.0
+        ],
+        "playback_started_ms": [
+          1465.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          1823.0
+        ],
+        "turn_duration_ms": [
+          1465.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-duplex_cancel-20270101-220814#t1",
+          "status": "cancelled",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 358,
+          "speech_end_to_speak_decision_detect_ms": 114,
+          "ttft_ms": 122,
+          "first_tts_text_ms": 1464,
+          "playback_started_ms": 1465,
+          "first_audio_after_speech_end_event_ms": 1823,
+          "turn_duration_ms": 1465
+        }
+      ]
+    },
+    {
+      "session_id": "smoke-llm_local-20270101-220842",
+      "scenario": "smoke-llm_local",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-llm_local-20270101-220842/timeline.jsonl",
+      "mode": "ptt",
+      "policy": "rule-fsm-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "transformers-tiny_qwen3",
+      "tts_mode": "browser",
+      "n_records": 50,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "3738666905bd980bdb60acd53659d0fbfb8ee82c5884c792f73762ecf91fc900",
+      "n_decisions": 6,
+      "n_turns": 1,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 1,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 1
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          249.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          290.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          41.0
+        ],
+        "ttft_ms": [
+          3902.0
+        ],
+        "turn_duration_ms": [
+          3973.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-llm_local-20270101-220842#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 290,
+          "speech_end_to_speak_decision_detect_ms": 41,
+          "ttft_ms": 3902,
+          "turn_duration_ms": 3973
+        }
+      ]
+    },
+    {
+      "session_id": "smoke-multi_turn-20270101-220817",
+      "scenario": "smoke-multi_turn",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-220817/timeline.jsonl",
+      "mode": "duplex",
+      "policy": "timing-head-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "stub-llm-v0.1",
+      "tts_mode": "browser",
+      "n_records": 161,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "5008fe64801bf0aad31ab4273dff9d1e1ea49773c90f47f65a184cb1a40c557d",
+      "n_decisions": 27,
+      "n_turns": 3,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 3,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 3
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          246.0,
+          246.0,
+          248.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          346.0,
+          293.0,
+          294.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          100.0,
+          47.0,
+          46.0
+        ],
+        "ttft_ms": [
+          121.0,
+          123.0,
+          122.0
+        ],
+        "first_tts_text_ms": [
+          153.0,
+          154.0,
+          153.0
+        ],
+        "playback_started_ms": [
+          161.0,
+          163.0,
+          164.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          507.0,
+          456.0,
+          458.0
+        ],
+        "turn_duration_ms": [
+          164.0,
+          166.0,
+          164.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-multi_turn-20270101-220817#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 346,
+          "speech_end_to_speak_decision_detect_ms": 100,
+          "ttft_ms": 121,
+          "first_tts_text_ms": 153,
+          "playback_started_ms": 161,
+          "first_audio_after_speech_end_event_ms": 507,
+          "turn_duration_ms": 164
+        },
+        {
+          "turn_id": "smoke-multi_turn-20270101-220817#t2",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 293,
+          "speech_end_to_speak_decision_detect_ms": 47,
+          "ttft_ms": 123,
+          "first_tts_text_ms": 154,
+          "playback_started_ms": 163,
+          "first_audio_after_speech_end_event_ms": 456,
+          "turn_duration_ms": 166
+        },
+        {
+          "turn_id": "smoke-multi_turn-20270101-220817#t3",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 294,
+          "speech_end_to_speak_decision_detect_ms": 46,
+          "ttft_ms": 122,
+          "first_tts_text_ms": 153,
+          "playback_started_ms": 164,
+          "first_audio_after_speech_end_event_ms": 458,
+          "turn_duration_ms": 164
+        }
+      ]
+    },
+    {
+      "session_id": "smoke-real-20270101-220827",
+      "scenario": "smoke-real",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-220827/timeline.jsonl",
+      "mode": "ptt",
+      "policy": "rule-fsm-v0.1",
+      "vad": "silero-vad-onnx",
+      "asr": "faster-whisper-base",
+      "llm": "stub-llm-v0.1",
+      "tts_mode": "browser",
+      "n_records": 386,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "93ec3ff9ab20abb509930dda164a042b970caa5c50490bb77ccc9f6ef1dd6cd6",
+      "n_decisions": 86,
+      "n_turns": 1,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 1,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 1
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          1005.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          1954.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          958.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          9.0
+        ],
+        "ttft_ms": [
+          121.0
+        ],
+        "first_tts_text_ms": [
+          121.0
+        ],
+        "playback_started_ms": [
+          125.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          1083.0
+        ],
+        "turn_duration_ms": [
+          126.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-real-20270101-220827#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 958,
+          "speech_end_to_speak_decision_detect_ms": 9,
+          "ttft_ms": 121,
+          "first_tts_text_ms": 121,
+          "playback_started_ms": 125,
+          "first_audio_after_speech_end_event_ms": 1083,
+          "turn_duration_ms": 126
+        }
+      ]
+    },
+    {
+      "session_id": "smoke-stub_ptt-20270101-220811",
+      "scenario": "smoke-stub_ptt",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-220811/timeline.jsonl",
+      "mode": "ptt",
+      "policy": "timing-head-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "stub-llm-v0.1",
+      "tts_mode": "browser",
+      "n_records": 60,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "dc696c0e2173c06382d333fb356f6aef79202af0b0f8b8b804f83fd65bb403cf",
+      "n_decisions": 10,
+      "n_turns": 1,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 1,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 1
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          244.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          271.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          27.0
+        ],
+        "ttft_ms": [
+          122.0
+        ],
+        "first_tts_text_ms": [
+          185.0
+        ],
+        "playback_started_ms": [
+          185.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          456.0
+        ],
+        "turn_duration_ms": [
+          206.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-stub_ptt-20270101-220811#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 271,
+          "speech_end_to_speak_decision_detect_ms": 27,
+          "ttft_ms": 122,
+          "first_tts_text_ms": 185,
+          "playback_started_ms": 185,
+          "first_audio_after_speech_end_event_ms": 456,
+          "turn_duration_ms": 206
+        }
+      ]
+    },
+    {
+      "session_id": "smoke-tts_piper-20270101-220823",
+      "scenario": "smoke-tts_piper",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-tts_piper-20270101-220823/timeline.jsonl",
+      "mode": "ptt",
+      "policy": "rule-fsm-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "stub-llm-v0.1",
+      "tts_mode": "piper",
+      "n_records": 174,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "f74931d989de858d471c2fe24113852a30d888a7b2b2782cf7ca4480cdb4026f",
+      "n_decisions": 18,
+      "n_turns": 1,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 1,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 1
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          243.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          284.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          41.0
+        ],
+        "ttft_ms": [
+          122.0
+        ],
+        "first_tts_text_ms": [
+          123.0
+        ],
+        "first_tts_chunk_ms": [
+          2057.0
+        ],
+        "tts_total_ms": [
+          2879.0
+        ],
+        "playback_started_ms": [
+          125.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          409.0
+        ],
+        "turn_duration_ms": [
+          3003.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-tts_piper-20270101-220823#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 284,
+          "speech_end_to_speak_decision_detect_ms": 41,
+          "ttft_ms": 122,
+          "first_tts_text_ms": 123,
+          "first_tts_chunk_ms": 2057,
+          "tts_total_ms": 2879,
+          "playback_started_ms": 125,
+          "first_audio_after_speech_end_event_ms": 409,
+          "turn_duration_ms": 3003
+        }
+      ]
+    }
+  ],
+  "aggregate": {
+    "n_sessions": 8,
+    "metrics": {
+      "asr_commit_after_speech_end_detect_ms": {
+        "n": 8,
+        "p50": 0.0,
+        "p95": 653.2,
+        "min": 0.0,
+        "max": 1005.0,
+        "mean": 125.6,
+        "description": "VAD speech_end 检测 → ASR committed 投递（含 ASR 转写/排队）"
+      },
+      "asr_commit_after_speech_end_event_ms": {
+        "n": 8,
+        "p50": 246.0,
+        "p95": 1357.2,
+        "min": 243.0,
+        "max": 1954.0,
+        "mean": 459.2,
+        "description": "真实声学说完（event_t_ms）→ ASR committed 投递"
+      },
+      "speech_end_to_speak_decision_event_ms": {
+        "n": 8,
+        "p50": 293.5,
+        "p95": 748.0,
+        "min": 271.0,
+        "max": 958.0,
+        "mean": 386.8,
+        "description": "真实声学说完（event_t_ms）→ speak 决策"
+      },
+      "speech_end_to_speak_decision_detect_ms": {
+        "n": 8,
+        "p50": 43.5,
+        "p95": 109.1,
+        "min": 9.0,
+        "max": 114.0,
+        "mean": 53.1,
+        "description": "VAD speech_end 检测 → speak 决策"
+      },
+      "decision_to_turn_start_ms": {
+        "n": 8,
+        "p50": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "description": "speak 决策 → agent_turn_start"
+      },
+      "ttft_ms": {
+        "n": 8,
+        "p50": 122.0,
+        "p95": 2579.3,
+        "min": 121.0,
+        "max": 3902.0,
+        "mean": 594.4,
+        "description": "agent_turn_start → 首 llm_token"
+      },
+      "first_tts_text_ms": {
+        "n": 7,
+        "p50": 153.0,
+        "p95": 1080.3,
+        "min": 121.0,
+        "max": 1464.0,
+        "mean": 336.1,
+        "description": "agent_turn_start → 首 tts_text"
+      },
+      "first_tts_chunk_ms": {
+        "n": 1,
+        "p50": 2057.0,
+        "p95": 2057.0,
+        "min": 2057.0,
+        "max": 2057.0,
+        "mean": 2057.0,
+        "description": "agent_turn_start → 首服务端 TTS chunk（含合成/重采样）"
+      },
+      "tts_total_ms": {
+        "n": 1,
+        "p50": 2879.0,
+        "p95": 2879.0,
+        "min": 2879.0,
+        "max": 2879.0,
+        "mean": 2879.0,
+        "description": "首 tts_request → 末 tts_done（服务端 TTS 总合成）"
+      },
+      "playback_started_ms": {
+        "n": 7,
+        "p50": 163.0,
+        "p95": 1081.0,
+        "min": 125.0,
+        "max": 1465.0,
+        "mean": 341.1,
+        "description": "agent_turn_start → 首 playback_event started（服务端观测）"
+      },
+      "first_audio_after_speech_end_event_ms": {
+        "n": 7,
+        "p50": 458.0,
+        "p95": 1601.0,
+        "min": 409.0,
+        "max": 1823.0,
+        "mean": 741.7,
+        "description": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）"
+      },
+      "turn_duration_ms": {
+        "n": 8,
+        "p50": 186.0,
+        "p95": 3633.5,
+        "min": 126.0,
+        "max": 3973.0,
+        "mean": 1158.4,
+        "description": "agent_turn_start → agent_turn_end"
+      }
+    },
+    "totals": {
+      "turns": 8,
+      "bargein": 1,
+      "guard_yields": 0,
+      "user_speech_starts": 8
+    }
+  }
+}

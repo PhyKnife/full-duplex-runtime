@@ -1,7 +1,7 @@
 # P7.0 冒烟结果（multi_turn）
 
-- 判定：**通过**；耗时 4.0s
-- 会话：`smoke-multi_turn-20270101-123037`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-123037/timeline.jsonl`（161 条记录）
+- 判定：**通过**；耗时 4.1s
+- 会话：`smoke-multi_turn-20270101-220817`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-220817/timeline.jsonl`（161 条记录）
 - 时间轴完整性：通过（ok）
 
 ## 检查项
@@ -23,13 +23,13 @@
 
 ## 时间轴对齐核对
 
-> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-123037/timeline.jsonl`；记录数：161；总体：**通过（含不适用项）**
+> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-220817/timeline.jsonl`；记录数：161；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
 | timeline_integrity | 通过 | ok |
 | vad_asr_end | 通过 | n=3，最大偏差 0ms，阈值 150ms |
-| decision_audio_lag | 通过 | n=3，最大 tick 延迟 99ms，阈值 150ms |
+| decision_audio_lag | 通过 | n=3，最大 tick 延迟 100ms，阈值 150ms |
 | playback_order | 通过 | tts_text=3，配到 playback=3，违规=0 |
 | playback_position | 不适用 | 无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校） |
 
@@ -49,23 +49,23 @@
     {
       "round": 1,
       "committed": "你好，请介绍一下你自己。",
-      "turn_id": "smoke-multi_turn-20270101-123037#t1",
+      "turn_id": "smoke-multi_turn-20270101-220817#t1",
       "status": "completed"
     },
     {
       "round": 2,
       "committed": "你好，请介绍一下你自己。",
-      "turn_id": "smoke-multi_turn-20270101-123037#t2",
+      "turn_id": "smoke-multi_turn-20270101-220817#t2",
       "status": "completed"
     },
     {
       "round": 3,
       "committed": "你好，请介绍一下你自己。",
-      "turn_id": "smoke-multi_turn-20270101-123037#t3",
+      "turn_id": "smoke-multi_turn-20270101-220817#t3",
       "status": "completed"
     }
   ],
-  "log_hash": "d726390bea68096bce52c7dda1bdfc21ccedd4809a05ad7186969f8c9adcc9e5",
+  "log_hash": "5008fe64801bf0aad31ab4273dff9d1e1ea49773c90f47f65a184cb1a40c557d",
   "n_binary_messages": 0
 }
 ```

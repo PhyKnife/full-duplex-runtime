@@ -1,7 +1,7 @@
 # P7.0 冒烟结果（real）
 
-- 判定：**通过**；耗时 14.2s
-- 会话：`smoke-real-20270101-123047`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-123047/timeline.jsonl`（385 条记录）
+- 判定：**通过**；耗时 14.1s
+- 会话：`smoke-real-20270101-220827`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-220827/timeline.jsonl`（386 条记录）
 - 时间轴完整性：通过（ok）
 
 ## 检查项
@@ -20,18 +20,18 @@
 
 ## 接收/记录类型计数
 
-- 服务端→客户端消息类型：`{"agent_turn_end": 1, "agent_turn_start": 1, "asr_committed": 1, "asr_partial": 7, "decision": 85, "hello": 1, "llm_done": 1, "llm_token": 3, "session_end": 1, "session_ready": 1, "tts_text": 1, "vad": 2}`
-- 时间轴记录类型：`{"session_start": 1, "frame": 271, "vad": 2, "state_update": 6, "decision": 85, "asr_partial": 7, "agent_turn_start": 1, "llm_token": 3, "tts_text": 1, "llm_done": 1, "playback_event": 2, "agent_turn_end": 1, "client_event": 1, "asr_committed": 1, "session_close": 1, "session_end": 1}`
+- 服务端→客户端消息类型：`{"agent_turn_end": 1, "agent_turn_start": 1, "asr_committed": 1, "asr_partial": 7, "decision": 86, "hello": 1, "llm_done": 1, "llm_token": 3, "session_end": 1, "session_ready": 1, "tts_text": 1, "vad": 2}`
+- 时间轴记录类型：`{"session_start": 1, "frame": 271, "vad": 2, "state_update": 6, "decision": 86, "asr_partial": 7, "agent_turn_start": 1, "llm_token": 3, "tts_text": 1, "llm_done": 1, "playback_event": 2, "agent_turn_end": 1, "client_event": 1, "asr_committed": 1, "session_close": 1, "session_end": 1}`
 
 ## 时间轴对齐核对
 
-> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-123047/timeline.jsonl`；记录数：385；总体：**通过（含不适用项）**
+> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-220827/timeline.jsonl`；记录数：386；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
 | timeline_integrity | 通过 | ok |
 | vad_asr_end | 通过 | n=1，最大偏差 40ms，阈值 150ms |
-| decision_audio_lag | 通过 | n=1，最大 tick 延迟 29ms，阈值 150ms |
+| decision_audio_lag | 通过 | n=1，最大 tick 延迟 9ms，阈值 150ms |
 | playback_order | 通过 | tts_text=1，配到 playback=1，违规=0 |
 | playback_position | 不适用 | 无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校） |
 
@@ -52,39 +52,39 @@
   "words_sample": [
     {
       "text": "He",
-      "start_ms": 36,
-      "end_ms": 676,
+      "start_ms": 26,
+      "end_ms": 666,
       "prob": 0.879
     },
     {
       "text": "hoped",
-      "start_ms": 676,
-      "end_ms": 976,
+      "start_ms": 666,
+      "end_ms": 966,
       "prob": 0.996
     },
     {
       "text": "there",
-      "start_ms": 976,
-      "end_ms": 1156,
+      "start_ms": 966,
+      "end_ms": 1146,
       "prob": 0.9897
     },
     {
       "text": "would",
-      "start_ms": 1156,
-      "end_ms": 1296,
+      "start_ms": 1146,
+      "end_ms": 1286,
       "prob": 0.9918
     },
     {
       "text": "be",
-      "start_ms": 1296,
-      "end_ms": 1496,
+      "start_ms": 1286,
+      "end_ms": 1486,
       "prob": 0.9928
     }
   ],
   "tts_texts": [
     "Okay."
   ],
-  "log_hash": "91ce9334b5a644131c6454f85548092e3548a635c37b589e13c3cc0349c550f4",
+  "log_hash": "93ec3ff9ab20abb509930dda164a042b970caa5c50490bb77ccc9f6ef1dd6cd6",
   "n_binary_messages": 0
 }
 ```

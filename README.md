@@ -81,7 +81,7 @@ RUN_REAL=1 bash scripts/run_p7_smoke.sh   # stub PTT + duplex 取消 + Silero/fa
 bash scripts/run_p7_demo.sh               # 打开 http://127.0.0.1:8000/ （桌面 Chrome）
 ```
 
-P7.1 的**自动部分**也已完成（2027-01-01）：150ms 对齐门禁（Silero 结束边界能量护栏，real 词尾偏差 40ms）、连续 3 轮对话、中文持续说话让出护栏、AEC 回环检查（`runtime/audio/aec.py` + 协议 + “AEC 回环检查”按钮，静音/回采仿真冒烟通过）、**服务端 Piper 流式 TTS**（`piper-tts==1.2.0` MIT + LJSpeech public domain 声音；`tts_piper` 对齐全项通过、播放位置偏差 0ms）。7 个冒烟场景 + 全仓 120 项单测通过。
+P7.1 的**自动部分**也已完成（2027-01-01）：150ms 对齐门禁（Silero 结束边界能量护栏，real 词尾偏差 40ms）、连续 3 轮对话、中文持续说话让出护栏、AEC 回环检查（`runtime/audio/aec.py` + 协议 + “AEC 回环检查”按钮，静音/回采仿真冒烟通过）、**服务端 Piper 流式 TTS**（`piper-tts==1.2.0` MIT + LJSpeech public domain 声音；`tts_piper` 对齐全项通过、播放位置偏差 0ms）。当时 7 个冒烟场景 + 120 项单测通过（P7.2 准备后为 8 场景 + 129 项）。
 
 ```bash
 bash scripts/setup_p7_env.sh                          # 依赖 + faster-whisper base + Piper 声音（在 .cache）
@@ -91,6 +91,8 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                    # 服务端 Piper TT
 ```
 
 结果见 [reports/p7_audio_report.md](reports/p7_audio_report.md)；设计见 [docs/P7.md](docs/P7.md)。**仍待人工/设备**：真实桌面 Chrome 麦克风/扬声器验收、安静房间 AEC 回环、Android/iPhone 设备；**待 GPU**：真实 4B（含 P5 LoRA）与 P7.2 延迟/门禁数字。中文 Piper 声音许可 Unknown，未下载（需用户确认后再选）。人工验收步骤见 [docs/P7_1_MANUAL_ACCEPTANCE.md](docs/P7_1_MANUAL_ACCEPTANCE.md)（记录填 [reports/p7_1_manual_acceptance.md](reports/p7_1_manual_acceptance.md)）；iPhone HTTPS 可用 `P7_SSL_KEYFILE/P7_SSL_CERTFILE`。
+
+**P7.2 准备（无需 GPU，2027-01-01）**：新增本地 Transformers 流式 LLM 适配器（`--llm qwen3-4b|qwen3-0.6b|transformers`；tiny 模型验证接口，4090 上换 Qwen3-4B + cuda/bfloat16）；CPU/stub **延迟拆账**工具与基线 [reports/p7_latency_cpu_report.md](reports/p7_latency_cpu_report.md)（`bash scripts/run_p7_latency.sh`）；4090 自动/手动复测步骤见 [docs/P7_2_RUNBOOK.md](docs/P7_2_RUNBOOK.md)。这些不改变 P7.1 人工验收计划；正式延迟/对齐门禁数字仍待 4090 与真实设备。
 
 ## 说明
 

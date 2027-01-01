@@ -108,3 +108,12 @@ P0–P6、P7.0、P7.1 自动部分均已完成；下一步是 P7.1 人工/设备
 在桌面 Chrome 打开本机服务（bash scripts/run_p7_demo.sh；按需 P7_MODE=duplex P7_AEC_CHECK=1 / P7_TTS=piper）确认麦克风/扬声器/连续对话/打断/AEC 回环；修真实设备问题；用户租用 4090 后再跑真实 4B 与 P7.2 延迟/门禁数字。
 严格遵循 AGENTS.md（不贴凭据、不改数据许可、模型/声音许可先核对）；依赖装 `.cache/vendor`，不入库 `.cache` 与模型。
 ```
+
+## 2027-01-01 更新：P7.2 准备（无需 GPU）已完成，不改变 P7.1 人工验收计划
+
+- 对齐/延迟：新增 `tools/p7_latency_report.py` + `scripts/run_p7_latency.sh`；CPU/stub 基线 `reports/p7_latency_cpu_report.md` / `metrics.json`（含 8 个 smoke 场景；明确标注不是 4090 正式门禁数字）。
+- 本地 LLM：`runtime/audio/llm_transformers.py`（Qwen3-4B/0.6B/任意本地 Transformers 模型；后台线程流式、`turn_id` 取消、non-thinking chat template 回退）；`--llm qwen3-4b|qwen3-0.6b|transformers` + `--llm-model/--llm-device/--llm-dtype/--llm-max-new-tokens`；tiny 模型端到端冒烟 `reports/p7_smoke_llm_tiny.md`（只验接口，不代表语义质量）；4B 需 4090。
+- 冒烟：`tools/p7_smoke.py` 新增 `llm_local` 场景（含用户回合/TTS/agent_turn_end 校验）；`RUN_REAL=1 bash scripts/run_p7_smoke.sh` 现为 8 场景；全仓 129 项单测通过。
+- 4090 准备：`docs/P7_2_RUNBOOK.md`（模型/依赖、4B smoke、延迟拆账、部署/隧道、门禁记录规则）与 `scripts/run_p7_4b_measure.sh`（N 次 `llm_local` + 延迟汇总；**未在 GPU 上验证**，复用已测组件）；P5 LoRA 尚未接入 P7.2 LLM（先基座 4B，LoRA 另立任务）。
+- 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`、p71-manual 阻塞状态与验收步骤；人工验收仍按原计划在方便时进行。
+- P7.2 正式数字（4090 Qwen3-4B 延迟/对齐/打断、真实设备首音频）待租用后填写；不得用 CPU/stub/tiny 数字代替门禁结论。

@@ -145,3 +145,11 @@ PYTHONPATH=.cache/vendor:. python3 -m unittest discover -s tests -t .
 P7_MODE=duplex P7_AEC_CHECK=1 bash scripts/run_p7_demo.sh          # 浏览器手动 AEC 回环检查（默认浏览器 TTS）
 P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 Piper TTS + WebAudio 播放
 ```
+
+## 9. P7.2 准备（无需 GPU，2027-01-01 追加；不改变 P7.1 人工验收计划）
+
+- 延迟拆账：`tools/p7_latency_report.py`（会话时间轴 → ASR commit/说完→speak 决策/TTFT/首 TTS 块/首播放/打断延迟的 p50/p95）与 `scripts/run_p7_latency.sh`；CPU/stub 基线输出 `reports/p7_latency_cpu_report.md` / `reports/p7_latency_cpu_metrics.json`（8 个 smoke 场景，含 `real` CPU ASR、`tts_piper` CPU TTS、`llm_local` tiny；**不是 4090 正式门禁数字**）。
+- 本地 LLM 适配器：`runtime/audio/llm_transformers.py`（本地 HuggingFace Transformers 流式生成，后台线程 + asyncio 队列，`turn_id` 取消；支持 `--llm qwen3-4b|qwen3-0.6b|transformers`、`--llm-model/--llm-device/--llm-dtype/--llm-max-new-tokens`；4090 用 `cuda/bfloat16`，本机 tiny 验证接口）。`llm_local` 冒烟使用 `tiny_qwen3`（随机权重，只验接口/取消/服务端集成，不具语义质量）；4B 在 4090 用同一场景及 `scripts/run_p7_4b_measure.sh`。
+- P7.2 4090 runbook：`docs/P7_2_RUNBOOK.md`（依赖/模型、4B 自动 smoke、延迟拆账、手动演示/SSH 隧道、门禁记录与回滚提醒）；P5 LoRA 尚未接入 P7.2 LLM（先基座 4B）。
+- 单测：新增 `tests/test_p7_latency.py`（5 项）与 `tests/test_audio_llm.py`（4 项）；全仓 **129 项**通过；`RUN_REAL=1 bash scripts/run_p7_smoke.sh` 8 场景通过（新增 `llm_local` tiny）。
+- 未改动 P7.1 人工验收计划：`docs/P7_1_MANUAL_ACCEPTANCE.md` 与记录模板保持原样，`p71-manual` 仍阻塞；P7.2 正式延迟/对齐门禁数字待 4090 与真实设备。

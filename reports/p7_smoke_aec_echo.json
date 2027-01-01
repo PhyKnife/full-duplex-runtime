@@ -27,9 +27,9 @@
       "ok": true
     }
   ],
-  "session_id": "smoke-aec_echo-20270101-123042",
-  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-123042",
-  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-123042/timeline.jsonl",
+  "session_id": "smoke-aec_echo-20270101-220822",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-220822",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-220822/timeline.jsonl",
   "n_records": 43,
   "counts": {
     "session_start": 1,
@@ -42,7 +42,7 @@
   "timeline_verified": true,
   "timeline_verify_message": "ok",
   "align": {
-    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-123042/timeline.jsonl",
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-220822/timeline.jsonl",
     "n_records": 43,
     "status": "通过（含不适用项）",
     "checks": [
@@ -94,7 +94,7 @@
     "lag_ms": 0.0,
     "echo_ratio": 1.0,
     "expected_pass": false,
-    "log_hash": "96da5a0b03ce7c3fbbd1f78de08de790940330f27aec66e6c0bb7b90abdb151f",
+    "log_hash": "02f7ec607cd65cab76738cf28265571f582c2985641f51c59f1a84808960b2fd",
     "n_binary_messages": 0
   },
   "received_types": [
@@ -104,6 +104,6 @@
     "aec_result",
     "session_end"
   ],
-  "elapsed_s": 0.76,
-  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-123042/server.log"
+  "elapsed_s": 0.7,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_echo-20270101-220822/server.log"
 }
