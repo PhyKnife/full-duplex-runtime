@@ -2823,7 +2823,6 @@
   },
   "limitations": [
     "本报告为**真实本地 Transformers LLM（transformers）+ stub VAD/ASR + 浏览器 TTS 协议**的自动模拟；仍不是真实设备门禁，也不替代 P7.2 真实设备正式门禁。",
-    "本报告是 stub VAD/ASR/LLM + 浏览器 TTS 协议的**自动模拟**结果，不是真实设备（麦克风/扬声器/AEC/手机）门禁，也不是 4090 真实 4B 的门禁数字。",
     "模拟客户端收到 tts_text 即上报 playback started，收到 bargein/tts_cancel 即上报 playback stopped（瞬时停播）；真实设备停播延迟仍待 P7.1 人工验收。",
     "在线决策不写 gold_action；抢话率/误打断率按 docs/P8.md §4.2 的脚本语义金标评估，仅用于验证门禁口径与状态机行为。",
     "样本量（会话数/决策点数）见各表；n 小时只作方向性/管线验证，不做统计显著性结论。",

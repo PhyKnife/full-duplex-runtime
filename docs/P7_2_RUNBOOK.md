@@ -120,6 +120,7 @@ bash scripts/run_p8_p9_gpu_auto.sh
   `P7_LLM_MODEL=...`、`P7_LLM_ADAPTER=...`（可选 P5 LoRA；默认基座 4B）。
 - 边界：**无需人工听感/设备**，但仍是自动协议（stub VAD/ASR + 浏览器 TTS 协议），**不替代** P7.1 人工/设备验收与
   P7.2 真实设备正式门禁；脚本未在本机（无 GPU）运行，本机只做了 stub 回归与语法检查。跑完记 `reports/demo_budget.md` 并停实例。
+- **2027-01-02 实测（4090，commit 5e9c87f）**：P8 模拟用户门禁 3/3 场景通过（TTFT p95 69.8ms、接话 p95 505.5ms、打断响应 p95 6.0ms、让出判定 p95 555.9ms、抢话 0/3、误打断 0/18）；P9 并发 4×2 轮通过（并发下 TTFT p50 241.5 / p95 277.1ms、首音频 p95 1081.8ms、`nvidia-smi` 显存 8338/24564MiB、超限保护通过）。报告 `reports/p8_gate_4b_report.md` / `reports/p9_gate_4b_report.md`、`reports/p7_audio_report.md` §17；仍**不替代**真实设备门禁。
 
 ## 3. 延迟拆账（P7.2）
 

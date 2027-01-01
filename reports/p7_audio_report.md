@@ -209,3 +209,11 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - 每场景时间轴/审计/对齐全部通过；报告 `reports/p7_browser_e2e_report.md` / `reports/p7_browser_e2e_metrics.json`。
 - 单测新增 `tests/test_p7_browser_e2e.py`（4 项；完整 E2E 默认 skipped，`RUN_BROWSER_E2E=1` 可触发）；全仓 **173 项（1 skipped）**通过。
 - **限制**：headless Chromium + 合成 440Hz 伪麦克风 + stub VAD/ASR/LLM；**不是**真实桌面 Chrome 麦克风/扬声器、安静房间 AEC、Android/iPhone 人工验收；不能替代 P7.1 人工验收与 P7.2 真实设备正式门禁。
+
+## 17. 真实 4B 下的 P8/P9 自动门禁（2027-01-02 追加；4090，自动协议，非正式门禁）
+
+- 来源：4090 运行 `scripts/run_p8_p9_gpu_auto.sh`（推送 commit `5e9c87f`；P8 批次 `20270102-070245`、P9 批次 `20270102-070353`；Qwen3-4B-Instruct-2507，cuda/bfloat16；VAD/ASR 仍 stub、TTS 为浏览器协议、模拟客户端瞬时停播；**非真实设备**）。
+- **P8 模拟用户门禁（真实 4B，3 场景 × 3 会话，r=3、sim_latency 2 轮）：3/3 场景通过**——接话延迟 p95 505.5ms（≤2000，n=6）；TTFT p95 69.8ms（≤300，n=6；回合内 p50 60.5 / p95 72.0；热态 p50 58.0 / p95 60.7）；打断响应（hold→停播上报）p95 6.0ms（≤200，n=3）；让出判定延迟 p95 555.9ms（≤900，n=3）；抢话率 0/3；误打断率 0/18；各场景时间轴/审计/对齐通过。报告 `reports/p8_gate_4b_report.md` / `reports/p8_gate_4b_metrics.json`（长回复场景单回合最长 5.67s，属 4B 生成耗时）。
+- **P9 并发/超限/监控门禁（真实 4B，4 并发会话 × 2 轮）：自动部分通过**——4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`started=closed=4`、`transport_lost=0`；超限保护（`--max-active-sessions 1`）通过；监控/隐私通过；并发下 TTFT p50 241.5ms / p95 277.1ms（n=8，4 并发竞争）；首音频 p50 993.5 / p95 1081.8ms；回合时长 p50 4847.5ms（4B 完整回复）；`nvidia-smi` 显存 `with_llm` 8338 MiB / 24564 MiB（无模型 2 MiB，停服后回到 2 MiB）。报告 `reports/p9_gate_4b_report.md` / `reports/p9_gate_4b_metrics.json`。
+- **限制**：仍是自动协议（stub VAD/ASR + 浏览器 TTS 协议 + 模拟客户端瞬时停播）；**不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁；并发为本地回环 4 会话，非真实网络/多用户压测；P9 的“语音 MVP 退出”仍阻塞；4090 时长/费用待用户记入 `reports/demo_budget.md`。
+- 已顺手修正生成报告里残留的“stub LLM”措辞与 P9 阻塞项（4090 4B 并发自动门禁已完成，不再是待办）。

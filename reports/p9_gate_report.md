@@ -1,6 +1,6 @@
 # P9 产品化门禁报告（P9.0 本地自动部分）
 
-> 生成：2027-01-01T22:59:22Z；**自动部分：通过**；**语音 MVP 退出判定：阻塞（不宣称通过；需完成阻塞项）**
+> 生成：2027-01-01T23:05:42Z；**自动部分：通过**；**语音 MVP 退出判定：阻塞（不宣称通过；需完成阻塞项）**
 > 配置：clients=4（并发会话）、turns=2、stub VAD/ASR/LLM + 浏览器 TTS 协议、本地回环网络；耗时 5.0s。
 
 ## 限制（务必阅读）
@@ -22,10 +22,10 @@
 
 | session_id | 记录 | 回合(完成/取消) | 时间轴 | 审计 | 对齐 | 错误 |
 |---|---|---|---|---|---|---|
-| p9-conc-20270102-065917-c0 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
-| p9-conc-20270102-065917-c1 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
-| p9-conc-20270102-065917-c2 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
-| p9-conc-20270102-065917-c3 | 121 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270102-070537-c0 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270102-070537-c1 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270102-070537-c2 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270102-070537-c3 | 121 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
 
 ## 监控埋点（`/metrics`）
 
@@ -33,7 +33,7 @@
 {
   "ok": true,
   "service": "full-duplex-p7",
-  "uptime_s": 2.3,
+  "uptime_s": 2.2,
   "active_sessions": 0,
   "max_active_sessions": 0,
   "sessions_started": 4,
@@ -62,7 +62,7 @@
 |---|---|---|
 | no_audio_or_model_binaries_tracked | 通过 | 已跟踪音频/模型扩展名文件 0 个；非 P3 时机头 .npz 0 个（P3 时机头 npz 4 个：runtime/timing_head/weights_backbone_no-partial.npz, runtime/timing_head/weights_backbone_none.npz, runtime/timing_head/weights_backbone_partial-1word.npz, runtime/timing_head/weights_backbone_v0.1.npz） |
 | no_cache_or_timeline_tracked | 通过 | 已跟踪 .cache/时间轴/日志 0 个；.gitignore 覆盖 .cache/ 与 data/derived/：是 |
-| no_secret_values_tracked | 通过 | 扫描已跟踪文本文件 261 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值） |
+| no_secret_values_tracked | 通过 | 扫描已跟踪文本文件 265 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值） |
 | server_default_local_bind | 通过 | runtime/audio/server.py 的 --host 默认为 127.0.0.1：是 |
 | online_audio_no_external_cloud | 通过 | 在线语音路径文件 12 个；外部 URL/云 API 命中 0 处（离线评估脚本如 P5/P7.2 语义对照需显式 key，不在在线路径） |
 | manual_acceptance_record_untouched | 信息项 | 人工验收记录 reports/p7_1_manual_acceptance.md 由用户本地维护；自动审核不读取其内容、不纳入自动提交（当前未提交改动：是） |
@@ -72,27 +72,26 @@
 | 指标 | n | p50 | p95 | max |
 |---|---|---|---|---|
 | asr_commit_after_speech_end_detect_ms | 8 | 0.0 | 0.0 | 0.0 |
-| asr_commit_after_speech_end_event_ms | 8 | 246.0 | 247.3 | 248.0 |
+| asr_commit_after_speech_end_event_ms | 8 | 246.0 | 246.7 | 247.0 |
 | decision_to_turn_start_ms | 8 | 0.0 | 0.0 | 0.0 |
-| first_audio_after_speech_end_event_ms | 8 | 419.0 | 431.6 | 433.0 |
-| first_audio_after_speech_end_event_ms_after_first_turn_ms | 4 | 428.5 | 432.4 | 433.0 |
-| first_tts_text_ms | 8 | 140.0 | 141.0 | 141.0 |
-| first_tts_text_ms_after_first_turn_ms | 4 | 139.0 | 139.8 | 140.0 |
-| playback_started_ms | 8 | 145.5 | 150.0 | 150.0 |
-| speech_end_to_speak_decision_detect_ms | 8 | 25.0 | 39.3 | 40.0 |
-| speech_end_to_speak_decision_event_ms | 8 | 271.0 | 286.2 | 288.0 |
-| ttft_ms | 8 | 121.0 | 122.7 | 123.0 |
+| first_audio_after_speech_end_event_ms | 8 | 418.5 | 428.3 | 429.0 |
+| first_audio_after_speech_end_event_ms_after_first_turn_ms | 4 | 425.0 | 428.7 | 429.0 |
+| first_tts_text_ms | 8 | 139.5 | 140.6 | 141.0 |
+| first_tts_text_ms_after_first_turn_ms | 4 | 139.5 | 140.0 | 140.0 |
+| playback_started_ms | 8 | 151.0 | 152.3 | 153.0 |
+| speech_end_to_speak_decision_detect_ms | 8 | 24.0 | 38.2 | 41.0 |
+| speech_end_to_speak_decision_event_ms | 8 | 270.0 | 283.2 | 286.0 |
+| ttft_ms | 8 | 122.0 | 122.7 | 123.0 |
 | ttft_ms_after_first_turn_ms | 4 | 121.0 | 121.8 | 122.0 |
-| ttft_ms_first_turn_ms | 4 | 121.5 | 122.8 | 123.0 |
-| turn_duration_ms | 8 | 147.5 | 150.0 | 150.0 |
-| turn_duration_ms_after_first_turn_ms | 4 | 149.5 | 150.0 | 150.0 |
+| ttft_ms_first_turn_ms | 4 | 122.0 | 122.8 | 123.0 |
+| turn_duration_ms | 8 | 151.0 | 152.3 | 153.0 |
+| turn_duration_ms_after_first_turn_ms | 4 | 149.5 | 151.0 | 151.0 |
 
 ## 阻塞项（语音 MVP 退出未完成，不伪造成通过）
 
 - P7.1 人工/设备验收（桌面 Chrome 真实麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）未完成。
 - P7.2 真实设备正式门禁与更多样本未完成（不得用 stub/模拟数字代替）。
 - 真实网络抖动/丢包测量与 WebRTC/Opus 评估延后（需真实设备与网络样本）。
-- 4090 真实 Qwen3-4B 的并发/性能/延迟门禁尚未取数（可用 scripts/run_p8_p9_gpu_auto.sh 自动补测）；P5 LoRA 服务端 smoke 已于 2027-01-01 通过。
 - 公网部署/隐私合规人工评审未做（本审核仅仓库级自动检查）。
 
 ## 复现

@@ -699,7 +699,8 @@ def render_report(metrics: dict[str, Any]) -> str:
             "%s=%s" % (c["name"], "通过" if c["ok"] else "未通过") for c in sc.get("checks", []))
         lines.append("| %s | %s | %s |" % (sc.get("scenario"), "通过" if sc.get("ok") else "未通过", items))
     lines.append("")
-    lines.append("## 指标拆账（pooled；见 reports/p8_gate_metrics.json）")
+    lines.append("## 指标拆账（pooled；见 `%s`）" % (
+        metrics.get("metrics_path") or "reports/p8_gate_metrics.json"))
     lines.append("")
     agg = metrics.get("aggregate", {})
     rows = agg.get("metrics", {})
@@ -791,18 +792,20 @@ def main(argv: list[str] | None = None) -> int:
         }
         for s in sessions if s.get("valid")
     ])
-    limitations = list(LIMITATIONS)
     if args.llm != "stub":
-        limitations.insert(
-            0,
+        limitations = [
             "本报告为**真实本地 Transformers LLM（%s）+ stub VAD/ASR + 浏览器 TTS 协议**的自动模拟；"
             "仍不是真实设备门禁，也不替代 P7.2 真实设备正式门禁。" % args.llm,
-        )
+            *[x for x in LIMITATIONS if "stub VAD/ASR/LLM" not in x],
+        ]
+    else:
+        limitations = list(LIMITATIONS)
     metrics = {
         "suite": "p8-sim-gate-v0.1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "runs": int(args.runs),
         "turns_per_session": int(args.turns),
+        "metrics_path": args.metrics or "",
         "llm_config": {
             "mode": args.llm,
             "model": args.llm_model if args.llm != "stub" else "",

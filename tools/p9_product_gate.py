@@ -46,8 +46,6 @@ BLOCKERS = [
     "P7.1 人工/设备验收（桌面 Chrome 真实麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）未完成。",
     "P7.2 真实设备正式门禁与更多样本未完成（不得用 stub/模拟数字代替）。",
     "真实网络抖动/丢包测量与 WebRTC/Opus 评估延后（需真实设备与网络样本）。",
-    "4090 真实 Qwen3-4B 的并发/性能/延迟门禁尚未取数（可用 scripts/run_p8_p9_gpu_auto.sh 自动补测）；"
-    "P5 LoRA 服务端 smoke 已于 2027-01-01 通过。",
     "公网部署/隐私合规人工评审未做（本审核仅仓库级自动检查）。",
 ]
 LIMITATIONS = [
@@ -488,7 +486,10 @@ def run_gate(args: argparse.Namespace) -> dict[str, Any]:
             else [
                 "本报告为**真实本地 Transformers LLM（%s）+ stub VAD/ASR + 浏览器 TTS 协议**的并发自动测量；"
                 "仍不是真实设备或正式门禁（真实设备播放/打断/AEC、网络抖动仍待）。" % llm_mode,
-                *LIMITATIONS,
+                "并发/超限/监控用真实本地 LLM + stub VAD/ASR + 浏览器 TTS 协议与本地回环网络验证；"
+                "不代表真实网络条件或真实设备门禁。",
+                "隐私/安全为仓库级自动检查（模式匹配+git 跟踪文件清单），不代替人工合规评审。",
+                "延迟拆账为真实 4B 自动基线；真实设备与真实网络抖动仍阻塞。",
             ]
         ),
         "elapsed_s": round(time.monotonic() - started, 1),

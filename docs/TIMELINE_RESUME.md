@@ -195,7 +195,7 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 
 - 并发与超限：`runtime/audio/server.py` 新增 `--max-active-sessions`（默认 0=不限；超限返回 `error code=server_busy` 并关闭 1013，计 `sessions_rejected`，不建会话/不写时间轴）；`ServerState` 计数 `sessions_started/closed/rejected/degraded/transport_lost` 与 `close_reasons`；`/metrics` 监控埋点（不含转写/音频），`/health` 兼容扩展。
 - 隐私/安全：`audit/privacy_check.py`（只读、不输出凭据值）6 项检查全部通过（无音频/模型二进制入库、无 `.cache`/时间轴入库、无凭据值、默认仅本机、在线语音路径无外部云 API、人工验收记录为信息项）；灰度/回滚见 `docs/P9.md` §4 与 `docs/ROLLBACK.md` P9 行。
-- 结果（`bash scripts/run_p9_gate.sh`，并发 4×2 轮，约 5s）：**自动部分通过**——并发会话/超限保护/监控/隐私全过（4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`sessions_started=closed=4`；`--max-active-sessions 1` 时第 2 会话被拒、第 1 个正常完成）；延迟拆账 stub 基线 TTFT p95 ≈123ms（122–125ms）、接话延迟 p95 ≈431ms（430–438ms）（stub 时序小幅波动，非真实设备/4B 门禁）。报告 `reports/p9_gate_report.md` / `.json`、`reports/p9_privacy_security_audit.md` / `.json`。
+- 结果（`bash scripts/run_p9_gate.sh`，并发 4×2 轮，约 5s）：**自动部分通过**——并发会话/超限保护/监控/隐私全过（4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`sessions_started=closed=4`；`--max-active-sessions 1` 时第 2 会话被拒、第 1 个正常完成）；延迟拆账 stub 基线 TTFT p95 ≈123ms（122–125ms）、接话延迟 p95 ≈430ms（428–438ms）（stub 时序小幅波动，非真实设备/4B 门禁）。报告 `reports/p9_gate_report.md` / `.json`、`reports/p9_privacy_security_audit.md` / `.json`。
 - 单测：新增 `tests/test_p9_gate.py`（8）；全仓 **164 项**通过。
 - **语音 MVP 退出判定：阻塞，不宣称通过**。阻塞：P7.1 人工/设备验收、P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、4090 真实 4B 并发/性能自动门禁（脚本已备待运行）、公网部署/隐私合规人工评审。**P5 LoRA 服务端 smoke 已于 2027-01-01 在 4090 通过。**
 - 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`（用户本地填写中）。
@@ -244,3 +244,12 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 报告 `reports/p7_browser_e2e_report.md` / `reports/p7_browser_e2e_metrics.json`；`reports/p7_audio_report.md` §16；README、`docs/P7.md`、`docs/PLAN.md` §4/§9 已同步。
 - 单测：新增 `tests/test_p7_browser_e2e.py`（4 项；完整 E2E 默认 skipped，`RUN_BROWSER_E2E=1` 可触发）；全仓 **173 项（1 skipped）**通过。
 - 边界不变：headless Chromium + 合成 440Hz 伪麦克风 + stub VAD/ASR/LLM；**不是**真实麦克风/扬声器/AEC/Android/iPhone 人工验收，不能替代 P7.1 人工验收与 P7.2 真实设备正式门禁；仍待人工验收推进。
+
+## 2027-01-02 追加：真实 4B 下 P8/P9 自动门禁结果（4090）已回填
+
+- 用户租 4090 运行 `scripts/run_p8_p9_gpu_auto.sh` 并推送（commit `5e9c87f`）；已 `git pull` 入档。配置：Qwen3-4B-Instruct-2507，cuda/bfloat16 + stub VAD/ASR + 浏览器 TTS 协议、模拟客户端瞬时停播（仍**非真实设备**）。
+- **P8 模拟用户门禁（3 场景 × 3 会话，r=3、sim_latency 2 轮）：3/3 通过**——接话延迟 p95 505.5ms（≤2000，n=6）；TTFT p95 69.8ms（≤300，n=6；回合内 p50 60.5/p95 72.0，热态 p50 58.0/p95 60.7）；打断响应（hold→停播上报）p95 6.0ms（≤200，n=3）；让出判定延迟 p95 555.9ms（≤900，n=3）；抢话率 0/3、误打断率 0/18；时间轴/审计/对齐通过。报告 `reports/p8_gate_4b_report.md` / `.json`。
+- **P9 并发/超限/监控门禁（4 并发会话 × 2 轮）：自动部分通过**——4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`started=closed=4`、`transport_lost=0`；`--max-active-sessions 1` 超限保护通过；监控/隐私通过；并发下 TTFT p50 241.5 / p95 277.1ms（n=8）、首音频 p50 993.5 / p95 1081.8ms、回合时长 p50 4847.5ms；`nvidia-smi` 显存 `with_llm` 8338/24564MiB（无模型 2MiB，停服后回 2MiB）。报告 `reports/p9_gate_4b_report.md` / `.json`。
+- 文档/报告：`reports/p7_audio_report.md` §17、README、`docs/P8.md` §8、`docs/P9.md` §5/§6/§8、`docs/P7_2_RUNBOOK.md` §2.2、`docs/PLAN.md` §4/§9 已同步；生成报告里残留的“stub LLM”措辞与 P9 阻塞项（4090 4B 并发自动门禁已完成）已修正；本地 P9 stub 门禁已刷新。
+- **边界不变**：仅自动协议（stub VAD/ASR + 浏览器 TTS 协议 + 模拟客户端瞬时停播），**不代替** P7.1 人工/设备验收与 P7.2 真实设备正式门禁；语音 MVP 退出仍阻塞；并发为本地回环 4 会话，非真实网络/多用户压测；4090 时长/费用待用户记入 `reports/demo_budget.md`；`reports/p7_1_manual_acceptance.md` 仍为用户本地未提交状态。
+- 全仓 173 项单测（1 skipped）通过；隐私审核通过。
