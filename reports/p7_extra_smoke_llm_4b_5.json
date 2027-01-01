@@ -1,0 +1,226 @@
+{
+  "scenario": "llm_local",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "timeline_verified",
+      "ok": true
+    },
+    {
+      "name": "has_asr_committed",
+      "ok": true
+    },
+    {
+      "name": "has_decision_speak",
+      "ok": true
+    },
+    {
+      "name": "has_llm_tokens",
+      "ok": true
+    },
+    {
+      "name": "agent_turn_completed",
+      "ok": true
+    },
+    {
+      "name": "has_tts_text",
+      "ok": true
+    },
+    {
+      "name": "has_playback_events",
+      "ok": true
+    },
+    {
+      "name": "align_not_failed",
+      "ok": true
+    }
+  ],
+  "session_id": "extra-llm_local-20270101-234843-5",
+  "session_dir": "/root/full-duplex-runtime/.cache/p7/sessions/extra-llm_local-20270101-234843-5",
+  "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/extra-llm_local-20270101-234843-5/timeline.jsonl",
+  "n_records": 92,
+  "counts": {
+    "session_start": 1,
+    "frame": 28,
+    "decision": 17,
+    "vad": 4,
+    "asr_partial": 2,
+    "state_update": 8,
+    "asr_committed": 2,
+    "client_event": 2,
+    "agent_turn_start": 2,
+    "llm_token": 14,
+    "tts_text": 2,
+    "llm_done": 2,
+    "playback_event": 4,
+    "agent_turn_end": 2,
+    "session_close": 1,
+    "session_end": 1
+  },
+  "timeline_verified": true,
+  "timeline_verify_message": "ok",
+  "align": {
+    "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/extra-llm_local-20270101-234843-5/timeline.jsonl",
+    "n_records": 92,
+    "status": "通过（含不适用项）",
+    "checks": [
+      {
+        "name": "timeline_integrity",
+        "status": "通过",
+        "detail": "ok",
+        "n_decisions": 17,
+        "field_errors": []
+      },
+      {
+        "name": "vad_asr_end",
+        "status": "通过",
+        "detail": "n=2，最大偏差 0ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_pairs": 2,
+        "max_deviation_ms": 0.0,
+        "violations": []
+      },
+      {
+        "name": "decision_audio_lag",
+        "status": "通过",
+        "detail": "n=2，最大 tick 延迟 42ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_decisions": 2,
+        "max_lag_ms": 42.0,
+        "violations": []
+      },
+      {
+        "name": "playback_order",
+        "status": "通过",
+        "detail": "tts_text=2，配到 playback=2，违规=0",
+        "n_tts": 2,
+        "n_matched": 2,
+        "violations": []
+      },
+      {
+        "name": "playback_position",
+        "status": "不适用",
+        "detail": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）",
+        "threshold_ms": 100
+      }
+    ],
+    "thresholds_ms": {
+      "vad_asr_end": 150,
+      "decision_audio_lag": 150,
+      "playback_position": 100
+    }
+  },
+  "result": {
+    "committed_text": "What is the capital of France?",
+    "decision": {
+      "decision_id": "extra-llm_local-20270101-234843-5-d00005",
+      "action": "speak",
+      "state_before": "ready_to_speak"
+    },
+    "llm_done_text": "The capital of France is Paris.",
+    "turns": [
+      {
+        "round": 1,
+        "turn_id": "extra-llm_local-20270101-234843-5#t1",
+        "status": "completed",
+        "llm_done_text": "The capital of France is Paris."
+      },
+      {
+        "round": 2,
+        "turn_id": "extra-llm_local-20270101-234843-5#t2",
+        "status": "completed",
+        "llm_done_text": "The capital of France is Paris."
+      }
+    ],
+    "n_llm_tokens": 14,
+    "tts_texts": [
+      "The capital of France is Paris.",
+      "The capital of France is Paris."
+    ],
+    "turn_end_status": "completed",
+    "log_hash": "0d249ea0600bf922b6229d6b54a96f759b9e96766ac9e132f86b775b420f4eee",
+    "n_binary_messages": 0
+  },
+  "received_types": [
+    "hello",
+    "session_ready",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "llm_done",
+    "agent_turn_end",
+    "decision",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "decision",
+    "llm_token",
+    "tts_text",
+    "llm_done",
+    "agent_turn_end",
+    "session_end"
+  ],
+  "elapsed_s": 9.84,
+  "server_log": "/root/full-duplex-runtime/.cache/p7/sessions/extra-llm_local-20270101-234843-5/server.log",
+  "server_health": {
+    "ok": true,
+    "service": "full-duplex-p7",
+    "mode": "ptt",
+    "policy": "rule",
+    "llm": "transformers",
+    "llm_model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507",
+    "llm_device": "cuda",
+    "llm_dtype": "bfloat16",
+    "llm_adapter": "",
+    "llm_preloaded": true,
+    "llm_load_ms": 6580.3,
+    "llm_warmup": true,
+    "llm_warmup_ms": 441.6,
+    "asr": "stub",
+    "asr_model": "base",
+    "vad": "stub",
+    "tts": "browser",
+    "tts_model": "/root/full-duplex-runtime/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx",
+    "aec_ok": false,
+    "aec_check": false,
+    "active_sessions": 0,
+    "max_active_sessions": 0,
+    "sessions_started": 0,
+    "sessions_closed": 0,
+    "sessions_rejected": 0,
+    "web_dir": "/root/full-duplex-runtime/web/p7"
+  }
+}
