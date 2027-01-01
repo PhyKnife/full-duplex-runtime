@@ -1,0 +1,367 @@
+{
+  "suite": "p7-browser-e2e-v0.1",
+  "created_at": "2027-01-01T22:58:46Z",
+  "browser_version": "161.0.8219.4",
+  "playwright_version": "1.66.1",
+  "scenarios": [
+    "browser_ptt",
+    "browser_aec_duplex",
+    "browser_disconnect"
+  ],
+  "all_pass": true,
+  "sessions": [
+    {
+      "scenario": "browser_ptt",
+      "session_id": "p7-20270102-065824-37f0e8",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p7-20270102-065824-37f0e8",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/p7-20270102-065824-37f0e8/timeline.jsonl",
+      "error": null,
+      "valid": true,
+      "browser": {
+        "page_errors": [],
+        "browser_version": "161.0.8219.4",
+        "session_id": "p7-20270102-065824-37f0e8",
+        "connected": true,
+        "connected_after_idle": true,
+        "metrics_after_idle": {
+          "ok": true,
+          "service": "full-duplex-p7",
+          "uptime_s": 9.8,
+          "active_sessions": 1,
+          "max_active_sessions": 0,
+          "sessions_started": 1,
+          "sessions_closed": 0,
+          "sessions_rejected": 0,
+          "sessions_degraded": 0,
+          "transport_lost": 0,
+          "close_reasons": {},
+          "llm_preloaded": false,
+          "llm_load_ms": null,
+          "llm_warmup_ms": null,
+          "mode": "ptt",
+          "policy": "rule",
+          "vad": "stub",
+          "asr": "stub",
+          "tts": "browser",
+          "llm": "stub"
+        }
+      },
+      "log_tail": "[     0ms] 音频采集已启动（AudioContext sampleRate=16000，AEC/NS/AGC 请求已开启）\n[     0ms] WebSocket 已连接，发送 session_start\n[     0ms] hello：mode=ptt policy=rule vad=stub asr=stub:base tts=browser\n[     0ms] session_ready：session=p7-20270102-065824-37f0e8 tts=browser bargein_allowed=false\n[  9028ms] 按住说话：开始上传音频\n[  9173ms] vad：speech_start t=9016ms prob=1\n[  9175ms] asr_partial：你\n[  9493ms] asr_partial：你好\n[  9815ms] asr_partial：你好，请\n[ 10174ms] asr_partial：你好，请介绍\n[ 10441ms] 松开：audio_end\n[ 10448ms] vad：speech_end t=10416ms prob=1\n[ 10454ms] asr_committed：你好，请介绍一下你自己。（词数 10）\n[ 10460ms] agent_turn_start：p7-20270102-065824-37f0e8#t1 kind=llm\n[ 10597ms] tts_text：好的，我听到了。\n[ 10608ms] llm_done：p7-20270102-065824-37f0e8#t1\n[ 10609ms] agent_turn_end：p7-20270102-065824-37f0e8#t1 status=completed",
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "通过"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "通过"
+        },
+        {
+          "name": "playback_order",
+          "status": "通过"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "counts": {
+        "session_start": 1,
+        "decision": 96,
+        "frame": 35,
+        "vad": 2,
+        "asr_partial": 4,
+        "state_update": 11,
+        "client_event": 1,
+        "asr_committed": 1,
+        "agent_turn_start": 1,
+        "llm_token": 4,
+        "tts_text": 1,
+        "playback_event": 1,
+        "llm_done": 1,
+        "agent_turn_end": 1,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "n_records": 162,
+      "log_hash": "832dffd9ab6a1e052ebfa64a15392c01c4b0da95b891ce972b381a3ab5dffb29",
+      "checks": [
+        {
+          "name": "no_page_error",
+          "ok": true
+        },
+        {
+          "name": "connected",
+          "ok": true
+        },
+        {
+          "name": "timeline_exists",
+          "ok": true
+        },
+        {
+          "name": "timeline_verified",
+          "ok": true
+        },
+        {
+          "name": "session_audit_ok",
+          "ok": true
+        },
+        {
+          "name": "align_not_failed",
+          "ok": true
+        },
+        {
+          "name": "audio_capture_started",
+          "ok": true
+        },
+        {
+          "name": "heartbeat_kept_alive",
+          "ok": true
+        },
+        {
+          "name": "vad_events",
+          "ok": true
+        },
+        {
+          "name": "asr_committed",
+          "ok": true
+        },
+        {
+          "name": "transcript_visible",
+          "ok": true
+        },
+        {
+          "name": "assistant_reply_visible",
+          "ok": true
+        },
+        {
+          "name": "agent_turn_completed",
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/server-browser_ptt-20270102-065822.log"
+    },
+    {
+      "scenario": "browser_aec_duplex",
+      "session_id": "p7-20270102-065837-106b0a",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p7-20270102-065837-106b0a",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/p7-20270102-065837-106b0a/timeline.jsonl",
+      "error": null,
+      "valid": true,
+      "browser": {
+        "page_errors": [],
+        "browser_version": "161.0.8219.4",
+        "session_id": "p7-20270102-065837-106b0a",
+        "connected": true,
+        "mode_pill": "模式 duplex",
+        "aec_pill_before": "AEC 待检查",
+        "aec_pill_after": "AEC 未通过"
+      },
+      "log_tail": "[     0ms] 音频采集已启动（AudioContext sampleRate=16000，AEC/NS/AGC 请求已开启）\n[     0ms] WebSocket 已连接，发送 session_start\n[     0ms] hello：mode=duplex policy=rule vad=stub asr=stub:base tts=browser\n[     0ms] session_ready：session=p7-20270102-065837-106b0a tts=browser bargein_allowed=false\n[     1ms] duplex 尚未通过 AEC 回环检查 → 打断判定禁用；点击“AEC 回环检查”\n[    45ms] 点击：AEC 回环检查\n[    58ms] aec_probe：播放参考音 freq=440Hz duration=1500ms\n[  1859ms] AEC 参考音结束，提交回环检查\n[  1865ms] aec_result：passed=false corr=0.9587 lag=214.7ms echo_ratio=0.4535 bargein_allowed=false\n[  1973ms] vad：speech_start t=-25ms prob=1\n[  1974ms] asr_partial：你\n[  2293ms] asr_partial：你好",
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "不适用"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "不适用"
+        },
+        {
+          "name": "playback_order",
+          "status": "不适用"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "counts": {
+        "session_start": 1,
+        "frame": 68,
+        "aec_probe_start": 1,
+        "aec_result": 1,
+        "decision": 7,
+        "vad": 1,
+        "asr_partial": 3,
+        "state_update": 1,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "n_records": 85,
+      "log_hash": "d051eafa34b1b502f3b07a0b376d73e0fb128e4f26057de7303b1686506591d9",
+      "checks": [
+        {
+          "name": "no_page_error",
+          "ok": true
+        },
+        {
+          "name": "connected",
+          "ok": true
+        },
+        {
+          "name": "timeline_exists",
+          "ok": true
+        },
+        {
+          "name": "timeline_verified",
+          "ok": true
+        },
+        {
+          "name": "session_audit_ok",
+          "ok": true
+        },
+        {
+          "name": "align_not_failed",
+          "ok": true
+        },
+        {
+          "name": "mode_duplex",
+          "ok": true
+        },
+        {
+          "name": "aec_probe_recorded",
+          "ok": true
+        },
+        {
+          "name": "aec_result_recorded",
+          "ok": true
+        },
+        {
+          "name": "aec_result_logged",
+          "ok": true
+        },
+        {
+          "name": "aec_pill_updated",
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/server-browser_aec_duplex-20270102-065822.log"
+    },
+    {
+      "scenario": "browser_disconnect",
+      "session_id": "p7-20270102-065841-e84bb6",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p7-20270102-065841-e84bb6",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/p7-20270102-065841-e84bb6/timeline.jsonl",
+      "error": null,
+      "valid": true,
+      "browser": {
+        "page_errors": [],
+        "browser_version": "161.0.8219.4",
+        "session_id": "p7-20270102-065841-e84bb6",
+        "connected": true,
+        "hint": "连接已断开：已停止播放并清空缓冲队列，会话重置为继续听；请手动点击“连接并开始”重连（不会自动重试）。",
+        "pill_after_disconnect": "未连接",
+        "pill_after_wait": "未连接"
+      },
+      "log_tail": "[     0ms] 音频采集已启动（AudioContext sampleRate=16000，AEC/NS/AGC 请求已开启）\n[     0ms] WebSocket 已连接，发送 session_start\n[     0ms] hello：mode=ptt policy=rule vad=stub asr=stub:base tts=browser\n[     0ms] session_ready：session=p7-20270102-065841-e84bb6 tts=browser bargein_allowed=false\n[   107ms] WebSocket 已关闭\n[   109ms] 连接断开/降级：ws_closed；已停播并清空缓冲队列，重置为继续听",
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "不适用"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "不适用"
+        },
+        {
+          "name": "playback_order",
+          "status": "不适用"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "counts": {
+        "session_start": 1,
+        "transport_lost": 1,
+        "state_update": 1,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "n_records": 5,
+      "log_hash": "1b32c780822ba78d951455351b942c6f250b5e4d695cb52b85faa5b3558e020e",
+      "checks": [
+        {
+          "name": "no_page_error",
+          "ok": true
+        },
+        {
+          "name": "connected",
+          "ok": true
+        },
+        {
+          "name": "timeline_exists",
+          "ok": true
+        },
+        {
+          "name": "timeline_verified",
+          "ok": true
+        },
+        {
+          "name": "session_audit_ok",
+          "ok": true
+        },
+        {
+          "name": "align_not_failed",
+          "ok": true
+        },
+        {
+          "name": "disconnect_hint_shown",
+          "ok": true
+        },
+        {
+          "name": "playback_queue_cleared_hint",
+          "ok": true
+        },
+        {
+          "name": "no_auto_retry_hint",
+          "ok": true
+        },
+        {
+          "name": "stays_disconnected",
+          "ok": true
+        }
+      ],
+      "ok": true,
+      "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/server-browser_disconnect-20270102-065822.log"
+    }
+  ],
+  "limitations": [
+    "本报告是 headless Chromium + 伪麦克风（合成 440Hz WAV）+ 服务端 stub VAD/ASR/LLM 的自动端到端结果；不是真实桌面 Chrome 麦克风/扬声器、安静房间 AEC、Android/iPhone 人工验收。",
+    "浏览器 AEC 回环检查在伪音频下只验证协议/记录/UI 更新；通过与否不代表真实声学回声消除效果。",
+    "浏览器以 SpeechSynthesis/TTS 协议自动回执；真实设备播放、停播波形时刻与人工听感仍需 P7.1 人工验收。",
+    "仍不能替代 P7.1/P7.2 真实设备正式门禁；不得用本报告声明语音 MVP 门禁通过。"
+  ],
+  "elapsed_s": 23.7
+}

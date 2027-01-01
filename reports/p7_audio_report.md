@@ -198,3 +198,14 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - **B 服务端 `--llm-adapter` 4B+P5 LoRA smoke**：**通过**（8/8 检查；adapter sha256 前缀 `e09edc0a48b5`；2 轮、14 token，回复 “The capital of France is Paris.”；`llm_preloaded=true`，`llm_load_ms=7099.3ms`、`llm_warmup_ms=509.6ms`）。此前“server `--llm-adapter` 路径仅 tiny 验证”的限制已由本次 4090 smoke 补上（仅证明服务端 LoRA 加载 + 流式 + 回合/取消协议；语义质量仍以离线语义对照与真实设备评估为准）。
 - **限制**：可选自动补测（stub VAD/ASR + 浏览器 TTS 协议），**不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁，不作门禁通过结论；10 会话仅扩样本初值；真实设备播放/打断/AEC、Android/iPhone 与更多真实样本仍待；4090 时长/费用由用户记入 `reports/demo_budget.md`。
 - **复现**：`bash scripts/run_p7_gpu_extra.sh`（在 4090 主机；产出独立 `reports/p7_extra_*`，不覆盖既有 3 次基线报告）。本次摘要的“成功/失败会话：%d”模板未渲染 bug 已修复并回填为“10 份 smoke 报告（10/10 通过）”。
+
+## 16. 浏览器伪媒体自动端到端（2027-01-02 追加；headless Chromium + fake audio，非人工验收）
+
+- 工具/脚本：`tools/p7_browser_e2e.py`、`scripts/run_p7_browser_e2e.sh`；依赖 Playwright 1.66.1 + Chromium 161.0.8219.4（装在 `.cache/vendor` 与 `.cache/ms-playwright`，**不入库**；Playwright 走清华镜像安装，Chromium 约 132MiB）。
+- 场景（3/3 通过，约 24s）：
+  - `browser_ptt`：真实浏览器 `getUserMedia(fake)` → AudioWorklet 16k → WebSocket → 服务端 stub VAD/ASR/LLM → 转写/回复/回合完成；并在服务端 `--idle-timeout-s 7` 下静默 9s 仍保持连接（验证客户端 5s 心跳/15s 超时路径不会误断）。
+  - `browser_aec_duplex`：duplex 模式点击“AEC 回环检查”，验证 `aec_probe_start`/`aec_result` 记录与 UI 更新（伪音频下通过与否不代表真实声学 AEC 效果）。
+  - `browser_disconnect`：终止服务端 → 页面提示“连接已断开…不会自动重试”、清播放队列、保持“未连接”2.5s 无自动重连。
+- 每场景时间轴/审计/对齐全部通过；报告 `reports/p7_browser_e2e_report.md` / `reports/p7_browser_e2e_metrics.json`。
+- 单测新增 `tests/test_p7_browser_e2e.py`（4 项；完整 E2E 默认 skipped，`RUN_BROWSER_E2E=1` 可触发）；全仓 **173 项（1 skipped）**通过。
+- **限制**：headless Chromium + 合成 440Hz 伪麦克风 + stub VAD/ASR/LLM；**不是**真实桌面 Chrome 麦克风/扬声器、安静房间 AEC、Android/iPhone 人工验收；不能替代 P7.1 人工验收与 P7.2 真实设备正式门禁。

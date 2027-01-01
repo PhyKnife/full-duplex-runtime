@@ -234,4 +234,13 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 新增 `scripts/run_p8_p9_gpu_auto.sh`（4090 一键，无需人工听感）：main 分支保护 + 拉取 + 核心依赖 + CUDA/模型检查 → A 真实 4B P8 模拟用户门禁（`reports/p8_gate_4b_report.md/.json`）→ B 真实 4B P9 并发/超限/监控门禁（`reports/p9_gate_4b_report.md/.json`）→ `push_results.sh`；支持 `P8_GPU_RUNS/P8_GPU_TURNS/P9_GPU_CLIENTS/P9_GPU_TURNS/P8_P9_LLM_MAX_NEW_TOKENS/P8_P9_SKIP_*/P8_P9_PUSH/P7_LLM_MODEL/P7_LLM_ADAPTER`。
 - 文档：`docs/P8.md` §4.1.1、`docs/P9.md`（§5/§6/§7/§8 与阻塞项）、`docs/P7_2_RUNBOOK.md` §2.2、`docs/HANDOFF.md` 云主机指令、README、`docs/PLAN.md` §9 已更新。
 - 验证：本机 stub 回归通过（临时输出，不覆盖已入库 stub 报告）、新增参数化单测、`bash -n`/内嵌 Python 编译检查通过、全仓单测通过；**4090 上尚未运行**，需用户租卡后执行 `bash scripts/run_p8_p9_gpu_auto.sh`。
-- 边界：即使 4B 自动门禁通过，也只是真实 LLM 下的自动协议结果（stub VAD/ASR + 浏览器 TTS 协议），**不替代**真实设备人工验收与 P7.2 正式门禁。
+- 边界：即使真实 4B 自动门禁通过，也只是真实 LLM 下的自动协议结果（stub VAD/ASR + 浏览器 TTS 协议），**不替代**真实设备人工验收与 P7.2 正式门禁。
+
+## 2027-01-02 追加：浏览器伪媒体自动端到端（headless Chromium + fake audio，非人工验收）
+
+- 人工验收继续阻塞（未改 `docs/P7_1_MANUAL_ACCEPTANCE.md` 与用户本地 `reports/p7_1_manual_acceptance.md`）。
+- 新增 `tools/p7_browser_e2e.py` + `scripts/run_p7_browser_e2e.sh` + `tests/test_p7_browser_e2e.py`；Playwright 1.66.1 + Chromium 161.0.8219.4 装在 `.cache/vendor` 与 `.cache/ms-playwright`（**不入库**，Playwright 走清华镜像安装；Chromium 约 132MiB）。
+- 场景（**3/3 通过，约 24s**）：`browser_ptt`（真实浏览器 getUserMedia(fake) → AudioWorklet 16k → WS → stub VAD/ASR/LLM → 转写/回复/回合完成；服务端 `--idle-timeout-s 7` 下静默 9s 仍保持连接，验证心跳保活）、`browser_aec_duplex`（duplex 点击“AEC 回环检查” → `aec_probe_start`/`aec_result` 与 UI 更新；伪音频通过与否不代表真实声学 AEC）、`browser_disconnect`（终止服务端 → 提示“连接已断开…不会自动重试”、清播放队列、保持未连接 2.5s 无自动重连）；每场景时间轴/审计/对齐通过。
+- 报告 `reports/p7_browser_e2e_report.md` / `reports/p7_browser_e2e_metrics.json`；`reports/p7_audio_report.md` §16；README、`docs/P7.md`、`docs/PLAN.md` §4/§9 已同步。
+- 单测：新增 `tests/test_p7_browser_e2e.py`（4 项；完整 E2E 默认 skipped，`RUN_BROWSER_E2E=1` 可触发）；全仓 **173 项（1 skipped）**通过。
+- 边界不变：headless Chromium + 合成 440Hz 伪麦克风 + stub VAD/ASR/LLM；**不是**真实麦克风/扬声器/AEC/Android/iPhone 人工验收，不能替代 P7.1 人工验收与 P7.2 真实设备正式门禁；仍待人工验收推进。
