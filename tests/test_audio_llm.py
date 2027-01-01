@@ -64,6 +64,8 @@ class TestTransformersLLM(unittest.IsolatedAsyncioTestCase):
             llm = TransformersLLM(TINY, device="cpu", dtype="float32", max_new_tokens=8, adapter_path=path)
             load_s = llm.preload()
             self.assertGreaterEqual(load_s, 0.0)
+            warm_s = llm.warmup()
+            self.assertGreaterEqual(warm_s, 0.0)
             self.assertIsNotNone(llm.adapter_meta)
             self.assertIn("+lora", llm.name)
             chunks = [c async for c in llm.stream("t3", [{"role": "user", "content": "hello"}])]

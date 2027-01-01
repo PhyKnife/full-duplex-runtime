@@ -75,6 +75,7 @@ class ServerState:
         self.shared_whisper: Any | None = None
         self.shared_llm: Any | None = None
         self.llm_load_ms: float | None = None
+        self.llm_warmup_ms: float | None = None
         self.active: dict[str, SessionOrchestrator] = {}
 
     def preload(self) -> None:
@@ -103,10 +104,18 @@ class ServerState:
                 t0 = time.monotonic()
                 llm.preload()
                 self.llm_load_ms = round((time.monotonic() - t0) * 1000.0, 1)
+            if getattr(self.args, "llm_warmup", True) and hasattr(llm, "warmup"):
+                try:
+                    t0 = time.monotonic()
+                    llm.warmup()
+                    self.llm_warmup_ms = round((time.monotonic() - t0) * 1000.0, 1)
+                except Exception as exc:
+                    print("[P7] LLM warmup 失败（不阻断服务）: %r" % (exc,), flush=True)
             self.shared_llm = llm
             print(
-                "[P7] LLM 预加载完成: %s load_ms=%s adapter=%s"
-                % (getattr(llm, "name", self.args.llm), self.llm_load_ms, self.args.llm_adapter or "-"),
+                "[P7] LLM 预加载完成: %s load_ms=%s warmup_ms=%s adapter=%s"
+                % (getattr(llm, "name", self.args.llm), self.llm_load_ms,
+                   self.llm_warmup_ms, self.args.llm_adapter or "-"),
                 flush=True,
             )
 
@@ -194,6 +203,8 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 "llm_adapter": args.llm_adapter,
                 "llm_preloaded": state.shared_llm is not None,
                 "llm_load_ms": state.llm_load_ms,
+                "llm_warmup": bool(getattr(args, "llm_warmup", True)),
+                "llm_warmup_ms": state.llm_warmup_ms,
                 "asr": args.asr,
                 "asr_model": args.asr_model,
                 "vad": args.vad,
@@ -360,6 +371,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--llm-dtype", default="auto", help="auto | float32 | bfloat16 | float16")
     ap.add_argument("--llm-max-new-tokens", type=int, default=96)
     ap.add_argument("--llm-adapter", default="", help="可选 P5 LoRA adapter 路径（.cache/p5/lora_adapter.pt；仅在本地 transformers LLM 使用）")
+    ap.add_argument("--llm-warmup", action=argparse.BooleanOptionalAction, default=True,
+                    help="启动预加载后做一次极短生成（默认开；降低首轮首 token 的一次性开销）")
     ap.add_argument("--llm-reply", default="", help="stub LLM 固定回复（留空用模板）")
     ap.add_argument("--llm-chunk-delay-ms", type=int, default=80)
     ap.add_argument("--llm-chunk-chars", type=int, default=2)

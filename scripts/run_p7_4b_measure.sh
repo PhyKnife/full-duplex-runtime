@@ -12,9 +12,10 @@ RUNS="${P7_RUNS:-3}"
 DEVICE="${P7_LLM_DEVICE:-cuda}"
 DTYPE="${P7_LLM_DTYPE:-bfloat16}"
 MAX_TOKENS="${P7_LLM_MAX_NEW_TOKENS:-64}"
+RUN_STAMP="$(date +%Y%m%d-%H%M%S)"
 
 for i in $(seq 1 "$RUNS"); do
-  SID="smoke-llm_local-$(date +%Y%m%d-%H%M%S)-${i}"
+  SID="smoke-llm_local-${RUN_STAMP}-${i}"
   echo "[${i}/${RUNS}] llm_local 4B smoke（session=${SID}）"
   python3 tools/p7_smoke.py --scenario llm_local \
     --session-id "$SID" \
@@ -29,6 +30,7 @@ done
 python3 tools/p7_latency_report.py \
   --root "$ROOT/.cache/p7/sessions" --include 'smoke-llm_local-*' \
   --min-turns 2 --llm-contains Qwen3-4B \
+  --since "$RUN_STAMP" \
   --metrics reports/p7_latency_4b_metrics.json \
   --report reports/p7_latency_4b_report.md
 echo "完成：reports/p7_smoke_llm_4b_*.md、reports/p7_latency_4b_report.md（4090 实测；记得记录 demo_budget）"

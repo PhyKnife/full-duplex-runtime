@@ -41,7 +41,7 @@ METRIC_DESCRIPTIONS: dict[str, str] = {
     "speech_end_to_speak_decision_detect_ms": "VAD speech_end 检测 → speak 决策",
     "decision_to_turn_start_ms": "speak 决策 → agent_turn_start",
     "ttft_ms": "agent_turn_start → 首 llm_token",
-    "ttft_ms_first_turn_ms": "同会话第 1 轮 TTFT（4B 含模型加载/冷启动）",
+    "ttft_ms_first_turn_ms": "同会话第 1 轮 TTFT（旧版 4B 含模型加载；启动预加载+warmup 后应接近热态）",
     "ttft_ms_after_first_turn_ms": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）",
     "first_tts_text_ms": "agent_turn_start → 首 tts_text",
     "first_tts_text_ms_after_first_turn_ms": "同会话第 2 轮起首 tts_text（热态）",
@@ -317,6 +317,12 @@ def render_report(result: dict[str, Any]) -> str:
     agg = result["aggregate"]
     lines.append("## 延迟拆账（跨会话，n / p50 / p95 / min / max）")
     lines.append("")
+    llm_loads = [s.get("llm_load_ms") for s in result["sessions"] if s.get("llm_load_ms") is not None]
+    if llm_loads:
+        lines.append("- 服务端启动预加载（`/health.llm_load_ms`）：n=%d，p50=%.0fms / p95=%.0fms / max=%.0fms（模型加载不计入会话 TTFT）。" % (
+            len(llm_loads), percentile([float(x) for x in llm_loads], 0.5),
+            percentile([float(x) for x in llm_loads], 0.95), max(float(x) for x in llm_loads)))
+        lines.append("")
     lines.append("| 指标 | n | p50 | p95 | min | max | 说明 |")
     lines.append("|---|---|---|---|---|---|---|")
     for k, m in agg["metrics"].items():
@@ -338,7 +344,11 @@ def render_report(result: dict[str, Any]) -> str:
     lines.append("- `stub_ptt` / `multi_turn` / `duplex_cancel` 的 LLM/TTS 均为 stub，TTFT/TTS 数值只反映协议与脚本延迟，不代表 4B/Piper 真实性能。")
     lines.append("- `real` 使用 Silero VAD + faster-whisper base(CPU)：`asr_commit_*` 与 `speech_end_to_speak_decision_*` 反映本机 CPU 的 ASR 延迟；GPU 上需用 4B + 模型重测。")
     lines.append("- `llm_local` 使用 `.cache/tiny_qwen3`（随机权重 tiny 模型，仅验证 Transformers 流式适配器/取消/服务端集成；其 TTFT/输出不具语义质量，4B 在 4090 用同一 `llm_local` 场景 + `--llm-device cuda --llm-dtype bfloat16` 复测）。")
-    lines.append("- 4B 测量脚本每个会话跑 2 轮：`ttft_ms` 同时包含第 1 轮（含 4B 模型首次加载）与第 2 轮；**`ttft_ms_after_first_turn_ms` 是模型已加载后的热 TTFT**；模型加载/冷启动时间 = 第 1 轮 TTFT − 同会话热 TTFT，需在 P7.2 报告中单列。")
+    if has_4b:
+        if llm_loads:
+            lines.append("- 4B 服务端已启用启动预加载（`/health.llm_load_ms` 见会话元数据）：模型加载不在 TTFT 内；`ttft_ms_first_turn_ms` 与 `ttft_ms_after_first_turn_ms` 都应为热态（首轮若仍偏高，可能是首次 kernel/warmup 开销，保留服务端 warmup）。")
+        else:
+            lines.append("- 4B 测量脚本每个会话跑 2 轮：`ttft_ms` 同时包含第 1 轮（旧版可能含 4B 模型首次加载）与第 2 轮；**`ttft_ms_after_first_turn_ms` 是模型已加载后的热 TTFT**；旧版模型加载/冷启动时间 = 第 1 轮 TTFT − 同会话热 TTFT，需在 P7.2 报告中单列。")
     if has_4b and "ttft_ms_after_first_turn_ms" not in agg["metrics"]:
         lines.append("- 注意：本报告的 4B 会话没有 `ttft_ms_after_first_turn_ms`（旧版 1 轮测量），`ttft_ms` 含 4B 模型首次加载；请用 `--llm-turns 2`（`run_p7_4b_measure.sh` 默认）复测得到热 TTFT。")
     lines.append("- `tts_piper` 反映本机 CPU Piper 合成（22.05k→16k 重采样、40ms 分块）；`playback_position` 已验证 0ms 偏差（见对齐报告）。")
@@ -365,6 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--latest-per-scenario", action="store_true", help="每个场景只取最新一个会话")
     ap.add_argument("--min-turns", type=int, default=0, help="只统计回合数 >= N 的会话（4B 2 轮测量用 2）")
     ap.add_argument("--llm-contains", default="", help="只统计 llm 名称包含该子串的会话（如 Qwen3-4B）")
+    ap.add_argument("--since", default="", help="只统计会话 id 时间戳 >= YYYYmmdd-HHMMSS 的会话（隔离本次测量与旧会话）")
     ap.add_argument("--metrics", default=None)
     ap.add_argument("--report", default=None)
     args = ap.parse_args(argv)
@@ -379,6 +390,12 @@ def main(argv: list[str] | None = None) -> int:
         sessions = [s for s in sessions if int(s.get("n_turns", 0)) >= args.min_turns]
     if args.llm_contains:
         sessions = [s for s in sessions if args.llm_contains in str(s.get("llm") or "")]
+    if args.since:
+        def _ts(sid: str) -> str:
+            import re as _re
+            m = _re.search(r"(\d{8}-\d{6})", str(sid))
+            return m.group(1) if m else ""
+        sessions = [s for s in sessions if _ts(s["session_id"]) >= args.since]
     result = {
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "root": str(args.root),

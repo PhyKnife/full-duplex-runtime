@@ -111,6 +111,26 @@ class TransformersLLM(LLMAdapter):
             self.load_seconds = time.monotonic() - t0
         return float(self.load_seconds)
 
+    def warmup(self) -> float:
+        """启动时做一次极短生成，触发 CUDA kernel/缓存初始化；返回耗时秒数。"""
+        self._load()
+        import torch
+
+        t0 = time.monotonic()
+        input_ids, attention_mask = self._encode([{"role": "user", "content": "hi"}])
+        kwargs: dict[str, Any] = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+            "max_new_tokens": 1,
+            "do_sample": False,
+        }
+        tokenizer = self._tokenizer
+        if tokenizer is not None and getattr(tokenizer, "eos_token_id", None) is not None:
+            kwargs["pad_token_id"] = tokenizer.eos_token_id
+        with torch.no_grad():
+            self._model.generate(**kwargs)
+        return time.monotonic() - t0
+
     def cancel(self, turn_id: str) -> None:
         key = str(turn_id)
         self._cancelled.add(key)
