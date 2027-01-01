@@ -15,6 +15,7 @@
 | 6 | 训练/蒸馏 | P5 pilot LoRA（adapter 存主机 `.cache`，不入库） | 不加载 adapter 即回退到基座；重训时用 `p5_lora_config.json` 的配置与 adapter sha256 对照 | `reports/p5_semantic_compare.md`（≥0.98×）；重跑 `bash scripts/run_p6_local.sh` |
 | 7 | 多教师路由/加权 | 域路由 + 动态加权；冲突率>0.5 自动切断加权 | 已是内置回退：冲突率高 → 单教师；人工可强制单教师（改 `--primary-*` 或 `primary_by_domain`） | `reports/p5_compatibility_report.md` 的 `weighting_disabled` |
 | 8 | 代码/发布 | main 分支 + tag `demo-v0.1`/`demo-v0.2` | `git revert <commit>`（不要强推历史）；紧急回退 `git checkout <tag>` | `python3 -m unittest discover -s tests -t .`；`bash scripts/run_p6_local.sh` |
+| 9 | 语音闭环（P7.0） | `web/p7` + `runtime/audio` + 本地服务端（默认本机、**纯新增文件，未改 IR/FSM/时机头权重/数据**） | ① 不启动 `scripts/run_p7_demo.sh` 即无语音链路；② `git revert <P7.0 commit>` 或在旧 tag 工作；③ AEC 未通过/误打断：用 `--mode ptt` 且不加 `--aec-ok`（禁用打断判定）；④ 策略异常回退到 `--policy rule`；⑤ 收到回环/时间轴异常：停 TTS、清队列、会话重置为继续听，按 docs/P7.md §8 处理 | `PYTHONPATH=.cache/vendor:. python3 -m unittest discover -s tests -t .`；`bash scripts/run_p7_smoke.sh`；`python3 tools/align_audio_timeline.py --session <dir>`（P7.0 real 的 vad_asr_end 296ms 已知未达 150ms 门禁）；`bash scripts/run_p6_local.sh` 确认 P1–P6 不回归 |
 
 ## 触发信号 → 动作（对照 docs/PLAN.md §5）
 

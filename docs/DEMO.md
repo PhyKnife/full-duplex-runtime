@@ -3,7 +3,7 @@
 > 目标：验证 H1 事件窗口可定义且训练/运行时同源、H2 时机决策可学且优于规则基线、H3 可审计可复现。
 > 已完成部分：事件 IR、规则状态机、回放器、InteractSpeech 接入、特征时机头、**共享 Qwen3-4B 表征时机头**。
 > 尚未做：实时语音链路、多教师蒸馏（不在 Demo 验收范围内）。
-> 后续已完成：KV Cache 打断（P2，4090）、P4 事件级 GRPO 的 CPU 版实验（无增益，见 `reports/p4_grpo_report.md`）。
+> 后续已完成：KV Cache 打断（P2，4090）、P4 事件级 GRPO 的 CPU 版实验（无增益，见 `reports/p4_grpo_report.md`）、P7.0 无 GPU 语音 I/O 最小闭环（见 `reports/p7_audio_report.md`）。
 
 ## 已完成
 

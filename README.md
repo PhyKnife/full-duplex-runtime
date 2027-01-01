@@ -27,7 +27,7 @@
 
 ## 目录
 
-`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`runtime/timing_head/`（轻量时机头）、`replay/`（回放器 CLI 与时间线渲染）、`eval/`（指标）、`audit/`（P6 审计抽检与门禁辅助）、`tools/`（数据转换与训练脚本）、`train/grpo/`（事件级 GRPO 离线训练）、`tests/`、`data/`（冒烟数据与数据说明）、`reports/`、`docs/`。
+`schema/events/`（IR schema）、`runtime/events/`（IR 加载/校验）、`runtime/fsm/`（规则版状态机）、`runtime/timing_head/`（轻量时机头）、`runtime/audio/`（P7 语音链路：时间轴/适配器/在线 IR/全双工会话/服务端）、`web/p7/`（浏览器语音客户端）、`replay/`（回放器 CLI、时间线渲染与音频时间线回放）、`eval/`（指标）、`audit/`（P6 审计抽检与门禁辅助）、`tools/`（数据转换、训练与 P7 对齐/冒烟脚本）、`train/grpo/`（事件级 GRPO 离线训练）、`tests/`、`data/`（冒烟数据与数据说明）、`reports/`、`docs/`。
 
 ## 快速开始
 
@@ -71,9 +71,17 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 `bash scripts/run_p6_local.sh` 运行审计链抽检与门禁报告（CPU，约数秒；GPU 补测用 `bash scripts/run_p6_gpu.sh`）。审计抽检 20 episode × 3 策略全部通过；**门禁 10/10 通过**（含打断响应 p95 45.1 ms、KV cache 40 MB、主机时机头延迟 0.06 ms）；语音端到端（让步延迟/端到端抢话）待 P7–P9。回滚 SOP 见 [docs/ROLLBACK.md](docs/ROLLBACK.md)，说明见 [docs/P6.md](docs/P6.md)，结果见 [reports/p6_gate_report.md](reports/p6_gate_report.md)。
 
-## P7 语音 I/O 最小闭环（设计稿）
+## P7 语音 I/O 最小闭环（P7.0 已完成，无 GPU A 路径）
 
-级联方案：手机/电脑浏览器 Web App 采集音频（内置 AEC/NS/AGC）→ WebSocket → 服务端 VAD/流式 ASR → 事件 IR/运行时（规则/SFT 头）→ 流式 TTS（可取消）；统一会话时间轴 `timeline.jsonl` + 对齐核对 + 回放音频时间线。里程碑 P7.0（push-to-talk 能听）→ P7.1（连续对话/打断/AEC 检查/Android·iPhone 适配）→ P7.2（延迟与对齐门禁）。设计见 [docs/P7.md](docs/P7.md)。
+级联方案：手机/电脑浏览器 Web App 采集音频（内置 AEC/NS/AGC）→ WebSocket → 服务端 VAD/流式 ASR → 事件 IR/运行时（规则/SFT 头）→ 浏览器 SpeechSynthesis（P7.1 换服务端流式 TTS）；统一会话时间轴 `timeline.jsonl` + 对齐核对 + 音频时间线回放。**P7.0 已落地可切换 VAD/ASR/LLM/TTS 适配器、全双工状态机与打断取消路径（ptt/duplex、AEC 门控）、浏览器客户端 `web/p7/`**；stub_ptt / duplex_cancel / real（Silero VAD + faster-whisper base CPU）三项冒烟通过。
+
+```bash
+bash scripts/setup_p7_env.sh              # 依赖装到 .cache/vendor；模型/样本放 .cache（不入库）
+RUN_REAL=1 bash scripts/run_p7_smoke.sh   # stub PTT + duplex 取消 + Silero/faster-whisper 真实冒烟
+bash scripts/run_p7_demo.sh               # 打开 http://127.0.0.1:8000/ （桌面 Chrome）
+```
+
+结果见 [reports/p7_audio_report.md](reports/p7_audio_report.md)；设计见 [docs/P7.md](docs/P7.md)。**限制**：P7.0 未做真实桌面 Chrome 人工麦克风/扬声器验收；real 场景 VAD 与 ASR 词尾偏差 296ms（>150ms 设计阈值，严格对齐门禁属 P7.1）；浏览器 SpeechSynthesis 无精确播放位置；AEC 回环检查与真实 4B/服务端 TTS 属 P7.1/P7.2。
 
 ## 说明
 

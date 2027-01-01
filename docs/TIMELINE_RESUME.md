@@ -58,3 +58,22 @@ P0–P6 已完成、P5 正式结论通过；现在只做 P7.0（无 GPU 的 A �
 用 stub LLM + 浏览器 SpeechSynthesis + Silero VAD + faster-whisper base(CPU) + 桌面 Chrome，在 runtime/audio 落时间轴/VAD/ASR/LLM/TTS 可切换适配器接口与全双工状态机/取消路径（push-to-talk 仅输入模式），web/p7 客户端，timeline.jsonl + 对齐脚本 + 回放入口 + 单测/mock 冒烟；先不租 4090。
 严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可）；测试用 `.cache/vendor`，依赖装到 `.cache/vendor` 不要系统级 pip。
 ```
+
+## 2027-01-01 更新：P7.0（无 GPU A 路径）已完成
+
+- 实现：`runtime/audio/{timeline,adapters,online_ir,session,server}.py`、`web/p7/*`、`tools/{align_audio_timeline,p7_smoke}.py`、`replay/audio_render.py`、`scripts/{setup_p7_env,run_p7_demo,run_p7_smoke}.sh`、`tests/test_audio_{adapters,timeline,session}.py`。
+- 结果：`reports/p7_audio_report.md`；冒烟 `reports/p7_smoke_stub_ptt.{md,json}`（通过）、`reports/p7_smoke_duplex_cancel.{md,json}`（通过）、`reports/p7_smoke_real.{md,json}`（通过，Silero VAD + faster-whisper base CPU，28 词）。
+- 本机（`.cache`，不入库）：依赖已装 `.cache/vendor`（fastapi 0.115.6 / starlette 0.41.3 / uvicorn / websockets / onnxruntime / ctranslate2 / av / faster-whisper / silero-vad）；faster-whisper base 模型在 `.cache/models/faster-whisper`；样本 `.cache/p7/samples/asr_dummy.flac`；会话时间轴 `.cache/p7/sessions/<id>/timeline.jsonl`。
+- 结论：P7.0 验收通过；**限制如实记录**：未做真实桌面 Chrome 人工麦克风/扬声器确认；real 场景 VAD 与 ASR 词尾偏差 296ms > 150ms 设计阈值（严格对齐门禁属 P7.1）；浏览器 SpeechSynthesis 无精确播放位置；AEC 回环检查未自动化；SFT 头对中文打断短语仍判 speak；服务端流式 TTS 与 0.6B/4B LLM 未实现。
+- 下一步：**P7.1**（本机无 GPU 优先）：桌面 Chrome 真实麦克风/连续 VAD 人工验收 → AEC 回环检查（失败→仅 ptt）→ 服务端流式 TTS（可取消 + position_ms）→ 真实 SFT 头打断验证/必要重训 → 150ms 对齐门禁 → Android Chrome `adb reverse`；4090 真实 4B 与 P7.2 门禁等用户租用后再做。
+
+## 新会话开场指令（P7.1 实现，可直接粘贴）
+
+```
+继续 full-duplex-runtime 项目（工作区 /home/frankli/dsh-workspace，GitHub: PhyKnife/full-duplex-runtime）。
+先读 AGENTS.md、docs/PLAN.md、docs/P7.md、docs/TIMELINE_RESUME.md、data/README.md 以及 reports/p7_audio_report.md、reports/p7_smoke_*.md。
+旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入任务状态。
+P0–P6 已完成、P7.0（无 GPU A 路径）已完成并冒烟通过；现在只做 P7.1（本机无 GPU 优先）：
+桌面 Chrome 真实麦克风/连续 VAD 验收 → AEC 回环检查（失败降级为仅 push-to-talk）→ 服务端流式 TTS（可取消 + position_ms）→ 真实 SFT 头打断验证/必要重训 → 150ms 对齐门禁达标 → Android Chrome（adb reverse）；先不租 4090。
+严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可）；测试用 `.cache/vendor`，依赖装到 `.cache/vendor` 不要系统级 pip。
+```

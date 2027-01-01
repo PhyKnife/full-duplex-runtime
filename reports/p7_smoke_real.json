@@ -1,0 +1,259 @@
+{
+  "scenario": "real",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "timeline_verified",
+      "ok": true
+    },
+    {
+      "name": "has_committed_words",
+      "ok": true
+    },
+    {
+      "name": "has_vad_events",
+      "ok": true
+    },
+    {
+      "name": "has_tts_text",
+      "ok": true
+    },
+    {
+      "name": "align_reported",
+      "ok": true
+    }
+  ],
+  "session_id": "smoke-real-20270101-115547",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-115547",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-115547/timeline.jsonl",
+  "n_records": 387,
+  "counts": {
+    "session_start": 1,
+    "decision": 87,
+    "frame": 271,
+    "vad": 2,
+    "state_update": 6,
+    "asr_partial": 7,
+    "agent_turn_start": 1,
+    "llm_token": 3,
+    "tts_text": 1,
+    "llm_done": 1,
+    "playback_event": 2,
+    "agent_turn_end": 1,
+    "client_event": 1,
+    "asr_committed": 1,
+    "session_close": 1,
+    "session_end": 1
+  },
+  "timeline_verified": true,
+  "timeline_verify_message": "ok",
+  "align": {
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-115547/timeline.jsonl",
+    "n_records": 387,
+    "status": "未通过",
+    "checks": [
+      {
+        "name": "timeline_integrity",
+        "status": "通过",
+        "detail": "ok",
+        "n_decisions": 87,
+        "field_errors": []
+      },
+      {
+        "name": "vad_asr_end",
+        "status": "未通过",
+        "detail": "n=1，最大偏差 296ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_pairs": 1,
+        "max_deviation_ms": 296.0,
+        "violations": [
+          {
+            "kind": "end_mismatch",
+            "vad_event_t_ms": 10317,
+            "asr_last_word_end_ms": 10021,
+            "deviation_ms": 296
+          }
+        ]
+      },
+      {
+        "name": "decision_audio_lag",
+        "status": "通过",
+        "detail": "n=1，最大 tick 延迟 61ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_decisions": 1,
+        "max_lag_ms": 61.0,
+        "violations": []
+      },
+      {
+        "name": "playback_order",
+        "status": "通过",
+        "detail": "tts_text=1，配到 playback=1，违规=0",
+        "n_tts": 1,
+        "n_matched": 1,
+        "violations": []
+      },
+      {
+        "name": "playback_position",
+        "status": "不适用",
+        "detail": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）",
+        "threshold_ms": 100
+      }
+    ],
+    "thresholds_ms": {
+      "vad_asr_end": 150,
+      "decision_audio_lag": 150,
+      "playback_position": 100
+    }
+  },
+  "result": {
+    "committed_text": "He hoped there would be stew for dinner, turnips and carrots and bruised potatoes and fat mutton pieces to be ladled out in thick, peppered flour-fatten sauce.",
+    "n_words": 28,
+    "words_sample": [
+      {
+        "text": "He",
+        "start_ms": 141,
+        "end_ms": 781,
+        "prob": 0.879
+      },
+      {
+        "text": "hoped",
+        "start_ms": 781,
+        "end_ms": 1081,
+        "prob": 0.996
+      },
+      {
+        "text": "there",
+        "start_ms": 1081,
+        "end_ms": 1261,
+        "prob": 0.9897
+      },
+      {
+        "text": "would",
+        "start_ms": 1261,
+        "end_ms": 1401,
+        "prob": 0.9918
+      },
+      {
+        "text": "be",
+        "start_ms": 1401,
+        "end_ms": 1601,
+        "prob": 0.9928
+      }
+    ],
+    "tts_texts": [
+      "Okay."
+    ],
+    "log_hash": "96e9a7292660774ac77a40193f615f0659e1818b44ece265a3a7dd6da87b8889",
+    "n_binary_messages": 0
+  },
+  "received_types": [
+    "hello",
+    "session_ready",
+    "decision",
+    "vad",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "agent_turn_end",
+    "asr_partial",
+    "decision",
+    "asr_committed",
+    "decision",
+    "decision",
+    "session_end"
+  ],
+  "elapsed_s": 14.25,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-real-20270101-115547/server.log"
+}

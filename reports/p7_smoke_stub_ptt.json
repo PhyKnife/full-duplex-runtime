@@ -1,0 +1,153 @@
+{
+  "scenario": "stub_ptt",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "timeline_verified",
+      "ok": true
+    },
+    {
+      "name": "has_asr_committed",
+      "ok": true
+    },
+    {
+      "name": "has_decision_speak",
+      "ok": true
+    },
+    {
+      "name": "has_tts_text",
+      "ok": true
+    },
+    {
+      "name": "has_playback_events",
+      "ok": true
+    },
+    {
+      "name": "agent_turn_completed",
+      "ok": true
+    },
+    {
+      "name": "align_not_failed",
+      "ok": true
+    }
+  ],
+  "session_id": "smoke-stub_ptt-20270101-115542",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-115542",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-115542/timeline.jsonl",
+  "n_records": 60,
+  "counts": {
+    "session_start": 1,
+    "frame": 28,
+    "decision": 10,
+    "vad": 2,
+    "asr_partial": 2,
+    "state_update": 3,
+    "asr_committed": 1,
+    "agent_turn_start": 1,
+    "llm_token": 4,
+    "client_event": 1,
+    "tts_text": 1,
+    "playback_event": 2,
+    "llm_done": 1,
+    "agent_turn_end": 1,
+    "session_close": 1,
+    "session_end": 1
+  },
+  "timeline_verified": true,
+  "timeline_verify_message": "ok",
+  "align": {
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-115542/timeline.jsonl",
+    "n_records": 60,
+    "status": "通过（含不适用项）",
+    "checks": [
+      {
+        "name": "timeline_integrity",
+        "status": "通过",
+        "detail": "ok",
+        "n_decisions": 10,
+        "field_errors": []
+      },
+      {
+        "name": "vad_asr_end",
+        "status": "通过",
+        "detail": "n=1，最大偏差 0ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_pairs": 1,
+        "max_deviation_ms": 0.0,
+        "violations": []
+      },
+      {
+        "name": "decision_audio_lag",
+        "status": "通过",
+        "detail": "n=1，最大 tick 延迟 24ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_decisions": 1,
+        "max_lag_ms": 24.0,
+        "violations": []
+      },
+      {
+        "name": "playback_order",
+        "status": "通过",
+        "detail": "tts_text=1，配到 playback=1，违规=0",
+        "n_tts": 1,
+        "n_matched": 1,
+        "violations": []
+      },
+      {
+        "name": "playback_position",
+        "status": "不适用",
+        "detail": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）",
+        "threshold_ms": 100
+      }
+    ],
+    "thresholds_ms": {
+      "vad_asr_end": 150,
+      "decision_audio_lag": 150,
+      "playback_position": 100
+    }
+  },
+  "result": {
+    "committed_text": "你好，请介绍一下你自己。",
+    "n_words": 10,
+    "decision": {
+      "decision_id": "smoke-stub_ptt-20270101-115542-d00008",
+      "action": "speak",
+      "state_before": "ready_to_speak",
+      "confidence": 0.9995082085255867
+    },
+    "tts_texts": [
+      "好的，我听到了。"
+    ],
+    "log_hash": "aad0317ed8763c822e6c220f58cbcc1ef8f51394318712752c65c4726cec272c",
+    "n_binary_messages": 0
+  },
+  "received_types": [
+    "hello",
+    "session_ready",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "decision",
+    "llm_token",
+    "tts_text",
+    "agent_turn_end",
+    "session_end"
+  ],
+  "elapsed_s": 1.87,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-115542/server.log"
+}

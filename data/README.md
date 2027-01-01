@@ -40,3 +40,5 @@ PYTHONPATH=.cache/vendor python3 tools/train_timing_head.py
 ## 合成冒烟数据
 
 `data/seed/episodes.jsonl`：人工构造的 4 条 episode，仅用于测试管线，不用于任何结论。
+
+P7.0 语音冒烟用的样本音频（HF `Narsil/asr_dummy` 小样本）与 Silero/faster-whisper 模型只下载到本机 `.cache/p7/samples/`、`.cache/models/`，**不入库**；见 `scripts/setup_p7_env.sh`。

@@ -7,7 +7,8 @@
 > P6 本地门禁/审计已完成（审计 20 episode × 3 策略通过；门禁已用扩量 P5 数据重跑：8 通过/1 部分/1 待测；`bash scripts/run_p6_local.sh`；回滚 SOP `docs/ROLLBACK.md`）。
 > P6 GPU 补测也已完成（2027-01-01）：P2 v3（TTFT p95 59.4 ms、打断响应 p95 45.1 ms、KV cache 40.0 MB、CUDA 峰值 8.3/8.6 GB）；P6 门禁 **10/10 通过**；审计 20 episode × 3 策略通过。
 > P5 正式结论也已完成（2027-01-01）：对话域语义裁判一致率 0.706（代理 0.120）→ 恢复动态加权重训（adapter e09edc0a）；语义门禁通过（MMLU 68.7% / GSM8K 95.5%）；held-out 50 条偏好 LoRA 胜率 82.0%±10.6%；P5 退出条件方向性通过。
-> 下一步：P7 设计已完成（docs/P7.md）。实现顺序：先 A = 本机无 GPU 的 P7.0 stub 版（stub LLM + 浏览器 TTS + Silero VAD + faster-whisper base + 桌面 Chrome；落可切换适配器接口 + 全双工状态机/取消路径，push-to-talk 仅输入模式）→ 验证可行后再开 4090 做真实 4B 与 P7.1/P7.2。建议新会话实现（TIMELINE_RESUME.md 有新会话开场指令）。
+> **P7.0（无 GPU A 路径）已完成（2027-01-01）**：适配器/全双工状态机/取消路径/统一时间轴/浏览器客户端/对齐与回放；stub_ptt、duplex_cancel、real（Silero VAD + faster-whisper base，28 词）三项冒烟通过，107 单测全过；详见 `reports/p7_audio_report.md`。限制：未做真实桌面 Chrome 人工麦克风验收；real VAD/ASR 词尾偏差 296ms（>150ms 设计阈值，属 P7.1 对齐门禁）；SpeechSynthesis 无精确播放位置；AEC 回环与真实 4B/服务端 TTS 未做。
+> 下一步：**P7.1**（本机无 GPU 优先）：桌面 Chrome 真实麦克风/连续 VAD 人工验收 → AEC 回环检查（失败降级为仅 ptt）→ 服务端流式 TTS（可取消 + position_ms）→ 真实 SFT 头打断验证/必要重训 → 150ms 对齐门禁 → Android `adb reverse`；4090 真实 4B 与 P7.2 门禁待用户租用后做。建议新会话实现（TIMELINE_RESUME.md 文末有 P7.1 开场指令）。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 
