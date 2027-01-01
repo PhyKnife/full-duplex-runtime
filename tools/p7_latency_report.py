@@ -41,13 +41,17 @@ METRIC_DESCRIPTIONS: dict[str, str] = {
     "speech_end_to_speak_decision_detect_ms": "VAD speech_end 检测 → speak 决策",
     "decision_to_turn_start_ms": "speak 决策 → agent_turn_start",
     "ttft_ms": "agent_turn_start → 首 llm_token",
+    "ttft_ms_first_turn_ms": "同会话第 1 轮 TTFT（4B 含模型加载/冷启动）",
     "ttft_ms_after_first_turn_ms": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）",
     "first_tts_text_ms": "agent_turn_start → 首 tts_text",
+    "first_tts_text_ms_after_first_turn_ms": "同会话第 2 轮起首 tts_text（热态）",
     "first_tts_chunk_ms": "agent_turn_start → 首服务端 TTS chunk（含合成/重采样）",
     "tts_total_ms": "首 tts_request → 末 tts_done（服务端 TTS 总合成）",
     "playback_started_ms": "agent_turn_start → 首 playback_event started（服务端观测）",
     "first_audio_after_speech_end_event_ms": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）",
+    "first_audio_after_speech_end_event_ms_after_first_turn_ms": "同会话第 2 轮起 真实声学说完 → 首 playback started（热态）",
     "turn_duration_ms": "agent_turn_start → agent_turn_end",
+    "turn_duration_ms_after_first_turn_ms": "同会话第 2 轮起回合时长（热态）",
     "bargein_after_speech_start_event_ms": "用户开口（声学 event_t_ms）→ bargein 记录",
     "bargein_after_speech_start_detect_ms": "用户开口（VAD 检测）→ bargein 记录",
     "playback_stop_after_speech_start_detect_ms": "用户开口（VAD 检测）→ playback stopped（客户端上报，服务端接收时间）",
@@ -168,12 +172,16 @@ def analyze_session(path: str | Path) -> dict[str, Any]:
         if tok is not None:
             tm["ttft_ms"] = int(tok["t_ms"]) - t0
             add("ttft_ms", tm["ttft_ms"])
-            if turn_index >= 1:
+            if turn_index == 0:
+                add("ttft_ms_first_turn_ms", tm["ttft_ms"])
+            else:
                 add("ttft_ms_after_first_turn_ms", tm["ttft_ms"])
         tts_text = _first(records, after=t0, type="tts_text", turn_id=tid)
         if tts_text is not None:
             tm["first_tts_text_ms"] = int(tts_text["t_ms"]) - t0
             add("first_tts_text_ms", tm["first_tts_text_ms"])
+            if turn_index >= 1:
+                add("first_tts_text_ms_after_first_turn_ms", tm["first_tts_text_ms"])
         chunk = _first(records, after=t0, type="tts_chunk", turn_id=tid)
         if chunk is not None:
             tm["first_tts_chunk_ms"] = int(chunk["t_ms"]) - t0
@@ -192,9 +200,14 @@ def analyze_session(path: str | Path) -> dict[str, Any]:
             if vs_end is not None:
                 tm["first_audio_after_speech_end_event_ms"] = int(play["t_ms"]) - int(vs_end.get("event_t_ms", vs_end["t_ms"]))
                 add("first_audio_after_speech_end_event_ms", tm["first_audio_after_speech_end_event_ms"])
+                if turn_index >= 1:
+                    add("first_audio_after_speech_end_event_ms_after_first_turn_ms",
+                        tm["first_audio_after_speech_end_event_ms"])
         if end is not None:
             tm["turn_duration_ms"] = int(end["t_ms"]) - t0
             add("turn_duration_ms", tm["turn_duration_ms"])
+            if turn_index >= 1:
+                add("turn_duration_ms_after_first_turn_ms", tm["turn_duration_ms"])
         session["turns"].append({"turn_id": tid, "status": turn["status"], **{k: round(v, 1) if isinstance(v, float) else v for k, v in tm.items()}})
 
     # 打断/护栏
@@ -350,6 +363,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--include", default="smoke-*", help="会话目录名 glob（默认 smoke-*，避免混入人工录音会话）")
     ap.add_argument("--session", action="append", default=[], help="指定会话目录或 timeline.jsonl（可多次）")
     ap.add_argument("--latest-per-scenario", action="store_true", help="每个场景只取最新一个会话")
+    ap.add_argument("--min-turns", type=int, default=0, help="只统计回合数 >= N 的会话（4B 2 轮测量用 2）")
+    ap.add_argument("--llm-contains", default="", help="只统计 llm 名称包含该子串的会话（如 Qwen3-4B）")
     ap.add_argument("--metrics", default=None)
     ap.add_argument("--report", default=None)
     args = ap.parse_args(argv)
@@ -360,6 +375,10 @@ def main(argv: list[str] | None = None) -> int:
             sessions.append(analyze_session(p))
         except Exception as exc:
             print("跳过 %s: %r" % (p, exc), file=sys.stderr)
+    if args.min_turns:
+        sessions = [s for s in sessions if int(s.get("n_turns", 0)) >= args.min_turns]
+    if args.llm_contains:
+        sessions = [s for s in sessions if args.llm_contains in str(s.get("llm") or "")]
     result = {
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "root": str(args.root),

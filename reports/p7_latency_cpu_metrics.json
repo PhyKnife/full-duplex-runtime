@@ -1,5 +1,5 @@
 {
-  "created_at": "2027-01-01T14:08:55Z",
+  "created_at": "2027-01-01T14:36:11Z",
   "root": "/home/frankli/dsh-workspace/.cache/p7/sessions",
   "include": "smoke-*",
   "latest_per_scenario": true,
@@ -96,6 +96,9 @@
         "ttft_ms": [
           122.0
         ],
+        "ttft_ms_first_turn_ms": [
+          122.0
+        ],
         "first_tts_text_ms": [
           1464.0
         ],
@@ -125,9 +128,9 @@
       ]
     },
     {
-      "session_id": "smoke-llm_local-20270101-220842",
+      "session_id": "smoke-llm_local-20270101-223236",
       "scenario": "smoke-llm_local",
-      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-llm_local-20270101-220842/timeline.jsonl",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-llm_local-20270101-223236/timeline.jsonl",
       "mode": "ptt",
       "policy": "rule-fsm-v0.1",
       "vad": "stub-vad-v0.1",
@@ -137,7 +140,7 @@
       "n_records": 50,
       "timeline_verified": true,
       "timeline_verify_message": "ok",
-      "log_hash": "3738666905bd980bdb60acd53659d0fbfb8ee82c5884c792f73762ecf91fc900",
+      "log_hash": "fc99c9d07a293bc33392692ee6429954fd1596ef5989c4745cc95a1b57b9a77e",
       "n_decisions": 6,
       "n_turns": 1,
       "n_bargein": 0,
@@ -152,33 +155,36 @@
           0.0
         ],
         "asr_commit_after_speech_end_event_ms": [
-          249.0
+          246.0
         ],
         "decision_to_turn_start_ms": [
           0.0
         ],
         "speech_end_to_speak_decision_event_ms": [
-          290.0
+          287.0
         ],
         "speech_end_to_speak_decision_detect_ms": [
           41.0
         ],
         "ttft_ms": [
-          3902.0
+          3948.0
+        ],
+        "ttft_ms_first_turn_ms": [
+          3948.0
         ],
         "turn_duration_ms": [
-          3973.0
+          4017.0
         ]
       },
       "turns": [
         {
-          "turn_id": "smoke-llm_local-20270101-220842#t1",
+          "turn_id": "smoke-llm_local-20270101-223236#t1",
           "status": "completed",
           "decision_to_turn_start_ms": 0,
-          "speech_end_to_speak_decision_event_ms": 290,
+          "speech_end_to_speak_decision_event_ms": 287,
           "speech_end_to_speak_decision_detect_ms": 41,
-          "ttft_ms": 3902,
-          "turn_duration_ms": 3973
+          "ttft_ms": 3948,
+          "turn_duration_ms": 4017
         }
       ]
     },
@@ -236,6 +242,9 @@
           123.0,
           122.0
         ],
+        "ttft_ms_first_turn_ms": [
+          121.0
+        ],
         "first_tts_text_ms": [
           153.0,
           154.0,
@@ -253,6 +262,22 @@
         ],
         "turn_duration_ms": [
           164.0,
+          166.0,
+          164.0
+        ],
+        "ttft_ms_after_first_turn_ms": [
+          123.0,
+          122.0
+        ],
+        "first_tts_text_ms_after_first_turn_ms": [
+          154.0,
+          153.0
+        ],
+        "first_audio_after_speech_end_event_ms_after_first_turn_ms": [
+          456.0,
+          458.0
+        ],
+        "turn_duration_ms_after_first_turn_ms": [
           166.0,
           164.0
         ]
@@ -338,6 +363,9 @@
         "ttft_ms": [
           121.0
         ],
+        "ttft_ms_first_turn_ms": [
+          121.0
+        ],
         "first_tts_text_ms": [
           121.0
         ],
@@ -406,6 +434,9 @@
           27.0
         ],
         "ttft_ms": [
+          122.0
+        ],
+        "ttft_ms_first_turn_ms": [
           122.0
         ],
         "first_tts_text_ms": [
@@ -478,6 +509,9 @@
         "ttft_ms": [
           122.0
         ],
+        "ttft_ms_first_turn_ms": [
+          122.0
+        ],
         "first_tts_text_ms": [
           123.0
         ],
@@ -530,10 +564,10 @@
       "asr_commit_after_speech_end_event_ms": {
         "n": 8,
         "p50": 246.0,
-        "p95": 1357.2,
+        "p95": 1356.9,
         "min": 243.0,
         "max": 1954.0,
-        "mean": 459.2,
+        "mean": 458.9,
         "description": "真实声学说完（event_t_ms）→ ASR committed 投递"
       },
       "speech_end_to_speak_decision_event_ms": {
@@ -542,7 +576,7 @@
         "p95": 748.0,
         "min": 271.0,
         "max": 958.0,
-        "mean": 386.8,
+        "mean": 386.4,
         "description": "真实声学说完（event_t_ms）→ speak 决策"
       },
       "speech_end_to_speak_decision_detect_ms": {
@@ -566,11 +600,29 @@
       "ttft_ms": {
         "n": 8,
         "p50": 122.0,
-        "p95": 2579.3,
+        "p95": 2609.2,
         "min": 121.0,
-        "max": 3902.0,
-        "mean": 594.4,
+        "max": 3948.0,
+        "mean": 600.1,
         "description": "agent_turn_start → 首 llm_token"
+      },
+      "ttft_ms_first_turn_ms": {
+        "n": 6,
+        "p50": 122.0,
+        "p95": 2991.5,
+        "min": 121.0,
+        "max": 3948.0,
+        "mean": 759.3,
+        "description": "同会话第 1 轮 TTFT（4B 含模型加载/冷启动）"
+      },
+      "ttft_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 122.5,
+        "p95": 123.0,
+        "min": 122.0,
+        "max": 123.0,
+        "mean": 122.5,
+        "description": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）"
       },
       "first_tts_text_ms": {
         "n": 7,
@@ -580,6 +632,15 @@
         "max": 1464.0,
         "mean": 336.1,
         "description": "agent_turn_start → 首 tts_text"
+      },
+      "first_tts_text_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 153.5,
+        "p95": 153.9,
+        "min": 153.0,
+        "max": 154.0,
+        "mean": 153.5,
+        "description": "同会话第 2 轮起首 tts_text（热态）"
       },
       "first_tts_chunk_ms": {
         "n": 1,
@@ -617,14 +678,32 @@
         "mean": 741.7,
         "description": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）"
       },
+      "first_audio_after_speech_end_event_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 457.0,
+        "p95": 457.9,
+        "min": 456.0,
+        "max": 458.0,
+        "mean": 457.0,
+        "description": "同会话第 2 轮起 真实声学说完 → 首 playback started（热态）"
+      },
       "turn_duration_ms": {
         "n": 8,
         "p50": 186.0,
-        "p95": 3633.5,
+        "p95": 3662.1,
         "min": 126.0,
-        "max": 3973.0,
-        "mean": 1158.4,
+        "max": 4017.0,
+        "mean": 1163.9,
         "description": "agent_turn_start → agent_turn_end"
+      },
+      "turn_duration_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 165.0,
+        "p95": 165.9,
+        "min": 164.0,
+        "max": 166.0,
+        "mean": 165.0,
+        "description": "同会话第 2 轮起回合时长（热态）"
       }
     },
     "totals": {

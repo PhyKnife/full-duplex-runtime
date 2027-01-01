@@ -144,6 +144,7 @@ class TestP7Latency(unittest.TestCase):
             ]
             res = analyze_session(_write_session(td, sid, rows))
             self.assertEqual(res["metrics"]["ttft_ms"], [50.0, 50.0])
+            self.assertEqual(res["metrics"]["ttft_ms_first_turn_ms"], [50.0])
             self.assertEqual(res["metrics"]["ttft_ms_after_first_turn_ms"], [50.0])
             self.assertEqual(res["n_turns"], 2)
 

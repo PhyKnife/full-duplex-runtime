@@ -123,3 +123,9 @@ P0–P6、P7.0、P7.1 自动部分均已完成；下一步是 P7.1 人工/设备
 - P7 会话审计：`audit/audio_session.py` + `scripts/run_p7_audit.sh`（默认 `smoke-*`，`--latest-per-scenario`；不读人工验收记录/不输出转写）；报告 `reports/p7_session_audit.md` / `metrics.json`；8 个自动会话通过；`tests/test_p7_audit.py` 8 项；全仓 137 单测。
 - 4090 一键：`scripts/run_p7_gpu.sh`（git pull → P7 依赖/P7_SKIP_MODELS=1 → CUDA/4B 检查 → 3 次 llm_local 4B 冒烟 + 延迟拆账 → push_results.sh）；`docs/HANDOFF.md` 新增云主机 P7.2 测量开场指令；`docs/P7_2_RUNBOOK.md` 已补充。脚本未在 GPU 上验证，按 HANDOFF 流程先检查再跑。
 - 未改动 P7.1 人工验收计划/记录（`reports/p7_1_manual_acceptance.md` 保持用户本地填写状态）。
+
+## 2027-01-01 追加：4090 Qwen3-4B 自动测量完成初值
+
+- 3 会话 × 2 轮 `llm_local`（4090, bfloat16）全部通过，回复 “The capital of France is Paris.”（7 token）；时间轴/对齐通过（浏览器 TTS 协议）。
+- 热 TTFT p50/p95 **61ms**（n=3）；热态首 tts_text p50 342ms、首音频 p50 634ms；冷启动加载约 **7.1s**（首轮 TTFT p50 7203ms，需服务启动预加载/单列）。
+- 边界：stub VAD/ASR + 脚本 playback；真实设备播放/打断/AEC、更多样本、P5 LoRA 与 P7.2 正式门禁仍待；报告 `reports/p7_latency_4b_report.md`、`reports/p7_audio_report.md` §11。

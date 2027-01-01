@@ -1,6 +1,6 @@
 # P7.2 延迟拆账报告（CPU/stub 基线，自动生成）
 
-> 生成：2027-01-01T14:33:04Z；会话数：8
+> 生成：2027-01-01T14:36:11Z；会话数：8
 > **口径**：本报告来自自动冒烟/脚本化客户端会话（`smoke-*`），不是 P7.2 正式门禁数字；最终数字需 4090 上的 Qwen3-4B（可选 P5 LoRA）、真实麦克风/扬声器与人工验收后补测。所有延迟为毫秒；playback 为服务端观测（浏览器上报到达服务端的时间），非客户端精确波形时刻。
 
 ## 会话清单
@@ -26,13 +26,17 @@
 | speech_end_to_speak_decision_detect_ms | 8 | 43.5 | 109.1 | 9.0 | 114.0 | VAD speech_end 检测 → speak 决策 |
 | decision_to_turn_start_ms | 8 | 0.0 | 0.0 | 0.0 | 0.0 | speak 决策 → agent_turn_start |
 | ttft_ms | 8 | 122.0 | 2609.2 | 121.0 | 3948.0 | agent_turn_start → 首 llm_token |
+| ttft_ms_first_turn_ms | 6 | 122.0 | 2991.5 | 121.0 | 3948.0 | 同会话第 1 轮 TTFT（4B 含模型加载/冷启动） |
 | ttft_ms_after_first_turn_ms | 2 | 122.5 | 123.0 | 122.0 | 123.0 | 同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT） |
 | first_tts_text_ms | 7 | 153.0 | 1080.3 | 121.0 | 1464.0 | agent_turn_start → 首 tts_text |
+| first_tts_text_ms_after_first_turn_ms | 2 | 153.5 | 153.9 | 153.0 | 154.0 | 同会话第 2 轮起首 tts_text（热态） |
 | first_tts_chunk_ms | 1 | 2057.0 | 2057.0 | 2057.0 | 2057.0 | agent_turn_start → 首服务端 TTS chunk（含合成/重采样） |
 | tts_total_ms | 1 | 2879.0 | 2879.0 | 2879.0 | 2879.0 | 首 tts_request → 末 tts_done（服务端 TTS 总合成） |
 | playback_started_ms | 7 | 163.0 | 1081.0 | 125.0 | 1465.0 | agent_turn_start → 首 playback_event started（服务端观测） |
 | first_audio_after_speech_end_event_ms | 7 | 458.0 | 1601.0 | 409.0 | 1823.0 | 真实声学说完（event_t_ms）→ 首 playback started（服务端观测） |
+| first_audio_after_speech_end_event_ms_after_first_turn_ms | 2 | 457.0 | 457.9 | 456.0 | 458.0 | 同会话第 2 轮起 真实声学说完 → 首 playback started（热态） |
 | turn_duration_ms | 8 | 186.0 | 3662.1 | 126.0 | 4017.0 | agent_turn_start → agent_turn_end |
+| turn_duration_ms_after_first_turn_ms | 2 | 165.0 | 165.9 | 164.0 | 166.0 | 同会话第 2 轮起回合时长（热态） |
 
 ## 打断/护栏统计
 

@@ -27,6 +27,7 @@ done
 
 python3 tools/p7_latency_report.py \
   --root "$ROOT/.cache/p7/sessions" --include 'smoke-llm_local-*' \
+  --min-turns 2 --llm-contains Qwen3-4B \
   --metrics reports/p7_latency_4b_metrics.json \
   --report reports/p7_latency_4b_report.md
 echo "完成：reports/p7_smoke_llm_4b_*.md、reports/p7_latency_4b_report.md（4090 实测；记得记录 demo_budget）"

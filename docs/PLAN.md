@@ -97,7 +97,7 @@
 | 工程 | 时机头延迟占比、KV 内存 | profiler / 基准（reports/p6_gate_report.md） | 时机头延迟占比 ≤ 10%（主机 CPU 实测 p50 0.048ms / p95 0.062ms，占 TTFT p95 59.4ms 的 0.105% → 通过）；KV cache p50 40.0 MB / p95 45.8 MB，CUDA 峰值 allocated 8319 MB / reserved 8609 MB（P2 v3）→ 通过 |
 
 > 数字来源：2026-12-31 Demo / P2 / P4-precheck 实测；未测项标“待测”。
-| 语音交互 | 打断响应、接话延迟、抢话率、附和适当率、回合准确率 | 模拟用户脚本 + 回放 + P7 会话时间轴（reports/p7_smoke_*.md、p7_audio_report.md） | P7.0（2027-01-01）：链路/时间轴/取消路径冒烟通过；P7.1 自动部分（2027-01-01）：150ms 对齐门禁（real 词尾偏差 40ms；tts_piper 全项通过、playback_position 0ms）、3 轮连续对话、AEC 回环代码/仿真冒烟、Piper 服务端 TTS 通过；**真实 Chrome 麦克风/扬声器、安静房间 AEC、设备验收与 P7.2 真实 4B 门禁数字仍待做**；P7.2 准备（2027-01-01）：CPU/stub 延迟拆账基线 reports/p7_latency_cpu_report.md（非门禁数字） |
+| 语音交互 | 打断响应、接话延迟、抢话率、附和适当率、回合准确率 | 模拟用户脚本 + 回放 + P7 会话时间轴（reports/p7_smoke_*.md、p7_audio_report.md） | P7.0（2027-01-01）：链路/时间轴/取消路径冒烟通过；P7.1 自动部分（2027-01-01）：150ms 对齐门禁（real 词尾偏差 40ms；tts_piper 全项通过、playback_position 0ms）、3 轮连续对话、AEC 回环代码/仿真冒烟、Piper 服务端 TTS 通过；**真实 Chrome 麦克风/扬声器、安静房间 AEC、设备验收与 P7.2 真实 4B 门禁数字仍待做**；P7.2 准备（2027-01-01）：CPU/stub 延迟拆账基线 reports/p7_latency_cpu_report.md（非门禁数字）；4090 4B 自动初值（3 会话 × 2 轮）：热 TTFT p50/p95 61ms、冷加载≈7.1s（报告 reports/p7_latency_4b_report.md；真实设备/更多样本/打断/AEC/P5 LoRA 仍待） |
 | 听觉 | ASR 词错误率、端点延迟、VAD 漏检/误检 | ASR/VAD 埋点 | 待定 |
 | 发声 | TTS 首包延迟、自然度 MOS、被打断后残留播放 | 录音评测 + 埋点 | 待定 |
 
