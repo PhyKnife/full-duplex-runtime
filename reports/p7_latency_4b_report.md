@@ -1,6 +1,6 @@
 # P7.2 延迟拆账报告（4090 Qwen3-4B 自动测量）
 
-> 生成：2027-01-01T14:34:20Z；会话数：3
+> 生成：2027-01-01T14:45:53Z；会话数：6
 > **口径**：本报告来自 4090 上 Qwen3-4B 自动测量（`llm_local`，stub VAD/ASR + 浏览器 TTS 协议）；用于 P7.2 4B 冷/热 TTFT 初值；真实麦克风/扬声器的播放/打断、更多样本与最终门禁仍待补测。所有延迟为毫秒；playback 为服务端观测（客户端上报到达服务端的时间），非客户端精确波形时刻。
 
 ## 会话清单
@@ -10,30 +10,33 @@
 | smoke-llm_local | ptt | rule-fsm-v0.1 | stub-vad-v0.1/stub-asr-v0.1/transformers-Qwen3-4B-Instruct-2507/browser | 2 | 0 | 0 | 通过 | 6d51e6f6e5c06cd5… |
 | smoke-llm_local | ptt | rule-fsm-v0.1 | stub-vad-v0.1/stub-asr-v0.1/transformers-Qwen3-4B-Instruct-2507/browser | 2 | 0 | 0 | 通过 | 9707b4ed32ffcef2… |
 | smoke-llm_local | ptt | rule-fsm-v0.1 | stub-vad-v0.1/stub-asr-v0.1/transformers-Qwen3-4B-Instruct-2507/browser | 2 | 0 | 0 | 通过 | 1c733e8ffe1f241e… |
+| smoke-llm_local | ptt | rule-fsm-v0.1 | stub-vad-v0.1/stub-asr-v0.1/transformers-Qwen3-4B-Instruct-2507/browser | 2 | 0 | 0 | 通过 | 00c2fa51bb5f4acb… |
+| smoke-llm_local | ptt | rule-fsm-v0.1 | stub-vad-v0.1/stub-asr-v0.1/transformers-Qwen3-4B-Instruct-2507/browser | 2 | 0 | 0 | 通过 | ae0f1e6d5e18f1f1… |
+| smoke-llm_local | ptt | rule-fsm-v0.1 | stub-vad-v0.1/stub-asr-v0.1/transformers-Qwen3-4B-Instruct-2507/browser | 2 | 0 | 0 | 通过 | 6d7bed2be538601e… |
 
 ## 延迟拆账（跨会话，n / p50 / p95 / min / max）
 
 | 指标 | n | p50 | p95 | min | max | 说明 |
 |---|---|---|---|---|---|---|
-| asr_commit_after_speech_end_detect_ms | 6 | 0.0 | 0.0 | 0.0 | 0.0 | VAD speech_end 检测 → ASR committed 投递（含 ASR 转写/排队） |
-| asr_commit_after_speech_end_event_ms | 6 | 244.5 | 245.8 | 243.0 | 246.0 | 真实声学说完（event_t_ms）→ ASR committed 投递 |
-| speech_end_to_speak_decision_event_ms | 6 | 287.0 | 287.0 | 284.0 | 287.0 | 真实声学说完（event_t_ms）→ speak 决策 |
-| speech_end_to_speak_decision_detect_ms | 6 | 42.0 | 42.8 | 41.0 | 43.0 | VAD speech_end 检测 → speak 决策 |
-| decision_to_turn_start_ms | 6 | 0.0 | 0.0 | 0.0 | 0.0 | speak 决策 → agent_turn_start |
-| ttft_ms | 6 | 3600.5 | 7245.0 | 57.0 | 7259.0 | agent_turn_start → 首 llm_token |
-| ttft_ms_first_turn_ms | 3 | 7203.0 | 7253.4 | 7140.0 | 7259.0 | 同会话第 1 轮 TTFT（4B 含模型加载/冷启动） |
-| ttft_ms_after_first_turn_ms | 3 | 61.0 | 61.0 | 57.0 | 61.0 | 同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT） |
-| first_tts_text_ms | 6 | 3900.0 | 7542.0 | 341.0 | 7557.0 | agent_turn_start → 首 tts_text |
-| first_tts_text_ms_after_first_turn_ms | 3 | 342.0 | 351.0 | 341.0 | 352.0 | 同会话第 2 轮起首 tts_text（热态） |
-| playback_started_ms | 6 | 3910.5 | 7552.8 | 346.0 | 7569.0 | agent_turn_start → 首 playback_event started（服务端观测） |
-| first_audio_after_speech_end_event_ms | 6 | 4197.0 | 7839.8 | 633.0 | 7856.0 | 真实声学说完（event_t_ms）→ 首 playback started（服务端观测） |
-| first_audio_after_speech_end_event_ms_after_first_turn_ms | 3 | 634.0 | 646.6 | 633.0 | 648.0 | 同会话第 2 轮起 真实声学说完 → 首 playback started（热态） |
-| turn_duration_ms | 6 | 3910.5 | 7552.8 | 347.0 | 7569.0 | agent_turn_start → agent_turn_end |
-| turn_duration_ms_after_first_turn_ms | 3 | 350.0 | 360.8 | 347.0 | 362.0 | 同会话第 2 轮起回合时长（热态） |
+| asr_commit_after_speech_end_detect_ms | 12 | 0.0 | 0.0 | 0.0 | 0.0 | VAD speech_end 检测 → ASR committed 投递（含 ASR 转写/排队） |
+| asr_commit_after_speech_end_event_ms | 12 | 245.0 | 246.0 | 242.0 | 246.0 | 真实声学说完（event_t_ms）→ ASR committed 投递 |
+| speech_end_to_speak_decision_event_ms | 12 | 286.5 | 287.4 | 258.0 | 288.0 | 真实声学说完（event_t_ms）→ speak 决策 |
+| speech_end_to_speak_decision_detect_ms | 12 | 42.0 | 42.5 | 13.0 | 43.0 | VAD speech_end 检测 → speak 决策 |
+| decision_to_turn_start_ms | 12 | 0.0 | 0.0 | 0.0 | 0.0 | speak 决策 → agent_turn_start |
+| ttft_ms | 12 | 247.0 | 7228.2 | 57.0 | 7259.0 | agent_turn_start → 首 llm_token |
+| ttft_ms_first_turn_ms | 6 | 3802.5 | 7245.0 | 429.0 | 7259.0 | 同会话第 1 轮 TTFT（4B 含模型加载/冷启动） |
+| ttft_ms_after_first_turn_ms | 6 | 61.0 | 64.2 | 57.0 | 65.0 | 同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT） |
+| first_tts_text_ms | 12 | 545.5 | 7524.0 | 341.0 | 7557.0 | agent_turn_start → 首 tts_text |
+| first_tts_text_ms_after_first_turn_ms | 6 | 355.5 | 362.5 | 341.0 | 363.0 | 同会话第 2 轮起首 tts_text（热态） |
+| playback_started_ms | 12 | 550.0 | 7533.2 | 346.0 | 7569.0 | agent_turn_start → 首 playback_event started（服务端观测） |
+| first_audio_after_speech_end_event_ms | 12 | 836.0 | 7820.2 | 622.0 | 7856.0 | 真实声学说完（event_t_ms）→ 首 playback started（服务端观测） |
+| first_audio_after_speech_end_event_ms_after_first_turn_ms | 6 | 641.0 | 653.8 | 622.0 | 655.0 | 同会话第 2 轮起 真实声学说完 → 首 playback started（热态） |
+| turn_duration_ms | 12 | 550.0 | 7533.2 | 347.0 | 7569.0 | agent_turn_start → agent_turn_end |
+| turn_duration_ms_after_first_turn_ms | 6 | 362.5 | 369.2 | 347.0 | 371.0 | 同会话第 2 轮起回合时长（热态） |
 
 ## 打断/护栏统计
 
-- 回合总数：6；bargein 记录：0（来源：{}）；护栏让出（sustained_user_speech）：0；用户 VAD speech_start：6。
+- 回合总数：12；bargein 记录：0（来源：{}）；护栏让出（sustained_user_speech）：0；用户 VAD speech_start：12。
 - 说明：自动场景里的 bargein 主要来自客户端停止按钮（`source=client`）；策略触发的打断/护栏由单测与人工验收覆盖，P7.2 需用脚本化模拟用户补 N 次样本并统计误打断率（当前无标签真值，不做“误打断率”结论）。
 
 ## 解读与边界

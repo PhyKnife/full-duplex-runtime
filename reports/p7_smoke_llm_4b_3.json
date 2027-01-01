@@ -35,17 +35,17 @@
       "ok": true
     }
   ],
-  "session_id": "smoke-llm_local-20270101-223410-3",
-  "session_dir": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3",
-  "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/timeline.jsonl",
-  "n_records": 93,
+  "session_id": "smoke-llm_local-20270101-224543-3",
+  "session_dir": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224543-3",
+  "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224543-3/timeline.jsonl",
+  "n_records": 96,
   "counts": {
     "session_start": 1,
     "frame": 28,
-    "decision": 20,
+    "decision": 21,
     "vad": 4,
     "asr_partial": 2,
-    "state_update": 6,
+    "state_update": 8,
     "asr_committed": 2,
     "client_event": 2,
     "agent_turn_start": 2,
@@ -60,15 +60,15 @@
   "timeline_verified": true,
   "timeline_verify_message": "ok",
   "align": {
-    "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/timeline.jsonl",
-    "n_records": 93,
+    "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224543-3/timeline.jsonl",
+    "n_records": 96,
     "status": "通过（含不适用项）",
     "checks": [
       {
         "name": "timeline_integrity",
         "status": "通过",
         "detail": "ok",
-        "n_decisions": 20,
+        "n_decisions": 21,
         "field_errors": []
       },
       {
@@ -83,10 +83,10 @@
       {
         "name": "decision_audio_lag",
         "status": "通过",
-        "detail": "n=2，最大 tick 延迟 42ms，阈值 150ms",
+        "detail": "n=2，最大 tick 延迟 41ms，阈值 150ms",
         "threshold_ms": 150,
         "n_decisions": 2,
-        "max_lag_ms": 42.0,
+        "max_lag_ms": 41.0,
         "violations": []
       },
       {
@@ -113,7 +113,7 @@
   "result": {
     "committed_text": "What is the capital of France?",
     "decision": {
-      "decision_id": "smoke-llm_local-20270101-223410-3-d00005",
+      "decision_id": "smoke-llm_local-20270101-224543-3-d00005",
       "action": "speak",
       "state_before": "ready_to_speak"
     },
@@ -121,13 +121,13 @@
     "turns": [
       {
         "round": 1,
-        "turn_id": "smoke-llm_local-20270101-223410-3#t1",
+        "turn_id": "smoke-llm_local-20270101-224543-3#t1",
         "status": "completed",
         "llm_done_text": "The capital of France is Paris."
       },
       {
         "round": 2,
-        "turn_id": "smoke-llm_local-20270101-223410-3#t2",
+        "turn_id": "smoke-llm_local-20270101-224543-3#t2",
         "status": "completed",
         "llm_done_text": "The capital of France is Paris."
       }
@@ -138,7 +138,7 @@
       "The capital of France is Paris."
     ],
     "turn_end_status": "completed",
-    "log_hash": "1c733e8ffe1f241e7a500f44b6fefeaa111b97c38cee002f9b0a0ad110646b50",
+    "log_hash": "6d7bed2be538601e09184b9673adade54131cb6f1c7c1a11ca457fdcdefde256",
     "n_binary_messages": 0
   },
   "received_types": [
@@ -159,17 +159,17 @@
     "decision",
     "decision",
     "llm_token",
-    "llm_token",
     "decision",
     "llm_token",
     "llm_token",
     "llm_token",
     "decision",
     "llm_token",
+    "llm_token",
+    "decision",
     "llm_token",
     "tts_text",
     "llm_done",
-    "decision",
     "agent_turn_end",
     "decision",
     "vad",
@@ -194,8 +194,31 @@
     "tts_text",
     "llm_done",
     "agent_turn_end",
+    "decision",
     "session_end"
   ],
-  "elapsed_s": 10.06,
-  "server_log": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/server.log"
+  "elapsed_s": 10.0,
+  "server_log": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224543-3/server.log",
+  "server_health": {
+    "ok": true,
+    "service": "full-duplex-p7",
+    "mode": "ptt",
+    "policy": "rule",
+    "llm": "transformers",
+    "llm_model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507",
+    "llm_device": "cuda",
+    "llm_dtype": "bfloat16",
+    "llm_adapter": "",
+    "llm_preloaded": true,
+    "llm_load_ms": 6768.8,
+    "asr": "stub",
+    "asr_model": "base",
+    "vad": "stub",
+    "tts": "browser",
+    "tts_model": "/root/full-duplex-runtime/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx",
+    "aec_ok": false,
+    "aec_check": false,
+    "active_sessions": 0,
+    "web_dir": "/root/full-duplex-runtime/web/p7"
+  }
 }
