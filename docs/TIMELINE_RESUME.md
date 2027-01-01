@@ -42,5 +42,5 @@
 - 结论：通过非零方差 ≥20% 门禁（末 epoch 25.3%），但 val macro-F1 0.9949 / hold F1 0.9857 略低于 SFT 0.9959 / 0.9883，未达“相对 P3 显著提升”；**默认仍用 SFT 头**。`partial-1word`/`no-partial` 下 SFT 与 GRPO 都退化为规则水平（hold F1 0）。
 - P0 基座通用能力基线（2026-12-31，4090）**已完成**：MMLU 68.8%（±0.77pp，macro 70.8%）、GSM8K 92.0%（±3.76pp，max_new=768）；语义门禁 ≥0.98× 已就绪。
 - P5 多教师蒸馏（2027-01-01，4090）**已扩量跑通**：900 prompt → 894 样本（对话 300 / 知识 295 / 数学 299）；语义门禁通过（MMLU 70.0% vs 68.8%、GSM8K 95.5% vs 92.0%）；dialogue 冲突率 0.879 → 仍单教师回退；结果见 `reports/p5_pilot_summary.md`、`docs/P5.md`。
-- P6 本地门禁与审计（2027-01-01，CPU）**已完成**：审计抽检 20 episode × 3 策略全部通过；门禁 8 通过 / 1 部分 / 1 待测（已用扩量 P5 数据重跑）；`bash scripts/run_p6_local.sh` 复现；回滚 SOP `docs/ROLLBACK.md`。
-- 待做（按优先级）：P5 held-out 语料 + 对话域语义评判（决定是否恢复动态加权、下 P5 正式结论）、P6 GPU/语音项（打断响应 p95、KV 内存、4090 复测、P7–P9 语音端到端）。
+- P6 门禁与审计（2027-01-01）**已完成**：本地审计 20 episode × 3 策略通过；GPU 补测后门禁 **10/10 通过**（打断响应 p95 45.1 ms、KV cache 40.0 MB、CUDA 峰值 8.3/8.6 GB、主机时机头延迟 0.062 ms）；`bash scripts/run_p6_local.sh` / `run_p6_gpu.sh` 复现；回滚 SOP `docs/ROLLBACK.md`。
+- 待做（按优先级）：P5 held-out 语料 + 对话域语义评判（决定是否恢复动态加权、下 P5 正式结论）、P7–P9 语音产品层（语音端到端、让步延迟、端到端抢话率）。

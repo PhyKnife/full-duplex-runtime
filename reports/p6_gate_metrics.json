@@ -1,6 +1,6 @@
 {
   "suite": "p6-gate-v0.1",
-  "created_at": "2027-01-01T01:26:01Z",
+  "created_at": "2027-01-01T01:27:40Z",
   "overall_status": "通过",
   "gate_counts": {
     "通过": 10
@@ -76,7 +76,7 @@
       "criterion": "时机头延迟占比 ≤ 10%（相对 TTFT）",
       "measured": "本地 CPU p50 0.0479 ms / p95 0.0625 ms；占 TTFT p50 0.117% / p95 0.105%",
       "status": "通过",
-      "source": "本地基准（featurize+线性头+softmax）；建议 4090 主机复测"
+      "source": "audit.gate.timing_head_benchmark（本报告生成主机 CPU）"
     },
     {
       "id": "engineering_kv_memory",
@@ -91,7 +91,7 @@
     {
       "item": "端到端打断响应",
       "status": "部分通过",
-      "detail": "文本级 P2：TTFT p95 67.2 ms、打断回滚首 token p50 43.0 ms；音频端到端待 P7–P9"
+      "detail": "文本级 P2：TTFT p95 59.4 ms、打断回滚首 token p50 43.9 ms / p95 45.1 ms；音频端到端待 P7–P9"
     },
     {
       "item": "让步延迟",
@@ -101,12 +101,12 @@
     {
       "item": "抢话率",
       "status": "通过",
-      "detail": "文本回放 FP=0%（val 95,858 决策点）；端到端待 P7"
+      "detail": "文本回放 FP=0%（val 95858 决策点）；端到端待 P7"
     },
     {
       "item": "语义退化",
       "status": "通过",
-      "detail": "mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380）（P5 pilot，扩量后方可下正式结论）"
+      "detail": "mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380）（P5 894 条，无 held-out；正式结论需补 held-out/对话域评判）"
     },
     {
       "item": "灾难性遗忘（对照 P0 基线）",
@@ -154,7 +154,6 @@
     "audit": "reports/p6_audit_metrics.json"
   },
   "pending": [
-    "时机头延迟：建议在 4090 主机跑本报告取主机 CPU 数值",
     "P5 对话域语义评判 + held-out 后重跑门禁",
     "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9"
   ]

@@ -65,7 +65,7 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 ## P6 门禁与审计（本地部分已完成）
 
-`bash scripts/run_p6_local.sh` 运行审计链抽检与门禁报告（CPU，约数秒）。审计抽检 20 episode × 3 策略全部通过；门禁 8 通过 / 1 部分 / 1 待测（打断响应 p95 未记录、KV 内存待测）；回滚 SOP 见 [docs/ROLLBACK.md](docs/ROLLBACK.md)，说明见 [docs/P6.md](docs/P6.md)，结果见 [reports/p6_gate_report.md](reports/p6_gate_report.md)。
+`bash scripts/run_p6_local.sh` 运行审计链抽检与门禁报告（CPU，约数秒；GPU 补测用 `bash scripts/run_p6_gpu.sh`）。审计抽检 20 episode × 3 策略全部通过；**门禁 10/10 通过**（含打断响应 p95 45.1 ms、KV cache 40 MB、主机时机头延迟 0.06 ms）；语音端到端（让步延迟/端到端抢话）待 P7–P9。回滚 SOP 见 [docs/ROLLBACK.md](docs/ROLLBACK.md)，说明见 [docs/P6.md](docs/P6.md)，结果见 [reports/p6_gate_report.md](reports/p6_gate_report.md)。
 
 ## 说明
 

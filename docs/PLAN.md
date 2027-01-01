@@ -90,11 +90,11 @@
 |---|---|---|---|
 | 时机 | hold（让出话轮）F1；macro-F1（有支持类） | 留出 val 回放（reports/interactspeech_val_comparison.md、backbone_head_report.md、p4_grpo_report.md） | hold F1 ≥ 0.90；macro-F1 ≥ 0.90 且相对规则基线提升 ≥ +0.10（实测全量 val 特征头 0.980；子集共享表征 0.999；P4 GRPO 头 val 0.9949 / hold F1 0.9857，略低于 SFT 0.9959 / 0.9883，未启用） |
 | 安全 | 误打断率（FP/总决策）、抢话率（预测 speak 但金标 hold） | 回放 + 端到端 | 误打断率 ≤ 1%；抢话率 ≤ 1%（全量 val 规则/特征头实测 FP=0） |
-| 延迟 | TTFT p95；打断响应（回滚后首 token）p95 | 运行时埋点（4090 + Qwen3-4B，reports/p2_streaming_report.md） | TTFT p95 ≤ 300 ms；打断响应 p95 ≤ 200 ms（实测 TTFT p95 67 ms；回滚首 token 中位 43 ms） |
+| 延迟 | TTFT p95；打断响应（回滚后首 token）p95 | 运行时埋点（4090 + Qwen3-4B，reports/p2_streaming_report.md） | TTFT p95 ≤ 300 ms；打断响应 p95 ≤ 200 ms（P2 v3 实测：TTFT p95 59.4 ms；回滚首 token p50 43.9 / p95 45.1 ms → 通过） |
 | 语义 | 相对 P0 基座通用能力分数 | MMLU 全量 14042 为主 + GSM8K 抽样 200 为辅（reports/p0_base_baseline.md、p5_semantic_compare.md） | ≥ 0.98×；基座实测 MMLU 68.8%（±0.77pp，macro 70.8%，0.98×≈67.4%）、GSM8K 92.0%（±3.76pp，0.98×≈90.2%）；P5 扩量（894 条）LoRA 后 MMLU 70.0%（ratio 1.0179）、GSM8K 95.5%（ratio 1.0380），门禁通过（无 held-out，暂不声称显著提升） |
 | 训练 | 组内奖励方差非零窗口占比；KL 散度；窗口数 | 训练日志 / P4 预检 reports/p4_precheck_report.md / P4 GRPO reports/p4_grpo_report.md | 非零方差窗口占比 ≥ 20%（SFT 特征头实测 0.3%；采样温度 scale=4 可达 39.6%；均匀策略 99.3%；P4 GRPO scale=4 首 epoch 34.2%→末 epoch 25.3%，KL 0.0085）；KL 上限待定 |
 | 统计 | 样本量；GRPO 组大小 | — | 单次实验 <20 条不下结论；组大小 G ≥ 4（建议 8） |
-| 工程 | 时机头延迟占比、KV 内存 | profiler / 本地基准（reports/p6_gate_report.md） | 时机头延迟占比 ≤ 10%（本地 CPU 实测 p50≈0.05ms / p95≈0.11ms，占 P2 TTFT p95 67.2ms 的 ≈0.16% → 通过；建议 4090 复测）；KV 内存待测 |
+| 工程 | 时机头延迟占比、KV 内存 | profiler / 基准（reports/p6_gate_report.md） | 时机头延迟占比 ≤ 10%（主机 CPU 实测 p50 0.048ms / p95 0.062ms，占 TTFT p95 59.4ms 的 0.105% → 通过）；KV cache p50 40.0 MB / p95 45.8 MB，CUDA 峰值 allocated 8319 MB / reserved 8609 MB（P2 v3）→ 通过 |
 
 > 数字来源：2026-12-31 Demo / P2 / P4-precheck 实测；未测项标“待测”。
 | 语音交互 | 打断响应、接话延迟、抢话率、附和适当率、回合准确率 | 模拟用户脚本 + 回放 | 待定 |
@@ -178,6 +178,7 @@
 | Demo 版本 | `demo-v0.2` 完成：含共享 Qwen3-4B 表征时机头结果；Demo 预算记录 `reports/demo_budget.md` 已建、金额待填 |
 | P4 前置校验（2026-12-31） | 事件窗口覆盖 100%；特征头组内非零奖励方差 0.3%（未达 20% 门禁），采样温度 scale=4 可达 39.6%、均匀策略 99.3%；GRPO 需要探索/更不确定初始策略才有效 |
 | 消融/随机子集复测（2026-12-31） | 哈希随机 val 500 episode：完整 partial 共享表征头 macro-F1 0.994 / hold F1 0.984；仅首词 0.981 / 0.948；无 partial 0.807 / 0.475 → 结论复现，但高度依赖 oracle partial text；真实系统需增量 ASR/声学特征（先拿到首词即可恢复大部分） |
+| P6 GPU 补测结果（2027-01-01，4090） | P2 v3：TTFT p95 59.4 ms；打断响应回滚 p50 43.9 / p95 45.1 ms（基线 p50 42.3 / p95 46.6 ms，加速比 0.97×）；KV cache p50 40.0 MB / p95 45.8 MB；CUDA 峰值 allocated 8319 MB / reserved 8609 MB；主机 CPU 时机头延迟 p50 0.048 ms / p95 0.062 ms（占 TTFT p95 0.105%）。P6 门禁 **10/10 通过**（审计 20 episode × 3 策略仍全通过）；P6 退出清单中“端到端打断响应（音频）/让步延迟”仍待 P7–P9 |
 | P6 本地门禁与审计（2027-01-01，CPU） | 审计链抽检 20 episode × 3 策略（规则/SFT 头/GRPO 头）全部通过（IR 有效、两次重放 log_hash 一致、log_hash 可复算、字段/覆盖 0 错）；门禁 8 通过 / 1 部分（打断响应 p95 未记录，p50 43.0ms）/ 1 待测（KV 内存）；时机头本地延迟 p50≈0.05ms / p95≈0.11ms（占 TTFT p95 的 ≈0.16%，通过）；回滚 SOP 见 docs/ROLLBACK.md；语音端到端/让步延迟/4090 复测待 P7–P9 或 GPU 会话 |
 | P5 扩量结果（2027-01-01，4090） | 教师：SCNet `DeepSeek-V4.1-Flash-1017-Event`（deepseek 槽）+ `qwen3.8-max`（qwen 槽）；900 prompt → 894 样本（对话 300/知识 295/数学 299；50 次教师调用重试后仍失败，6 条跳过）。诊断：knowledge 一致率 0.978、math 0.969，加权开启（教师金标准确率 knowledge DS 0.946/Qwen 0.928、math DS 0.948/Qwen 0.970）；dialogue 一致率 0.121、冲突率 0.879 → 仍触发单教师回退。LoRA：893 样本 × 2 epoch = 448 步、858s，ce 0.832、KL 1.532；语义门禁 MMLU 70.0%（ratio 1.0179）、GSM8K 95.5%（ratio 1.0380）通过；adapter sha256 `42a1d084…`（.cache，不入库）。结论：扩量后仍无退化、略升；仍缺 held-out 与对话域语义评判，不声称显著提升 |
 | P5 多教师蒸馏 pilot 结果（2027-01-01，4090） | 教师 DeepSeek=deepseek-chat + Qwen=qwen3.8-max（token-plan 兼容端点）；200 条（对话100/知识50/数学50）。诊断：knowledge 一致率 0.918、math 0.980（Gold 准确率 DeepSeek/Qwen：knowledge 0.940/0.918、math 0.980/1.000），加权开启；**dialogue 字符3-gram 一致率仅 0.060、冲突率 0.940 → 按规则切断加权、退回单教师（DeepSeek）**（该代理指标对开放式回复过严）。LoRA r=16/α=32、200 样本、2 epoch、100 步、202s，ce 0.891、KL 1.590（λ=0.1）。语义门禁：MMLU 69.8% vs 68.8%（ratio 1.0148）、GSM8K 94.5% vs 92.0%（ratio 1.0272）→ 通过；时机头/IR/规则未动。adapter sha256 6f974e70…（存 `.cache`，不入库）。结论：pilot 链路成立、无退化；正式结论需扩量 + 改进对话域兼容性度量 |

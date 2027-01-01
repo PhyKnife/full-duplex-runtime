@@ -34,6 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ir", default=str(ROOT / "data" / "derived" / "interactspeech_val.jsonl"))
     ap.add_argument("--weights", default=str(ROOT / "runtime" / "timing_head" / "weights_v0.1.json"))
     ap.add_argument("--latency-n", type=int, default=2000)
+    ap.add_argument("--reuse-benchmark", action="store_true",
+                    help="复用已有 p6_gate_metrics.json 的时机头基准（保留主机测量值）")
     ap.add_argument("--report", default=str(ROOT / "reports" / "p6_gate_report.md"))
     ap.add_argument("--metrics", default=str(ROOT / "reports" / "p6_gate_metrics.json"))
     args = ap.parse_args(argv)
@@ -48,8 +50,12 @@ def main(argv: list[str] | None = None) -> int:
     precheck = load_json(reports / "p4_precheck_metrics.json", {})
     audit = load_json(reports / "p6_audit_metrics.json", {})
 
-    # 时机头本地延迟基准（本地 CPU；对比 P2 TTFT）
-    if Path(args.ir).exists() and Path(args.weights).exists():
+    # 时机头延迟基准（CPU；对比 P2 TTFT）；--reuse-benchmark 时保留已有主机测量值
+    prev_gate = load_json(reports / "p6_gate_metrics.json", {}) or {}
+    prev_bench = prev_gate.get("timing_head_benchmark") if isinstance(prev_gate, dict) else None
+    if args.reuse_benchmark and isinstance(prev_bench, dict) and prev_bench.get("n_decisions"):
+        bench = dict(prev_bench)
+    elif Path(args.ir).exists() and Path(args.weights).exists():
         bench = timing_head_benchmark(args.ir, args.weights, args.latency_n)
     else:
         bench = {"n_decisions": 0, "latency_ms_p50": 0.0, "latency_ms_p95": 0.0,
@@ -146,25 +152,34 @@ def main(argv: list[str] | None = None) -> int:
              bench["latency_ms_p50"], bench["latency_ms_p95"],
              100.0 * bench["ratio_vs_ttft_p50"], 100.0 * bench["ratio_vs_ttft_p95"]),
          "status": "通过" if bench["ratio_vs_ttft_p95"] <= 0.10 else "未通过",
-         "source": "本地基准（featurize+线性头+softmax）；建议 4090 主机复测"},
+         "source": "audit.gate.timing_head_benchmark（本报告生成主机 CPU）"},
         {"id": "engineering_kv_memory", "dim": "工程", "criterion": "KV 内存/显存有实测记录",
          "measured": kv_measured,
          "status": "通过" if kv_parts else "待测",
          "source": "reports/p2_streaming_metrics.json（kv_cache_mb_p50 / cuda_max_memory_*）"},
     ]
 
-    # P6 退出清单
+    # P6 退出清单（动态取数）
+    n_p5 = (p5_train.get("data") or {}).get("n_samples", "?")
+    p0_scores = p0.get("scores") or {}
+    p0_mmlu = (p0_scores.get("mmlu") or {}).get("accuracy")
+    p0_gsm = (p0_scores.get("gsm8k") or {}).get("accuracy")
+    p0_text = ("MMLU %.1f%% / GSM8K %.1f%%" % (100.0 * p0_mmlu, 100.0 * p0_gsm)
+               if (p0_mmlu is not None and p0_gsm is not None) else "P0 基线")
+    int_resp_text = (("p50 %.1f ms / p95 %.1f ms" % (int_resp_p50, int_resp_p95)) if int_resp_p95
+                     else ("p50 %.1f ms" % int_resp_p50))
     checklist = [
         {"item": "端到端打断响应", "status": "部分通过",
-         "detail": "文本级 P2：TTFT p95 67.2 ms、打断回滚首 token p50 43.0 ms；音频端到端待 P7–P9"},
+         "detail": "文本级 P2：TTFT p95 %.1f ms、打断回滚首 token %s；音频端到端待 P7–P9" % (
+             ttft, int_resp_text)},
         {"item": "让步延迟", "status": "待测",
          "detail": "缺少运行时埋点/音频链路，P7–P9 补测"},
         {"item": "抢话率", "status": "通过",
-         "detail": "文本回放 FP=0%（val 95,858 决策点）；端到端待 P7"},
+         "detail": "文本回放 FP=0%%（val %d 决策点）；端到端待 P7" % val_n},
         {"item": "语义退化", "status": "通过" if sem_ok else "未通过",
-         "detail": sem_text + ("（P5 pilot，扩量后方可下正式结论）" if sem_ok else "")},
+         "detail": sem_text + ("（P5 %s 条，无 held-out；正式结论需补 held-out/对话域评判）" % n_p5 if sem_ok else "")},
         {"item": "灾难性遗忘（对照 P0 基线）", "status": "通过" if bool(p0.get("scores")) and sem_ok else "待测",
-         "detail": "P0 基线已记录（MMLU 68.8% / GSM8K 92.0%）；P5 对照通过"},
+         "detail": "P0 基线已记录（%s）；P5 对照%s" % (p0_text, "通过" if sem_ok else "未通过/待测")},
         {"item": "审计链抽检", "status": "通过" if audit.get("all_pass") else ("未通过" if audit else "待测"),
          "detail": "p6_audit_metrics all_pass=%s（%s 个 episode × %s 策略）" % (
              audit.get("all_pass"), audit.get("n_episodes", 0), len(audit.get("policies", [])))},
@@ -193,19 +208,12 @@ def main(argv: list[str] | None = None) -> int:
             "p0": "reports/p0_base_baseline_metrics.json",
             "audit": "reports/p6_audit_metrics.json",
         },
-        "pending": ([
+        "pending": [x for x in [
             ("打断响应 p95（需重跑 P2：bash scripts/run_p6_gpu.sh）" if not int_resp_p95 else None),
             ("KV 内存/显存（需重跑 P2）" if not kv_parts else None),
-            "时机头延迟：建议在 4090 主机跑本报告取主机 CPU 数值",
             "P5 对话域语义评判 + held-out 后重跑门禁",
             "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9",
-        ] and [x for x in [
-            ("打断响应 p95（需重跑 P2：bash scripts/run_p6_gpu.sh）" if not int_resp_p95 else None),
-            ("KV 内存/显存（需重跑 P2）" if not kv_parts else None),
-            "时机头延迟：建议在 4090 主机跑本报告取主机 CPU 数值",
-            "P5 对话域语义评判 + held-out 后重跑门禁",
-            "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9",
-        ] if x]),
+        ] if x],
     }
     Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
     Path(args.metrics).write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
@@ -246,10 +254,10 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("")
     lines.append("## 限制")
     lines.append("")
-    lines.append("- 延迟来自单条串行 greedy 4090 朴素 HF 实现（P2），不含并发/调度；非优化后推理性能。")
-    lines.append("- 语义/遗忘为 P5 pilot（200 条）结论；扩量后才能作为正式发布依据。")
+    lines.append("- 延迟来自单条串行 greedy 4090 朴素 HF 实现（P2 v3），不含并发/调度；非优化后推理性能。")
+    lines.append("- 语义/遗忘为 P5 扩量（%s 条）结论；仍缺 held-out 与对话域语义评判，正式发布前需补齐。" % n_p5)
     lines.append("- 语音端到端（打断响应、让步延迟、抢话率）尚未实现（P7–P9）。")
-    lines.append("- 时机头延迟为本地 CPU 基准，未在 4090 主机复测；KV 内存未采集。")
+    lines.append("- 时机头延迟基准平台：%s；KV 内存/显存来自 P2 v3（kv_cache_mb_p50 / cuda_max_memory_*）。" % bench["platform"])
     lines.append("")
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.report).write_text("\n".join(lines), encoding="utf-8")
