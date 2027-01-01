@@ -35,17 +35,17 @@
       "ok": true
     }
   ],
-  "session_id": "smoke-llm_local-20270101-224522-1",
-  "session_dir": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224522-1",
-  "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224522-1/timeline.jsonl",
-  "n_records": 95,
+  "session_id": "smoke-llm_local-20270101-225906-1",
+  "session_dir": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-225906-1",
+  "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-225906-1/timeline.jsonl",
+  "n_records": 91,
   "counts": {
     "session_start": 1,
     "frame": 28,
-    "decision": 20,
+    "decision": 17,
     "vad": 4,
     "asr_partial": 2,
-    "state_update": 8,
+    "state_update": 7,
     "asr_committed": 2,
     "client_event": 2,
     "agent_turn_start": 2,
@@ -60,15 +60,15 @@
   "timeline_verified": true,
   "timeline_verify_message": "ok",
   "align": {
-    "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224522-1/timeline.jsonl",
-    "n_records": 95,
+    "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-225906-1/timeline.jsonl",
+    "n_records": 91,
     "status": "通过（含不适用项）",
     "checks": [
       {
         "name": "timeline_integrity",
         "status": "通过",
         "detail": "ok",
-        "n_decisions": 20,
+        "n_decisions": 17,
         "field_errors": []
       },
       {
@@ -113,7 +113,7 @@
   "result": {
     "committed_text": "What is the capital of France?",
     "decision": {
-      "decision_id": "smoke-llm_local-20270101-224522-1-d00005",
+      "decision_id": "smoke-llm_local-20270101-225906-1-d00005",
       "action": "speak",
       "state_before": "ready_to_speak"
     },
@@ -121,13 +121,13 @@
     "turns": [
       {
         "round": 1,
-        "turn_id": "smoke-llm_local-20270101-224522-1#t1",
+        "turn_id": "smoke-llm_local-20270101-225906-1#t1",
         "status": "completed",
         "llm_done_text": "The capital of France is Paris."
       },
       {
         "round": 2,
-        "turn_id": "smoke-llm_local-20270101-224522-1#t2",
+        "turn_id": "smoke-llm_local-20270101-225906-1#t2",
         "status": "completed",
         "llm_done_text": "The capital of France is Paris."
       }
@@ -138,7 +138,7 @@
       "The capital of France is Paris."
     ],
     "turn_end_status": "completed",
-    "log_hash": "00c2fa51bb5f4acbe646e5297f352e02767155590e9bb2b5eb506128bda34c64",
+    "log_hash": "fab5cbe33dde0325694f0839cf1d908652c6e3045d051fa3da039617a51f45d1",
     "n_binary_messages": 0
   },
   "received_types": [
@@ -155,9 +155,6 @@
     "decision",
     "agent_turn_start",
     "decision",
-    "decision",
-    "decision",
-    "decision",
     "llm_token",
     "llm_token",
     "decision",
@@ -171,9 +168,9 @@
     "llm_done",
     "agent_turn_end",
     "decision",
-    "decision",
     "vad",
     "asr_partial",
+    "decision",
     "decision",
     "decision",
     "decision",
@@ -188,16 +185,16 @@
     "decision",
     "llm_token",
     "llm_token",
-    "decision",
     "llm_token",
+    "decision",
     "llm_token",
     "tts_text",
     "llm_done",
     "agent_turn_end",
     "session_end"
   ],
-  "elapsed_s": 9.96,
-  "server_log": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224522-1/server.log",
+  "elapsed_s": 10.06,
+  "server_log": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-225906-1/server.log",
   "server_health": {
     "ok": true,
     "service": "full-duplex-p7",
@@ -209,7 +206,9 @@
     "llm_dtype": "bfloat16",
     "llm_adapter": "",
     "llm_preloaded": true,
-    "llm_load_ms": 6714.7,
+    "llm_load_ms": 6705.8,
+    "llm_warmup": true,
+    "llm_warmup_ms": 435.8,
     "asr": "stub",
     "asr_model": "base",
     "vad": "stub",

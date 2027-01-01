@@ -1,9 +1,9 @@
 # P7.0 冒烟结果（llm_local）
 
-- 判定：**通过**；耗时 10.0s
-- 会话：`smoke-llm_local-20270101-224532-2`；时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224532-2/timeline.jsonl`（94 条记录）
+- 判定：**通过**；耗时 9.9s
+- 会话：`smoke-llm_local-20270101-225906-2`；时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-225906-2/timeline.jsonl`（92 条记录）
 - 时间轴完整性：通过（ok）
-- 服务端预加载/健康：`{"mode": "ptt", "llm": "transformers", "llm_model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507", "llm_device": "cuda", "llm_dtype": "bfloat16", "llm_adapter": "", "llm_preloaded": true, "llm_load_ms": 6722.2, "vad": "stub", "asr": "stub", "tts": "browser"}`
+- 服务端预加载/健康：`{"mode": "ptt", "llm": "transformers", "llm_model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507", "llm_device": "cuda", "llm_dtype": "bfloat16", "llm_adapter": "", "llm_preloaded": true, "llm_load_ms": 6542.6, "vad": "stub", "asr": "stub", "tts": "browser"}`
 
 ## 检查项
 
@@ -20,12 +20,12 @@
 
 ## 接收/记录类型计数
 
-- 服务端→客户端消息类型：`{"agent_turn_end": 2, "agent_turn_start": 2, "asr_committed": 2, "asr_partial": 2, "decision": 20, "hello": 1, "llm_done": 2, "llm_token": 14, "session_end": 1, "session_ready": 1, "tts_text": 2, "vad": 4}`
-- 时间轴记录类型：`{"session_start": 1, "frame": 28, "decision": 20, "vad": 4, "asr_partial": 2, "state_update": 7, "asr_committed": 2, "client_event": 2, "agent_turn_start": 2, "llm_token": 14, "tts_text": 2, "llm_done": 2, "playback_event": 4, "agent_turn_end": 2, "session_close": 1, "session_end": 1}`
+- 服务端→客户端消息类型：`{"agent_turn_end": 2, "agent_turn_start": 2, "asr_committed": 2, "asr_partial": 2, "decision": 17, "hello": 1, "llm_done": 2, "llm_token": 14, "session_end": 1, "session_ready": 1, "tts_text": 2, "vad": 4}`
+- 时间轴记录类型：`{"session_start": 1, "frame": 28, "decision": 17, "vad": 4, "asr_partial": 2, "state_update": 8, "asr_committed": 2, "client_event": 2, "agent_turn_start": 2, "llm_token": 14, "tts_text": 2, "llm_done": 2, "playback_event": 4, "agent_turn_end": 2, "session_close": 1, "session_end": 1}`
 
 ## 时间轴对齐核对
 
-> 时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-224532-2/timeline.jsonl`；记录数：94；总体：**通过（含不适用项）**
+> 时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-225906-2/timeline.jsonl`；记录数：92；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
@@ -49,7 +49,7 @@
 {
   "committed_text": "What is the capital of France?",
   "decision": {
-    "decision_id": "smoke-llm_local-20270101-224532-2-d00005",
+    "decision_id": "smoke-llm_local-20270101-225906-2-d00005",
     "action": "speak",
     "state_before": "ready_to_speak"
   },
@@ -57,13 +57,13 @@
   "turns": [
     {
       "round": 1,
-      "turn_id": "smoke-llm_local-20270101-224532-2#t1",
+      "turn_id": "smoke-llm_local-20270101-225906-2#t1",
       "status": "completed",
       "llm_done_text": "The capital of France is Paris."
     },
     {
       "round": 2,
-      "turn_id": "smoke-llm_local-20270101-224532-2#t2",
+      "turn_id": "smoke-llm_local-20270101-225906-2#t2",
       "status": "completed",
       "llm_done_text": "The capital of France is Paris."
     }
@@ -74,7 +74,7 @@
     "The capital of France is Paris."
   ],
   "turn_end_status": "completed",
-  "log_hash": "ae0f1e6d5e18f1f1dc8e1fc9eefb5ff254d63652c857457ee39e21be7a0ee22b",
+  "log_hash": "db028ae78b91da427a48edd6c7689d419e228bd286bd78d0fcfea454b2114581",
   "n_binary_messages": 0
 }
 ```
