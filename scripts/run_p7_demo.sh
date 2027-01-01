@@ -3,8 +3,11 @@
 # 默认：stub VAD/ASR/LLM + 浏览器 SpeechSynthesis + ptt（无 GPU 路径）。
 # 真实组件示例（本机 CPU）：
 #   P7_VAD=silero P7_ASR=faster-whisper P7_ASR_LANGUAGE=en bash scripts/run_p7_demo.sh
+# 服务端本地流式 TTS 示例（Piper 1.2.0 MIT + LJSpeech 公有领域声音）：
+#   P7_TTS=piper bash scripts/run_p7_demo.sh
 # duplex 示例（AEC 回环检查通过后才允许打断判定）：
-#   P7_MODE=duplex P7_AEC_OK=1 bash scripts/run_p7_demo.sh
+#   P7_MODE=duplex P7_AEC_CHECK=1 bash scripts/run_p7_demo.sh   # 客户端点“AEC 回环检查”
+#   P7_MODE=duplex P7_AEC_OK=1 bash scripts/run_p7_demo.sh      # 已知回环检查通过
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -30,6 +33,7 @@ exec python3 -m runtime.audio.server \
   --asr-language "${P7_ASR_LANGUAGE:-}" --asr-partial-ms "${P7_ASR_PARTIAL_MS:-600}" \
   --vad "${P7_VAD:-stub}" --vad-threshold "${P7_VAD_THRESHOLD:-0.5}" \
   --tts "${P7_TTS:-browser}" \
+  --tts-model "${P7_TTS_MODEL:-$ROOT/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx}" \
   --mode "${P7_MODE:-ptt}" \
   --policy "${P7_POLICY:-sft}" \
-  ${P7_AEC_OK:+--aec-ok}
+  ${P7_AEC_OK:+--aec-ok} ${P7_AEC_CHECK:+--aec-check}

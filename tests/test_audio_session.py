@@ -48,7 +48,7 @@ class AudioSessionTestBase(unittest.IsolatedAsyncioTestCase):
                            aec_ok: bool = False, policy: str = "rule",
                            phrase: str = "你好，请介绍一下你自己。",
                            llm: StubLLM | None = None, tts_mode: str = "browser",
-                           vad: StubVAD | None = None):
+                           vad: StubVAD | None = None, asr: StubASR | None = None):
         clock = FakeClock()
         transport = RecordingTransport()
         s = SessionOrchestrator(
@@ -57,7 +57,7 @@ class AudioSessionTestBase(unittest.IsolatedAsyncioTestCase):
                 mode=mode,
                 policy=policy,
                 vad=vad or StubVAD(),
-                asr=StubASR(phrase=phrase),
+                asr=asr or StubASR(phrase=phrase),
                 llm=llm or StubLLM(reply="好的。", first_delay_ms=0, chunk_delay_ms=0),
                 tts_mode=tts_mode,
                 transport=transport,
@@ -238,6 +238,81 @@ class TestClientStop(AudioSessionTestBase):
                     await s.tick(clock.now)
                 self.assertEqual(sum(1 for r in s.recorder.records if r["type"] == "agent_turn_start"), n_speak_turns)
                 await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestSftBargeinGuard(AudioSessionTestBase):
+    async def _agent_speaking_session(self, td, session_id: str, phrases: list[str]):
+        long_reply = "这是一段很长的回复，用来测试中文持续说话护栏是否触发让出以及附和不被打断。"
+        asr = StubASR(phrases=phrases, word_ms=100, partial_step_ms=100)
+        s, clock, transport = await self.make_session(
+            td, session_id=session_id, mode="duplex", aec_ok=True, policy="sft",
+            asr=asr,
+            llm=StubLLM(reply=long_reply, first_delay_ms=0, chunk_delay_ms=5, chunk_chars=1),
+        )
+        t = await self.user_turn(s, clock, 0)  # 第一句 → SFT 头 speak
+        await asyncio.sleep(0.02)
+        self.assertTrue(s.agent_speaking, "第一句未能触发代理说话")
+        return s, clock, transport, t
+
+    async def _speak_while_agent(self, s, clock, t, ms: int = 640):
+        t2 = t
+        frames = tone_frames(ms)
+        for i, f in enumerate(frames):
+            t2 += 40
+            clock.now = t2
+            await s.push_audio(f, t2)
+            if (i + 1) % 3 == 0:  # 模拟 ~120ms ticker
+                clock.now = t2
+                await s.tick(t2)
+        clock.now = t2
+        await s.tick(t2)
+        return t2
+
+    async def test_chinese_sustained_speech_yields(self):
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport, t = await self._agent_speaking_session(
+                td, "guard-cn", ["你好，请介绍一下你自己。", "等等"]
+            )
+            try:
+                t2 = await self._speak_while_agent(s, clock, t, ms=640)
+                self.assertFalse(s.agent_speaking, "持续中文说话应触发让出")
+                recs = s.recorder.records
+                types = [r["type"] for r in recs]
+                self.assertIn("bargein", types)
+                self.assertIn("llm_cancel", types)
+                guard = [d for d in s.decision_records() if d.get("fallback_reason") == "sustained_user_speech"]
+                self.assertTrue(guard, "应记录 sustained_user_speech 护栏决策")
+                self.assertEqual(guard[0]["action"], "hold")
+                self.assertTrue(guard[0].get("yield_guard"))
+                for d in s.decision_records():
+                    self.assertEqual(online_decision_field_errors(d), [])
+                await s.close(t2 + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+                self.assertNotEqual(overall(check_timeline(s.recorder.records)), "未通过")
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+    async def test_backchannel_does_not_interrupt(self):
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport, t = await self._agent_speaking_session(
+                td, "guard-bc", ["你好，请介绍一下你自己。", "嗯嗯"]
+            )
+            try:
+                t2 = await self._speak_while_agent(s, clock, t, ms=640)
+                self.assertTrue(s.agent_speaking, "附和（嗯嗯）不应打断代理")
+                recs = s.recorder.records
+                self.assertFalse(any(r["type"] == "bargein" for r in recs))
+                self.assertFalse(
+                    any(d.get("fallback_reason") == "sustained_user_speech" for d in s.decision_records())
+                )
+                await s.close(t2 + 100)
                 ok, msg = verify_timeline(s.recorder.records)
                 self.assertTrue(ok, msg)
             finally:

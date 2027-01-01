@@ -15,12 +15,20 @@ if ! PYTHONPATH="$ROOT/.cache/vendor" python3 -c "import fastapi, websockets" >/
   exit 1
 fi
 
-SCENARIOS="${P7_SCENARIOS:-stub_ptt duplex_cancel}"
+SCENARIOS="${P7_SCENARIOS:-stub_ptt duplex_cancel multi_turn aec_check aec_echo}"
 for s in $SCENARIOS; do
   python3 tools/p7_smoke.py --scenario "$s" \
     --metrics "reports/p7_smoke_${s}.json" \
     --report "reports/p7_smoke_${s}.md"
 done
+
+if [ -f ".cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx" ]; then
+  python3 tools/p7_smoke.py --scenario tts_piper \
+    --metrics reports/p7_smoke_tts_piper.json \
+    --report reports/p7_smoke_tts_piper.md
+else
+  echo "跳过 tts_piper：缺少 Piper 声音模型（bash scripts/setup_p7_env.sh 下载；许可核对见 reports/p7_audio_report.md）" >&2
+fi
 
 if [ "${RUN_REAL:-0}" = "1" ]; then
   python3 tools/p7_smoke.py --scenario real \

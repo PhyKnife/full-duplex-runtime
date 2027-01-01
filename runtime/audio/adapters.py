@@ -248,16 +248,20 @@ class SileroVAD(VADAdapter):
         threshold: float = 0.5,
         min_speech_ms: int = 200,
         min_silence_ms: int = 300,
+        energy_floor: float = 0.015,
         model: Any | None = None,
     ):
         self.threshold = float(threshold)
         self.min_speech_ms = int(min_speech_ms)
         self.min_silence_ms = int(min_silence_ms)
+        # 结束边界用“概率高且能量达标”的最后一块（过滤呼吸/混响尾音，避免 speech_end 晚于 ASR 词尾）
+        self.energy_floor = float(energy_floor)
         self._model = model
         self._buf = b""
         self._speaking = False
         self._speech_start_ms: float | None = None
         self._last_speech_ms: float | None = None
+        self._last_voiced_ms: float | None = None
         self._silence_ms = 0.0
         self._pending_speech_ms = 0.0
         self._stream_start_t: float | None = None
@@ -306,6 +310,8 @@ class SileroVAD(VADAdapter):
             self._last_prob = prob
             energy = pcm16_rms(chunk)
             is_speech = prob >= self.threshold
+            if is_speech and energy >= self.energy_floor:
+                self._last_voiced_ms = chunk_end_ms
             if not self._speaking:
                 if is_speech:
                     if self._speech_start_ms is None:
@@ -336,12 +342,21 @@ class SileroVAD(VADAdapter):
                 else:
                     self._silence_ms += VAD_CHUNK_SAMPLES * 1000.0 / SAMPLE_RATE
                     if self._silence_ms >= self.min_silence_ms:
-                        end_ms = self._last_speech_ms if self._last_speech_ms is not None else chunk_start_ms
+                        end_ms = (
+                            self._last_voiced_ms
+                            if self._last_voiced_ms is not None
+                            else (
+                                self._last_speech_ms
+                                if self._last_speech_ms is not None
+                                else chunk_start_ms
+                            )
+                        )
                         self._speaking = False
                         self._silence_ms = 0.0
                         self._speech_start_ms = None
                         self._pending_speech_ms = 0.0
                         self._last_speech_ms = None
+                        self._last_voiced_ms = None
                         events.append(
                             VadEvent(
                                 "speech_end",
@@ -356,7 +371,7 @@ class SileroVAD(VADAdapter):
     def flush(self, t_ms: int) -> list[VadEvent]:
         events: list[VadEvent] = []
         if self._speaking:
-            end_ms = self._last_speech_ms
+            end_ms = self._last_voiced_ms if self._last_voiced_ms is not None else self._last_speech_ms
             if end_ms is None and self._stream_start_t is not None:
                 end_ms = self._stream_start_t + self._samples_done * 1000.0 / SAMPLE_RATE
             events.append(
@@ -373,8 +388,9 @@ class SileroVAD(VADAdapter):
             self._speech_start_ms = None
             self._pending_speech_ms = 0.0
             self._last_speech_ms = None
+            self._last_voiced_ms = None
         elif self._speech_start_ms is not None and self._pending_speech_ms > 0:
-            end_ms = self._last_speech_ms
+            end_ms = self._last_voiced_ms if self._last_voiced_ms is not None else self._last_speech_ms
             if end_ms is None and self._stream_start_t is not None:
                 end_ms = self._stream_start_t + self._samples_done * 1000.0 / SAMPLE_RATE
             events.append(
@@ -398,6 +414,7 @@ class SileroVAD(VADAdapter):
             self._speech_start_ms = None
             self._pending_speech_ms = 0.0
             self._last_speech_ms = None
+            self._last_voiced_ms = None
         return events
 
     def reset(self) -> None:
@@ -405,6 +422,7 @@ class SileroVAD(VADAdapter):
         self._speaking = False
         self._speech_start_ms = None
         self._last_speech_ms = None
+        self._last_voiced_ms = None
         self._silence_ms = 0.0
         self._pending_speech_ms = 0.0
         self._stream_start_t = None
@@ -875,6 +893,103 @@ class StubTTS(TTSAdapter):
                 await asyncio.sleep(self.chunk_delay_ms / 1000.0)
 
 
+def default_piper_model_path() -> Path:
+    return (
+        Path(__file__).resolve().parents[2]
+        / ".cache" / "models" / "piper" / "en_US-ljspeech-high"
+        / "en_US-ljspeech-high.onnx"
+    )
+
+
+class PiperTTS(TTSAdapter):
+    """本地服务端流式 TTS：Piper（piper-tts 1.2.0 MIT + LJSpeech 公有领域声音，22.05k→16k）。
+
+    P7.1 可在本机 CPU 合成；声音模型许可需在下载/分发前核对
+    （默认 en_US-ljspeech-high：LJSpeech public domain；见 reports/p7_audio_report.md）。
+    """
+
+    name = "piper-tts-ljspeech-high"
+
+    def __init__(
+        self,
+        model_path: str | Path | None = None,
+        config_path: str | Path | None = None,
+        sample_rate: int = SAMPLE_RATE,
+        chunk_ms: int = FRAME_MS,
+        length_scale: float = 1.0,
+    ):
+        self.model_path = Path(model_path) if model_path else default_piper_model_path()
+        self.config_path = Path(config_path) if config_path else None
+        self.sample_rate = int(sample_rate)
+        self.chunk_ms = int(chunk_ms)
+        self.length_scale = float(length_scale)
+        self._voice: Any | None = None
+        self._native_rate: int | None = None
+        self._cancelled: set[str] = set()
+
+    def _load(self) -> None:
+        if self._voice is not None:
+            return
+        if not self.model_path.exists():
+            raise RuntimeError(
+                "缺少 Piper 声音模型: %s（运行 bash scripts/setup_p7_env.sh 下载；"
+                "声音许可见 reports/p7_audio_report.md）" % self.model_path
+            )
+        try:
+            from piper import PiperVoice
+        except Exception as exc:  # pragma: no cover
+            raise RuntimeError(
+                "PiperTTS 需要 piper-tts==1.2.0 + piper-phonemize（见 scripts/setup_p7_env.sh）: "
+                + str(exc)
+            ) from exc
+        self._voice = PiperVoice.load(self.model_path, self.config_path)
+        self._native_rate = int(self._voice.config.sample_rate)
+
+    def cancel(self, turn_id: str) -> None:
+        self._cancelled.add(str(turn_id))
+
+    def _synthesize_native(self, text: str) -> bytes:
+        self._load()
+        assert self._voice is not None
+        parts = list(
+            self._voice.synthesize_stream_raw(text, length_scale=self.length_scale)
+        )
+        return b"".join(parts)
+
+    def _resample_to_output(self, pcm16: bytes) -> bytes:
+        if not pcm16 or self._native_rate == self.sample_rate:
+            return pcm16
+        try:
+            import numpy as np
+            from scipy.signal import resample_poly
+        except Exception:  # pragma: no cover
+            # 无 scipy 时退化为最近邻/线性简单重采样（不推荐，仅兜底）
+            import numpy as np
+
+            x = np.frombuffer(pcm16, dtype="<i2").astype("float32")
+            n_out = max(1, int(round(len(x) * self.sample_rate / self._native_rate)))
+            idx = np.linspace(0, len(x) - 1, n_out)
+            y = np.interp(idx, np.arange(len(x)), x)
+            return np.clip(y, -32768, 32767).astype("<i2").tobytes()
+        x = np.frombuffer(pcm16, dtype="<i2").astype("float32")
+        y = resample_poly(x, self.sample_rate, int(self._native_rate or self.sample_rate))
+        return np.clip(y, -32768, 32767).astype("<i2").tobytes()
+
+    async def stream(self, turn_id: str, text: str) -> AsyncIterator[bytes]:
+        if str(turn_id) in self._cancelled:
+            return
+        native = await asyncio.to_thread(self._synthesize_native, text)
+        if str(turn_id) in self._cancelled:
+            return
+        pcm = self._resample_to_output(native)
+        chunk_samples = max(1, int(SAMPLE_RATE * self.chunk_ms / 1000))
+        chunk_bytes = chunk_samples * 2
+        for i in range(0, len(pcm), chunk_bytes):
+            if str(turn_id) in self._cancelled:
+                return
+            yield pcm[i : i + chunk_bytes]
+
+
 # --------------------------------------------------------------------------- #
 # Transport
 # --------------------------------------------------------------------------- #
@@ -941,8 +1056,11 @@ def create_tts(name: str, **kwargs: Any) -> TTSAdapter | None:
         return None  # 由浏览器 SpeechSynthesis 播放（客户端适配器）
     if key in ("stub", "fake"):
         return StubTTS(**kwargs)
-    if key in ("local", "piper", "sherpa"):
-        raise NotImplementedError("服务端本地流式 TTS 计划在 P7.1 实现")
+    if key in ("local", "piper"):
+        model_path = kwargs.pop("model_path", None) or kwargs.pop("tts_model", None)
+        return PiperTTS(model_path=model_path, **kwargs)
+    if key in ("sherpa", "sherpa-onnx"):
+        raise NotImplementedError("sherpa-onnx TTS 未接入（当前默认本地 TTS 为 Piper）")
     raise ValueError("未知 TTS 适配器: " + str(name))
 
 

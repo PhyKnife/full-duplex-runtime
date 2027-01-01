@@ -143,6 +143,9 @@ def check_timeline(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         action = rec.get("action")
         state_before = rec.get("state_before")
+        if rec.get("fallback_reason") == "sustained_user_speech":
+            # 持续说话护栏按设计延迟到阈值后才让出，不属于“边界事件后的立即响应”
+            continue
         is_response = (state_before == "ready_to_speak" and action == "speak") or (
             state_before == "speaking" and action in ("hold", "continue_listen")
         )
@@ -273,10 +276,19 @@ def check_timeline(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     else:
         pos_violations: list[dict[str, Any]] = []
         max_dev = 0.0
+        n_checked_turns = 0
+        cancelled_turns = {
+            str(r.get("turn_id"))
+            for r in records
+            if r.get("type") in ("bargein", "tts_cancel") and r.get("turn_id")
+        }
         for turn, total_ms in chunk_ms_by_turn.items():
+            if turn in cancelled_turns:
+                continue  # 被打断的 TTS：播放位置按已播时长停止，不与整段累计时长比较
             last = [r for r in pos_events if str(r.get("turn_id")) == turn]
             if not last:
                 continue
+            n_checked_turns += 1
             recorded = float(last[-1].get("position_ms") or 0.0)
             dev = abs(recorded - total_ms)
             max_dev = max(max_dev, dev)
@@ -293,8 +305,10 @@ def check_timeline(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             _check(
                 "playback_position",
                 PASS if not pos_violations else FAIL,
-                "最大偏差 %.0fms，阈值 %dms" % (max_dev, THRESHOLD_PLAYBACK_POSITION_MS),
+                "n=%d，最大偏差 %.0fms，阈值 %dms（被打断回合跳过）"
+                % (n_checked_turns, max_dev, THRESHOLD_PLAYBACK_POSITION_MS),
                 threshold_ms=THRESHOLD_PLAYBACK_POSITION_MS,
+                n_turns=n_checked_turns,
                 max_deviation_ms=round(max_dev, 1),
                 violations=pos_violations[:10],
             )

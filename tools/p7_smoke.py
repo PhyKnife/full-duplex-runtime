@@ -39,6 +39,7 @@ import websockets  # noqa: E402
 from tools.align_audio_timeline import render_markdown as align_markdown  # noqa: E402
 from tools.align_audio_timeline import run as align_run  # noqa: E402
 from runtime.audio.timeline import load_timeline, verify_timeline  # noqa: E402
+from runtime.audio.aec import tone_pcm  # noqa: E402
 
 SAMPLE_RATE = 16000
 FRAME_SAMPLES = 640
@@ -106,6 +107,7 @@ class WsClient:
         self.messages: list[dict[str, Any]] = []
         self.types: list[str] = []
         self.n_binary = 0
+        self.binary_bytes = 0
         self.cursor = 0
         self._event = asyncio.Event()
         self._reader: asyncio.Task | None = None
@@ -118,6 +120,7 @@ class WsClient:
             async for raw in self.ws:
                 if isinstance(raw, (bytes, bytearray)):
                     self.n_binary += 1
+                    self.binary_bytes += len(raw)
                 else:
                     try:
                         msg = json.loads(raw)
@@ -302,6 +305,199 @@ async def run_duplex_cancel(ws: Any, client: WsClient, args: argparse.Namespace)
     }
 
 
+async def _auto_ack_tts(client: WsClient, stop_event: asyncio.Event) -> None:
+    seen = 0
+    while not stop_event.is_set():
+        while seen < len(client.messages):
+            msg = client.messages[seen]
+            seen += 1
+            if msg.get("type") != "tts_text":
+                continue
+            for ev in ("started", "ended"):
+                try:
+                    await client.send_json(
+                        {
+                            "type": "playback_event",
+                            "event": ev,
+                            "text": msg.get("text"),
+                            "turn_id": msg.get("turn_id"),
+                            "t_ms": 0,
+                        }
+                    )
+                except Exception:
+                    return
+        await asyncio.sleep(0.01)
+
+
+async def _wait_count(
+    client: WsClient, msg_type: str, count: int, timeout: float = 20.0, **extra: Any
+) -> dict[str, Any] | None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        hits = [
+            m for m in client.messages
+            if m.get("type") == msg_type and all(m.get(k) == v for k, v in extra.items())
+        ]
+        if len(hits) >= count:
+            return hits[count - 1]
+        await asyncio.sleep(0.01)
+    return None
+
+
+async def run_multi_turn(ws: Any, client: WsClient, args: argparse.Namespace) -> dict[str, Any]:
+    """连续多轮验收：每轮说完 → committed → speak → tts/playback → agent_turn_end。"""
+    ready = await client.wait_any(lambda m: m.get("type") == "session_ready", 15)
+    if ready is None:
+        raise RuntimeError("未收到 session_ready")
+    stop_ack = asyncio.Event()
+    ack_task = asyncio.create_task(_auto_ack_tts(client, stop_ack))
+    turns = max(1, int(args.turns))
+    turn_log: list[dict[str, Any]] = []
+    try:
+        for i in range(1, turns + 1):
+            await client.send_audio(tone_frames(640) + silence_frames(360))
+            committed = await _wait_count(client, "asr_committed", i, 20)
+            if committed is None:
+                raise RuntimeError("第 %d 轮未收到 asr_committed" % i)
+            if not committed.get("words"):
+                raise RuntimeError("第 %d 轮 committed 缺少词时间戳" % i)
+            decision = await _wait_count(
+                client, "decision", 1, 20, action="speak"
+            ) if i == 1 else None
+            if i == 1 and decision is None:
+                raise RuntimeError("第 1 轮未收到 speak 决策")
+            start = await _wait_count(client, "agent_turn_start", i, 20)
+            if start is None:
+                raise RuntimeError("第 %d 轮未开始代理回合" % i)
+            end = await _wait_count(
+                client, "agent_turn_end", i, 20, status="completed"
+            )
+            if end is None:
+                raise RuntimeError("第 %d 轮代理回合未完成" % i)
+            turn_log.append(
+                {
+                    "round": i,
+                    "committed": committed.get("text"),
+                    "turn_id": start.get("turn_id"),
+                    "status": end.get("status"),
+                }
+            )
+        await client.send_json({"type": "session_end"})
+        end = await client.wait_any(lambda m: m.get("type") == "session_end", 10)
+        if end is None:
+            raise RuntimeError("未收到 session_end")
+        return {"turns": turn_log, "log_hash": end.get("log_hash")}
+    finally:
+        stop_ack.set()
+        ack_task.cancel()
+        try:
+            await ack_task
+        except (asyncio.CancelledError, Exception):
+            pass
+
+
+async def run_aec_check(ws: Any, client: WsClient, args: argparse.Namespace) -> dict[str, Any]:
+    """AEC 回环检查：quiet 应通过并启用打断；echo 仿真应失败并保持禁用。"""
+    ready = await client.wait_any(lambda m: m.get("type") == "session_ready", 15)
+    if ready is None:
+        raise RuntimeError("未收到 session_ready")
+    if ready.get("bargein_allowed"):
+        raise RuntimeError("AEC 检查前不应允许 bargein（应使用 --aec-check 而非 --aec-ok）")
+    await client.send_json({"type": "aec_check_start"})
+    probe = await client.wait_any(lambda m: m.get("type") == "aec_probe", 10)
+    if probe is None:
+        raise RuntimeError("未收到 aec_probe")
+    dur = int(probe.get("duration_ms") or 1500)
+    if args.scenario == "aec_echo":
+        mic = tone_pcm(dur, freq=float(probe.get("freq", 440.0)), amp=float(probe.get("amp", 0.25)))
+        frames = pcm16_to_frames(mic)
+    else:
+        frames = silence_frames(dur)
+    await client.send_audio(frames, pace_s=0.0)
+    await client.send_json({"type": "aec_check_end"})
+    res = await client.wait_any(lambda m: m.get("type") == "aec_result", 15)
+    if res is None:
+        raise RuntimeError("未收到 aec_result")
+    expected_pass = args.scenario != "aec_echo"
+    if bool(res.get("passed")) != expected_pass:
+        raise RuntimeError("AEC 检查结果异常: expected_pass=%s result=%r" % (expected_pass, res))
+    if bool(res.get("bargein_allowed")) != expected_pass:
+        raise RuntimeError("bargein_allowed 与检查结果不一致: %r" % (res,))
+    await client.send_json({"type": "session_end"})
+    end = await client.wait_any(lambda m: m.get("type") == "session_end", 10)
+    if end is None:
+        raise RuntimeError("未收到 session_end")
+    return {
+        "passed": bool(res.get("passed")),
+        "bargein_allowed": bool(res.get("bargein_allowed")),
+        "corr_max": res.get("corr_max"),
+        "lag_ms": res.get("lag_ms"),
+        "echo_ratio": res.get("echo_ratio"),
+        "expected_pass": expected_pass,
+        "log_hash": end.get("log_hash"),
+    }
+
+
+async def run_tts_piper(ws: Any, client: WsClient, args: argparse.Namespace) -> dict[str, Any]:
+    """服务端本地流式 TTS（Piper）：二进制 PCM 分块 + 播放位置上报 + 对齐门禁。"""
+    ready = await client.wait_any(lambda m: m.get("type") == "session_ready", 15)
+    if ready is None:
+        raise RuntimeError("未收到 session_ready")
+    if ready.get("tts_mode") != "piper":
+        raise RuntimeError("服务端未以 piper 模式启动: %r" % (ready.get("tts_mode"),))
+    await client.send_audio(tone_frames(320) + silence_frames(240))
+    await client.send_json({"type": "ptt_up"})
+    committed = await client.wait_any(lambda m: m.get("type") == "asr_committed", 15)
+    if committed is None:
+        raise RuntimeError("未收到 asr_committed")
+    decision = await client.wait_any(
+        lambda m: m.get("type") == "decision" and m.get("action") == "speak", 15
+    )
+    if decision is None:
+        raise RuntimeError("未收到 speak 决策")
+    first_tts = await client.wait_any(lambda m: m.get("type") == "tts_text", 60)
+    if first_tts is None:
+        raise RuntimeError("未收到 tts_text")
+    turn_id = first_tts.get("turn_id")
+    await client.send_json(
+        {"type": "playback_event", "event": "started", "turn_id": turn_id, "t_ms": 0}
+    )
+    llm_done = await client.wait_any(lambda m: m.get("type") == "llm_done", 60)
+    if llm_done is None:
+        raise RuntimeError("未收到 llm_done")
+    position_ms = round(client.binary_bytes / 2.0 / 16000.0 * 1000.0)
+    if client.binary_bytes <= 0:
+        raise RuntimeError("服务端 TTS 未收到二进制音频分块")
+    await client.send_json(
+        {
+            "type": "playback_event",
+            "event": "ended",
+            "turn_id": turn_id,
+            "position_ms": position_ms,
+            "t_ms": 0,
+        }
+    )
+    turn_end = await client.wait_any(
+        lambda m: m.get("type") == "agent_turn_end", 30
+    )
+    if turn_end is None or turn_end.get("status") != "completed":
+        raise RuntimeError("代理回合未正常结束: %r" % (turn_end,))
+    await client.send_json({"type": "session_end"})
+    end = await client.wait_any(lambda m: m.get("type") == "session_end", 10)
+    if end is None:
+        raise RuntimeError("未收到 session_end")
+    tts_texts = [m.get("text") for m in client.messages if m.get("type") == "tts_text"]
+    return {
+        "committed_text": committed.get("text"),
+        "tts_texts": tts_texts,
+        "binary_messages": client.n_binary,
+        "binary_bytes": client.binary_bytes,
+        "position_ms": position_ms,
+        "turn_end_status": turn_end.get("status"),
+        "log_hash": end.get("log_hash"),
+    }
+
+
 async def run_real(ws: Any, client: WsClient, args: argparse.Namespace) -> dict[str, Any]:
     audio_path = Path(args.audio)
     if not audio_path.exists():
@@ -391,6 +587,12 @@ async def run_client(args: argparse.Namespace, port: int, session_id: str) -> di
             result = await run_duplex_cancel(ws, client, args)
         elif args.scenario == "real":
             result = await run_real(ws, client, args)
+        elif args.scenario == "multi_turn":
+            result = await run_multi_turn(ws, client, args)
+        elif args.scenario in ("aec_check", "aec_echo"):
+            result = await run_aec_check(ws, client, args)
+        elif args.scenario == "tts_piper":
+            result = await run_tts_piper(ws, client, args)
         else:
             raise ValueError("未知场景: " + args.scenario)
         await client.stop()
@@ -429,6 +631,29 @@ def server_args(args: argparse.Namespace, port: int, session_dir: Path) -> list[
             "--mode", "ptt", "--policy", "rule",
             "--llm-reply", "Okay.", "--llm-chunk-delay-ms", "0", "--llm-chunk-chars", "2",
         ]
+    elif args.scenario == "multi_turn":
+        cmd += [
+            "--llm", "stub", "--asr", "stub", "--vad", "stub", "--tts", "browser",
+            "--mode", "duplex", "--aec-ok", "--policy", "sft",
+            "--stub-asr-phrase", "你好，请介绍一下你自己。",
+            "--llm-reply", "好的，我听到了。", "--llm-chunk-delay-ms", "10",
+            "--llm-chunk-chars", "2",
+        ]
+    elif args.scenario in ("aec_check", "aec_echo"):
+        cmd += [
+            "--llm", "stub", "--asr", "stub", "--vad", "stub", "--tts", "browser",
+            "--mode", "duplex", "--aec-check", "--policy", "rule",
+            "--llm-reply", "好的。", "--llm-chunk-delay-ms", "0", "--llm-chunk-chars", "2",
+        ]
+    elif args.scenario == "tts_piper":
+        cmd += [
+            "--llm", "stub", "--asr", "stub", "--vad", "stub",
+            "--tts", "piper", "--tts-model", args.tts_model,
+            "--mode", "ptt", "--policy", "rule",
+            "--stub-asr-phrase", "你好，请介绍一下你自己。",
+            "--llm-reply", "Hello. This is a local streaming text to speech test.",
+            "--llm-chunk-delay-ms", "0", "--llm-chunk-chars", "2",
+        ]
     return cmd
 
 
@@ -448,7 +673,14 @@ def wait_health(port: int, proc: subprocess.Popen, timeout: float = 60.0) -> Non
     raise RuntimeError("服务端健康检查超时: %r" % (last_err,))
 
 
-def summarize(scenario: str, session_dir: Path, timeline_path: Path, result: dict[str, Any], started: float) -> dict[str, Any]:
+def summarize(
+    scenario: str,
+    session_dir: Path,
+    timeline_path: Path,
+    result: dict[str, Any],
+    started: float,
+    args: argparse.Namespace | None = None,
+) -> dict[str, Any]:
     records = load_timeline(timeline_path)
     verified, verify_msg = verify_timeline(records)
     counts: dict[str, int] = {}
@@ -477,9 +709,41 @@ def summarize(scenario: str, session_dir: Path, timeline_path: Path, result: dic
             ("has_vad_events", counts.get("vad", 0) >= 2),
             ("has_tts_text", counts.get("tts_text", 0) > 0),
         ]
+        for name in ("timeline_integrity", "vad_asr_end", "decision_audio_lag", "playback_order"):
+            check = next((c for c in align_result["checks"] if c["name"] == name), None)
+            checks.append(("align_" + name, bool(check and check["status"] in ("通过", "不适用"))))
+    elif scenario == "multi_turn":
+        turns = max(1, int(getattr(args, "turns", 3) if args is not None else 3))
+        checks += [
+            ("has_asr_committed", counts.get("asr_committed", 0) >= turns),
+            ("agent_turns", counts.get("agent_turn_start", 0) == turns),
+            ("agent_turns_completed", counts.get("agent_turn_end", 0) >= turns),
+            ("tts_turns", counts.get("tts_text", 0) >= turns),
+            ("no_repeat_speak", counts.get("agent_turn_start", 0) == counts.get("asr_committed", 0)),
+        ]
+    elif scenario in ("aec_check", "aec_echo"):
+        expected_pass = scenario == "aec_check"
+        checks += [
+            ("has_aec_probe", counts.get("aec_probe_start", 0) >= 1),
+            ("has_aec_result", counts.get("aec_result", 0) >= 1),
+            ("aec_passed_expected", bool(result.get("passed")) == expected_pass),
+            ("bargein_allowed_expected", bool(result.get("bargein_allowed")) == expected_pass),
+        ]
+    elif scenario == "tts_piper":
+        checks += [
+            ("has_tts_text", counts.get("tts_text", 0) >= 1),
+            ("has_tts_chunks", counts.get("tts_chunk", 0) > 0),
+            ("has_binary_audio", int(result.get("binary_bytes", 0)) > 0),
+            ("agent_turn_completed", result.get("turn_end_status") == "completed"),
+        ]
+        for name in ("playback_order", "playback_position"):
+            check = next((c for c in align_result["checks"] if c["name"] == name), None)
+            checks.append(("align_" + name, bool(check and check["status"] == "通过")))
     align_fail = align_result["status"] == "未通过"
     if scenario == "real":
         # P7.0 只要求时间轴记录齐全并对齐项“如实报数”；150ms 对齐门禁属 P7.1
+        # 现已补上能量护栏，P7.1 自动校验 vad_asr_end/decision_audio_lag/playback_order；
+        # playback_position 需服务端流式 TTS + 客户端 position_ms（浏览器 SpeechSynthesis 记不适用）
         checks.append(("align_reported", bool(align_result.get("checks"))))
     else:
         checks.append(("align_not_failed", not align_fail))
@@ -544,7 +808,10 @@ def render_report(metrics: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="P7.0 端到端冒烟")
-    ap.add_argument("--scenario", choices=["stub_ptt", "duplex_cancel", "real"], default="stub_ptt")
+    ap.add_argument("--scenario", choices=[
+        "stub_ptt", "duplex_cancel", "real", "multi_turn", "aec_check", "aec_echo", "tts_piper",
+    ], default="stub_ptt")
+    ap.add_argument("--turns", type=int, default=3, help="multi_turn 场景的连续对话轮数")
     ap.add_argument("--session-id", default=None)
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
     ap.add_argument("--metrics", default=None)
@@ -555,6 +822,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--asr-language", default="en")
     ap.add_argument("--asr-partial-ms", type=int, default=1500)
     ap.add_argument("--timeout", type=float, default=180.0)
+    ap.add_argument(
+        "--tts-model",
+        default=str(ROOT / ".cache" / "models" / "piper" / "en_US-ljspeech-high" / "en_US-ljspeech-high.onnx"),
+    )
     args = ap.parse_args(argv)
 
     started = time.monotonic()
@@ -619,7 +890,7 @@ def main(argv: list[str] | None = None) -> int:
         })
     else:
         try:
-            metrics = summarize(args.scenario, session_dir, timeline_path, result, started)
+            metrics = summarize(args.scenario, session_dir, timeline_path, result, started, args)
             metrics["session_id"] = session_id
             metrics["session_dir"] = str(session_dir)
             metrics["server_log"] = str(log_path)

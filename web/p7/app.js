@@ -12,11 +12,13 @@
     partial: $('partial'), transcript: $('transcript'), assistant: $('assistant'),
     playbackStatus: $('playbackStatus'), decisions: $('decisions'), log: $('log'), hint: $('hint'),
     btnConnect: $('btnConnect'), btnTalk: $('btnTalk'), btnStop: $('btnStop'), btnEnd: $('btnEnd'),
+    btnAec: $('btnAec'),
   };
   const st = {
     ws: null, ready: false, connected: false, sessionId: null, mode: 'ptt', policy: 'sft',
     aecOk: false, sessionStartPerf: 0, pttDown: false, muted: false, audio: null,
-    assistantText: '', decisions: 0,
+    assistantText: '', decisions: 0, aecChecked: false, aecProbeActive: false,
+    ttsMode: 'browser', currentTurnId: null,
   };
   let logLines = [];
 
@@ -47,6 +49,8 @@
     ui.policy.textContent = '策略 ' + st.policy;
     ui.policy.className = 'pill on';
     ui.aec.textContent = 'AEC ' + (st.aecOk ? '通过' : '未通过');
+    if (st.aecProbeActive) ui.aec.textContent = 'AEC 检查中';
+    else if (!st.aecChecked) ui.aec.textContent = 'AEC 待检查';
     ui.aec.className = 'pill ' + (st.aecOk ? 'on' : 'off');
   }
 
@@ -56,11 +60,46 @@
     if (ev.event === 'started') ui.playbackStatus.textContent = '播放状态：播放中';
     else if (ev.event === 'ended' || ev.event === 'stopped') ui.playbackStatus.textContent = '播放状态：空闲';
   });
+  const serverPlayer = new ServerPcmPlayer((ev) => {
+    sendJson(Object.assign({ type: 'playback_event', t_ms: nowMs() }, ev));
+    if (ev.event === 'started') ui.playbackStatus.textContent = '播放状态：播放中（服务端 TTS）';
+    else if (ev.event === 'ended' || ev.event === 'stopped') ui.playbackStatus.textContent = '播放状态：空闲';
+  });
 
   function shouldSend() {
     if (!st.ready || !st.ws || st.ws.readyState !== WebSocket.OPEN) return false;
+    if (st.aecProbeActive) return true;  // 回环检查期间持续上传麦克风
     if (st.mode === 'duplex') return !st.muted;
     return st.pttDown;
+  }
+
+  function playAecProbeTone(msg) {
+    const ctx = st.audio && st.audio.ctx;
+    const durationMs = msg.duration_ms || 1500;
+    const freq = msg.freq || 440;
+    const amp = msg.amp || 0.25;
+    if (ctx) {
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.value = amp;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const now = ctx.currentTime;
+        osc.start(now);
+        osc.stop(now + durationMs / 1000);
+      } catch (e) {
+        log('参考音播放失败: ' + e);
+      }
+    } else {
+      log('无 AudioContext，无法播放参考音');
+    }
+    setTimeout(() => {
+      sendJson({ type: 'aec_check_end' });
+      log('AEC 参考音结束，提交回环检查');
+    }, durationMs + 300);
   }
 
   // ---------------- 采集 ----------------
@@ -91,6 +130,7 @@
     silent.connect(ctx.destination);
     if (ctx.state === 'suspended') await ctx.resume();
     st.audio = { stream, ctx, source, node };
+    serverPlayer.setContext(ctx);
     log('音频采集已启动（AudioContext sampleRate=' + ctx.sampleRate + '，AEC/NS/AGC 请求已开启）');
   }
 
@@ -123,7 +163,12 @@
         log('WebSocket 已连接，发送 session_start');
       };
       ws.onmessage = (ev) => {
-        if (typeof ev.data !== 'string') return;
+        if (typeof ev.data !== 'string') {
+          if (ev.data instanceof ArrayBuffer && st.ttsMode !== 'browser') {
+            serverPlayer.enqueue(ev.data, st.currentTurnId || 'unknown');
+          }
+          return;
+        }
         let msg;
         try { msg = JSON.parse(ev.data); } catch (e) { log('非法消息: ' + ev.data); return; }
         handleJson(msg);
@@ -132,13 +177,16 @@
         log('WebSocket 已关闭');
         st.connected = false;
         st.ready = false;
+        st.aecProbeActive = false;
         ui.btnTalk.disabled = true;
         ui.btnStop.disabled = true;
+        ui.btnAec.disabled = true;
         ui.btnEnd.disabled = true;
         ui.btnConnect.disabled = false;
         updatePills();
         teardownAudio();
         player.cancel('ws_closed');
+        serverPlayer.cancel('ws_closed');
       };
       ws.onerror = () => { log('WebSocket 错误'); setHint('WebSocket 连接失败', true); };
     } catch (err) {
@@ -155,6 +203,8 @@
         st.mode = msg.mode || st.mode;
         st.policy = msg.policy || st.policy;
         st.aecOk = !!msg.aec_ok;
+        st.aecChecked = !!msg.aec_ok;
+        st.ttsMode = msg.tts_mode || st.ttsMode;
         updatePills();
         log('hello：mode=' + msg.mode + ' policy=' + msg.policy + ' vad=' + msg.vad + ' asr=' +
           msg.asr + (msg.asr_model ? ':' + msg.asr_model : '') + ' tts=' + msg.tts_mode);
@@ -164,18 +214,20 @@
         st.mode = msg.mode || st.mode;
         st.policy = msg.policy || st.policy;
         st.aecOk = !!msg.aec_ok;
+        st.ttsMode = msg.tts_mode || st.ttsMode;
         st.ready = true;
         st.sessionStartPerf = performance.now();
         ui.btnConnect.disabled = true;
         ui.btnTalk.disabled = st.mode !== 'ptt';
         ui.btnStop.disabled = false;
+        ui.btnAec.disabled = st.mode !== 'duplex';
         ui.btnEnd.disabled = false;
         updatePills();
         log('session_ready：session=' + msg.session_id + ' tts=' + msg.tts_mode +
           ' bargein_allowed=' + msg.bargein_allowed);
         if (st.mode === 'duplex' && !st.aecOk) {
-          log('警告：AEC 回环检查未通过 → 禁用打断判定，仅连续采集');
-          setHint('duplex 未通过 AEC 检查：不自动打断，仅连续采集（避免把系统自己的声音当用户）。', false);
+          log('duplex 尚未通过 AEC 回环检查 → 打断判定禁用；点击“AEC 回环检查”');
+          setHint('duplex 尚未通过 AEC 检查：先点“AEC 回环检查”，通过后才允许打断。', false);
         } else if (st.mode === 'duplex') {
           setHint('duplex 模式：连续采集，说话即可尝试打断（AEC 已通过）。', false);
         } else {
@@ -245,9 +297,14 @@
         st.assistantText += msg.token || '';
         ui.assistant.textContent = st.assistantText;
         break;
+      case 'llm_done':
+        if (st.ttsMode !== 'browser') serverPlayer.markDone(msg.turn_id);
+        log('llm_done：' + msg.turn_id);
+        break;
       case 'agent_turn_start':
         st.assistantText = '';
         ui.assistant.textContent = '';
+        st.currentTurnId = msg.turn_id;
         log('agent_turn_start：' + msg.turn_id + ' kind=' + msg.kind);
         break;
       case 'agent_turn_end':
@@ -256,15 +313,37 @@
         break;
       case 'tts_text':
         log('tts_text：' + msg.text);
-        player.enqueue(msg.text, msg.turn_id);
+        if (st.ttsMode === 'browser') player.enqueue(msg.text, msg.turn_id);
+        break;
+      case 'tts_done':
+        log('tts_done：' + msg.turn_id + ' chunks=' + msg.n_chunks + ' bytes=' + msg.n_bytes);
         break;
       case 'bargein':
         log('bargein：' + (msg.reason || '') + ' source=' + (msg.source || ''));
         player.cancel(msg.reason || 'bargein');
+        serverPlayer.cancel(msg.reason || 'bargein');
+        break;
+      case 'aec_probe':
+        st.aecProbeActive = true;
+        updatePills();
+        log('aec_probe：播放参考音 freq=' + msg.freq + 'Hz duration=' + msg.duration_ms + 'ms');
+        setHint('AEC 回环检查中：请保持环境安静，正在播放参考音并采集麦克风…', false);
+        playAecProbeTone(msg);
+        break;
+      case 'aec_result':
+        st.aecProbeActive = false;
+        st.aecChecked = true;
+        st.aecOk = !!msg.passed;
+        updatePills();
+        log('aec_result：passed=' + msg.passed + ' corr=' + msg.corr_max + ' lag=' + msg.lag_ms +
+          'ms echo_ratio=' + msg.echo_ratio + ' bargein_allowed=' + msg.bargein_allowed);
+        if (msg.passed) setHint('AEC 回环检查通过：duplex 打断判定已启用。', false);
+        else setHint('AEC 回环检查未通过（检测到系统回声）：保持 push-to-talk，禁用打断判定。', true);
         break;
       case 'tts_cancel':
         log('tts_cancel：' + (msg.reason || ''));
         player.cancel(msg.reason || 'tts_cancel');
+        serverPlayer.cancel(msg.reason || 'tts_cancel');
         break;
       case 'session_end':
         log('session_end：log_hash=' + msg.log_hash + ' n_records=' + msg.n_records);
@@ -275,6 +354,7 @@
         break;
       case 'error':
         log('错误：' + msg.message);
+        if (st.aecProbeActive) { st.aecProbeActive = false; updatePills(); }
         setHint('服务端错误：' + msg.message, true);
         break;
       case 'pong':
@@ -332,15 +412,25 @@
   ui.btnStop.addEventListener('click', () => {
     log('点击：停止播放/打断');
     player.cancel('client_stop');
+    serverPlayer.cancel('client_stop');
     sendJson({ type: 'bargein', reason: 'client_stop' });
+  });
+
+  ui.btnAec.addEventListener('click', () => {
+    if (!st.ready) return;
+    log('点击：AEC 回环检查');
+    setHint('AEC 回环检查：发送请求，等待服务端下发参考音…', false);
+    sendJson({ type: 'aec_check_start' });
   });
 
   ui.btnEnd.addEventListener('click', () => {
     log('点击：结束会话');
     player.cancel('session_end');
+    serverPlayer.cancel('session_end');
     sendJson({ type: 'session_end' });
     ui.btnTalk.disabled = true;
     ui.btnStop.disabled = true;
+    ui.btnAec.disabled = true;
     ui.btnEnd.disabled = true;
   });
 

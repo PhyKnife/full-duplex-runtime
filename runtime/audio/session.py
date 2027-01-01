@@ -31,10 +31,12 @@ from runtime.audio.adapters import (
     VadEvent,
     default_weights_path,
 )
+from runtime.audio.aec import analyze_loopback, tone_pcm
 from runtime.audio.online_ir import (
     ONLINE_LATENCY_BUDGET,
     build_semantic_state,
     decide_with_fallback,
+    is_backchannel_text,
     online_decision_field_errors,
     semantic_state_hash,
 )
@@ -45,7 +47,7 @@ from runtime.timing_head.model import TimingHead
 from runtime.timing_head.policy import HeadPolicy
 
 SYSTEM_PROMPT = "你是全双工语音助手。回答简短（1-2 句），使用与用户相同的语言。"
-_SENTENCE_END = re.compile(r"[。！？!?；;\n]")
+_SENTENCE_END = re.compile(r"[。！？!?；;\n]|\.(?=\s|$)")
 
 
 def build_policy(name: str, weights_path: str | Path | None = None) -> tuple[Any, Any, str]:
@@ -79,8 +81,13 @@ class SessionConfig:
     transport: Transport | None = None
     session_dir: str | Path | None = None
     aec_ok: bool = False
+    aec_check: bool = False  # True 时会话先做回环检查，通过后才允许 duplex 打断判定
+    aec_probe_ms: int = 1500
+    aec_probe_freq: float = 440.0
+    aec_probe_amp: float = 0.25
     tick_ms: int = 120
     ready_window_ms: int = 1500
+    bargein_min_user_ms: int = 600  # duplex+AEC 下用户持续说话超过该时长且非附和 → 护栏让出
     confidence_threshold: float = 0.6
     clock: Callable[[], int] | None = None
     write_timeline: bool = True
@@ -102,7 +109,9 @@ class SessionOrchestrator:
         self.tts_mode = cfg.tts_mode
         self.transport: Transport = cfg.transport or RecordingTransport()
         self.recorder = TimelineRecorder(cfg.session_dir, self.session_id, write=cfg.write_timeline)
-        self.bargein_allowed = bool(cfg.mode == "duplex" and cfg.aec_ok)
+        self._aec_passed = bool(cfg.aec_ok)
+        self.bargein_allowed = bool(cfg.mode == "duplex" and self._aec_passed)
+        self._aec_probe: dict[str, Any] | None = None
         self._clock = cfg.clock
         self._asr_async = bool(cfg.asr_async)
         self._asr_queue: asyncio.Queue | None = asyncio.Queue() if self._asr_async else None
@@ -187,6 +196,7 @@ class SessionOrchestrator:
             llm=getattr(self.llm, "name", "?"),
             tts_mode=self.tts_mode,
             aec_ok=bool(self.cfg.aec_ok),
+            aec_check=bool(self.cfg.aec_check),
             bargein_allowed=self.bargein_allowed,
             sample_rate=16000,
             frame_ms=40,
@@ -202,6 +212,7 @@ class SessionOrchestrator:
             "policy": self.policy_label,
             "tts_mode": self.tts_mode,
             "aec_ok": bool(self.cfg.aec_ok),
+            "aec_check": bool(self.cfg.aec_check),
             "bargein_allowed": self.bargein_allowed,
             "t_ms": int(t_ms),
         }
@@ -261,6 +272,14 @@ class SessionOrchestrator:
         if not self._started:
             await self.start(t_ms=max(0, int(t_ms) - 40))
         async with self._lock:
+            if self._aec_probe is not None:
+                # 回环检查期间只采集麦克风，不喂 VAD/ASR（避免把系统自己的声音当用户）
+                self._record(
+                    "frame", t_ms, n_bytes=len(frame),
+                    ms=len(frame) // 2 * 1000 // 16000, aec_probe=True,
+                )
+                self._aec_probe["frames"].append(frame)
+                return
             self._record("frame", t_ms, n_bytes=len(frame), ms=len(frame) // 2 * 1000 // 16000)
             for ev in self.vad.push(frame, t_ms):
                 await self._handle_vad_event(ev, t_ms)
@@ -415,10 +434,105 @@ class SessionOrchestrator:
         await self.tick(t_ms)
 
     # ------------------------------------------------------------------ #
+    # AEC 回环检查（duplex 前置）
+    # ------------------------------------------------------------------ #
+    async def start_aec_probe(
+        self, t_ms: int, duration_ms: int | None = None
+    ) -> dict[str, Any]:
+        """开始回环检查：播放已知参考音，同时采集麦克风（期间不喂 VAD/ASR）。"""
+        if self.cfg.mode != "duplex":
+            await self._send({"type": "error", "message": "AEC 回环检查仅在 duplex 模式需要"})
+            return {"ok": False, "reason": "not_duplex"}
+        if self._aec_probe is not None:
+            return {"ok": False, "reason": "probe_in_progress"}
+        dur = int(duration_ms or self.cfg.aec_probe_ms)
+        ref = tone_pcm(
+            duration_ms=dur,
+            freq=float(self.cfg.aec_probe_freq),
+            amp=float(self.cfg.aec_probe_amp),
+        )
+        async with self._lock:
+            self._aec_probe = {
+                "start_ms": int(t_ms),
+                "duration_ms": dur,
+                "freq": float(self.cfg.aec_probe_freq),
+                "amp": float(self.cfg.aec_probe_amp),
+                "reference": ref,
+                "frames": [],
+            }
+            self._record(
+                "aec_probe_start",
+                t_ms,
+                duration_ms=dur,
+                freq=float(self.cfg.aec_probe_freq),
+                amp=float(self.cfg.aec_probe_amp),
+                reference_bytes=len(ref),
+            )
+        await self._send(
+            {
+                "type": "aec_probe",
+                "reference": "tone",
+                "freq": float(self.cfg.aec_probe_freq),
+                "amp": float(self.cfg.aec_probe_amp),
+                "duration_ms": dur,
+                "sample_rate": 16000,
+                "t_ms": int(t_ms),
+            }
+        )
+        return {"ok": True, "duration_ms": dur}
+
+    async def finish_aec_probe(self, t_ms: int) -> dict[str, Any] | None:
+        """结束回环检查并更新 bargein_allowed（duplex 且检查通过才允许打断判定）。"""
+        if self._closed:
+            return None
+        async with self._lock:
+            probe = self._aec_probe
+            if probe is None:
+                return None
+            self._aec_probe = None
+            mic = b"".join(probe["frames"])
+            result = analyze_loopback(probe["reference"], mic)
+            if not self.cfg.aec_ok:
+                self._aec_passed = bool(result["passed"])
+                self.bargein_allowed = bool(
+                    self.cfg.mode == "duplex" and self._aec_passed
+                )
+            else:
+                self._aec_passed = True
+                self.bargein_allowed = self.cfg.mode == "duplex"
+            result = dict(result)
+            result.update(
+                {
+                    "bargein_allowed": self.bargein_allowed,
+                    "forced_pass": bool(self.cfg.aec_ok),
+                    "mic_bytes": len(mic),
+                    "probe_ms": probe["duration_ms"],
+                    "t_ms": int(t_ms),
+                }
+            )
+            self._record(
+                "aec_result",
+                t_ms,
+                passed=result["passed"],
+                reason=result.get("reason"),
+                corr_max=result.get("corr_max"),
+                lag_ms=result.get("lag_ms"),
+                echo_ratio=result.get("echo_ratio"),
+                bargein_allowed=self.bargein_allowed,
+                forced_pass=bool(self.cfg.aec_ok),
+                mic_bytes=len(mic),
+                probe_ms=probe["duration_ms"],
+            )
+        await self._send({"type": "aec_result", **result})
+        return result
+
+    # ------------------------------------------------------------------ #
     # 决策 tick
     # ------------------------------------------------------------------ #
     async def tick(self, t_ms: int) -> dict[str, Any] | None:
         if self._closed:
+            return None
+        if self._aec_probe is not None:
             return None
         async with self._lock:
             return await self._tick_locked(t_ms)
@@ -488,6 +602,21 @@ class SessionOrchestrator:
             suppressed_action = action
             action = "speak"
             info["aec_gate"] = "bargein_suppressed"
+        if (
+            state_before == "speaking"
+            and self.bargein_allowed
+            and self.user_speaking
+            and action == "speak"
+            and user_speech_ms >= int(self.cfg.bargein_min_user_ms)
+            and not is_backchannel_text(self.user_partial_text or self.last_user_text)
+        ):
+            # 中文短打断/持续说话护栏：SFT 头对中文片段可能仍判 speak；持续非附和的用户说话 → 让出
+            action = "hold"
+            conf = 0.5
+            info["fallback_used"] = True
+            info["fallback_reason"] = "sustained_user_speech"
+            info["policy_used"] = "bargein-guard"
+            info["yield_guard"] = True
 
         next_state = apply_action(
             state_before,
@@ -523,6 +652,8 @@ class SessionOrchestrator:
         }
         if info.get("aec_gate"):
             record_fields["aec_gate"] = info["aec_gate"]
+        if info.get("yield_guard"):
+            record_fields["yield_guard"] = True
         errors = online_decision_field_errors(
             {"t_ms": t, **record_fields}
         )
@@ -575,7 +706,8 @@ class SessionOrchestrator:
         self._agent_text_parts = []
         self._agent_pending_text = ""
         self._agent_done = False
-        self._outstanding_tts = 0
+        # 浏览器 TTS：按句 outstanding；服务端 TTS：整轮 1 个播放完成信号（客户端队列播完上报 ended）
+        self._outstanding_tts = 0 if self.tts_mode == "browser" else 1
         if kind == "llm":
             self._responded_utterance = self._utterance_seq
         self._record(
@@ -603,7 +735,9 @@ class SessionOrchestrator:
             await self._emit_sentence(turn_id, "嗯嗯")
             self._agent_done = True
             self._record("agent_done", None, turn_id=turn_id, kind="backchannel", text="嗯嗯")
-            if self.tts_mode != "browser" or self._outstanding_tts == 0:
+            if self.tts_mode != "browser":
+                self._outstanding_tts = 0
+            if self._outstanding_tts == 0:
                 await self._finish_agent_turn(None, status="completed")
         except asyncio.CancelledError:
             raise
@@ -632,8 +766,16 @@ class SessionOrchestrator:
                 text=full_text,
                 n_tokens=len(self._agent_text_parts),
             )
+            await self._send(
+                {
+                    "type": "llm_done",
+                    "turn_id": turn_id,
+                    "text": full_text,
+                    "t_ms": self._now(),
+                }
+            )
             self._agent_done = True
-            if self.tts_mode != "browser" or self._outstanding_tts == 0:
+            if self._outstanding_tts == 0:
                 await self._finish_agent_turn(None, status="completed")
         except asyncio.CancelledError:
             dropped = "".join(self._agent_text_parts) + self._agent_pending_text
@@ -687,6 +829,16 @@ class SessionOrchestrator:
             self._record("tts_chunk", None, turn_id=turn_id, n_bytes=len(chunk), n_chunks=n_chunks)
             await self._send_audio(chunk)
         self._record("tts_done", None, turn_id=turn_id, text=text, n_chunks=n_chunks, n_bytes=n_bytes)
+        await self._send(
+            {
+                "type": "tts_done",
+                "turn_id": turn_id,
+                "text": text,
+                "n_chunks": n_chunks,
+                "n_bytes": n_bytes,
+                "t_ms": self._now(),
+            }
+        )
 
     async def _fail_agent_turn(self, turn_id: str, exc: Exception) -> None:
         self.last_error = repr(exc)

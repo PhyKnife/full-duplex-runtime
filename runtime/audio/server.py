@@ -115,6 +115,9 @@ class ServerState:
                 "chunk_delay_ms": args.llm_chunk_delay_ms,
                 "chunk_chars": args.llm_chunk_chars,
             }
+        tts_kwargs: dict[str, Any] = {}
+        if args.tts in ("piper", "local"):
+            tts_kwargs = {"model_path": args.tts_model or None}
         cfg = SessionConfig(
             session_id=session_id,
             mode=args.mode,
@@ -123,13 +126,15 @@ class ServerState:
             vad=create_vad(args.vad, **vad_kwargs),
             asr=create_asr(args.asr, **asr_factory_kwargs),
             llm=create_llm(args.llm, **llm_kwargs),
-            tts=create_tts(args.tts),
+            tts=create_tts(args.tts, **tts_kwargs),
             tts_mode=args.tts,
             transport=transport,
             session_dir=Path(args.session_dir) / session_id,
             aec_ok=bool(args.aec_ok),
+            aec_check=bool(args.aec_check),
             tick_ms=int(args.tick_ms),
             ready_window_ms=int(args.ready_window_ms),
+            bargein_min_user_ms=int(args.bargein_min_user_ms),
             clock=clock.now_ms,
             asr_async=args.asr in ("faster-whisper", "whisper", "faster_whisper"),
         )
@@ -158,7 +163,9 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 "asr_model": args.asr_model,
                 "vad": args.vad,
                 "tts": args.tts,
+                "tts_model": args.tts_model,
                 "aec_ok": bool(args.aec_ok),
+                "aec_check": bool(args.aec_check),
                 "active_sessions": len(state.active),
                 "web_dir": str(WEB_DIR),
             }
@@ -192,6 +199,7 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                     "asr_model": args.asr_model,
                     "policy": args.policy,
                     "aec_ok": bool(args.aec_ok),
+                    "aec_check": bool(args.aec_check),
                 }
             )
             # 握手：等待 session_start（允许直接发二进制时的兼容）
@@ -246,6 +254,10 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                     await session.on_playback_event(msg, t)
                 elif typ in ("bargein", "stop"):
                     await session.on_client_bargein(t, reason=str(msg.get("reason") or typ))
+                elif typ == "aec_check_start":
+                    await session.start_aec_probe(t)
+                elif typ == "aec_check_end":
+                    await session.finish_aec_probe(t)
                 elif typ == "ping":
                     await session._send({"type": "pong", "t_ms": t})
                 elif typ == "session_end":
@@ -317,12 +329,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--vad", default="stub", help="stub | silero")
     ap.add_argument("--vad-threshold", type=float, default=0.5)
     ap.add_argument("--vad-min-silence-ms", type=int, default=300)
-    ap.add_argument("--tts", default="browser", help="browser（SpeechSynthesis） | stub")
+    ap.add_argument("--tts", default="browser", help="browser（SpeechSynthesis） | stub | piper（本地流式 TTS）")
+    ap.add_argument(
+        "--tts-model",
+        default=str(ROOT / ".cache" / "models" / "piper" / "en_US-ljspeech-high" / "en_US-ljspeech-high.onnx"),
+        help="Piper 声音模型路径（本地 .cache，不入库；许可核对见 reports/p7_audio_report.md）",
+    )
     ap.add_argument("--mode", default="ptt", choices=["ptt", "duplex"])
     ap.add_argument("--aec-ok", action="store_true", help="AEC 回环检查已通过（duplex 才允许打断判定）")
+    ap.add_argument("--aec-check", action="store_true",
+                    help="会话先做回环检查（客户端播放参考音并采集麦克风），通过后才允许 duplex 打断判定")
     ap.add_argument("--policy", default="sft", choices=["sft", "rule"])
     ap.add_argument("--tick-ms", type=int, default=120)
     ap.add_argument("--ready-window-ms", type=int, default=3000)
+    ap.add_argument("--bargein-min-user-ms", type=int, default=600,
+                    help="duplex+AEC 下用户持续说话（非附和）超过该时长 → 护栏让出")
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
     ap.add_argument("--log-level", default="info")
     return ap.parse_args(argv)
@@ -331,11 +352,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.mode == "duplex" and not args.aec_ok:
-        print(
-            "[P7] 警告：duplex 模式未提供 --aec-ok（AEC 回环检查未通过）→ 禁用打断判定，"
-            "仅保留连续采集；打断测试请先通过回环检查或使用 ptt。",
-            file=sys.stderr,
-        )
+        if args.aec_check:
+            print(
+                "[P7] duplex 模式：--aec-check 已开启，打断判定初始禁用，"
+                "回环检查通过后自动启用。",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "[P7] 警告：duplex 模式未提供 --aec-ok/--aec-check（AEC 回环检查未通过）→ 禁用打断判定，"
+                "仅保留连续采集；打断测试请先通过回环检查或使用 ptt。",
+                file=sys.stderr,
+            )
     import uvicorn
 
     app = create_app(args)
