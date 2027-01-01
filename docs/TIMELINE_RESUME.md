@@ -44,5 +44,17 @@
 - P5 多教师蒸馏（2027-01-01，4090）**已扩量跑通**：900 prompt → 894 样本（对话 300 / 知识 295 / 数学 299）；语义门禁通过（MMLU 70.0% vs 68.8%、GSM8K 95.5% vs 92.0%）；dialogue 冲突率 0.879 → 仍单教师回退；结果见 `reports/p5_pilot_summary.md`、`docs/P5.md`。
 - P6 门禁与审计（2027-01-01）**已完成**：本地审计 20 episode × 3 策略通过；GPU 补测后门禁 **10/10 通过**（打断响应 p95 45.1 ms、KV cache 40.0 MB、CUDA 峰值 8.3/8.6 GB、主机时机头延迟 0.062 ms）；`bash scripts/run_p6_local.sh` / `run_p6_gpu.sh` 复现；回滚 SOP `docs/ROLLBACK.md`。
 - P5 正式结论（2027-01-01，4090）**已完成**：对话域语义裁判一致率 0.706（3-gram 代理 0.120）→ 恢复动态加权重训；语义门禁 MMLU 68.7%（ratio 0.9981）/ GSM8K 95.5%（ratio 1.0380）；held-out 50 条偏好 LoRA 胜率 82.0%±10.6%；P5 退出条件（方向性）通过。见 `reports/p5_heldout_eval.md`、`docs/P5.md`。
-- P7 设计（2027-01-01）已完成：`docs/P7.md`（浏览器 Web App 客户端 + 4090 服务端；VAD/流式 ASR/流式 TTS 级联；统一音频时间轴；AEC 前置与回退；P7.0 push-to-talk → P7.1 连续+打断+对齐 → P7.2 门禁）。
-- 待做：P7.0/P7.1/P7.2 实现与验收（Python 服务端 + 浏览器客户端 + 对齐脚本 + 回放音频时间线）；P8/P9 后续。
+- P7 设计（2027-01-01）已完成：`docs/P7.md`（浏览器 Web App 客户端 + 服务端级联；统一音频时间轴；AEC 前置与回退；无 GPU 分级 demo 路径：A 本机 stub → 4090 真实 4B；P7.0 即落可切换适配器接口 + 全双工状态机/取消路径，push-to-talk 仅输入模式）。
+- 待做：P7.0（A：本机无 GPU stub 版）→ P7.1/P7.2（4090 真实 4B + 连续/打断/AEC/对齐/门禁）→ P8/P9。
+
+
+## 新会话开场指令（P7.0 实现，可直接粘贴）
+
+```
+继续 full-duplex-runtime 项目（工作区 /home/frankli/dsh-workspace，GitHub: PhyKnife/full-duplex-runtime）。
+先读 AGENTS.md、docs/PLAN.md、docs/P7.md、docs/TIMELINE_RESUME.md、docs/DEMO.md、data/README.md 以及 reports/ 下 p6_gate_report.md、p5_pilot_summary.md。
+旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入任务状态。
+P0–P6 已完成、P5 正式结论通过；现在只做 P7.0（无 GPU 的 A 路径）：
+用 stub LLM + 浏览器 SpeechSynthesis + Silero VAD + faster-whisper base(CPU) + 桌面 Chrome，在 runtime/audio 落时间轴/VAD/ASR/LLM/TTS 可切换适配器接口与全双工状态机/取消路径（push-to-talk 仅输入模式），web/p7 客户端，timeline.jsonl + 对齐脚本 + 回放入口 + 单测/mock 冒烟；先不租 4090。
+严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可）；测试用 `.cache/vendor`，依赖装到 `.cache/vendor` 不要系统级 pip。
+```
