@@ -27,9 +27,9 @@
       "ok": true
     }
   ],
-  "session_id": "smoke-duplex_cancel-20270101-115544",
-  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-115544",
-  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-115544/timeline.jsonl",
+  "session_id": "smoke-duplex_cancel-20270101-123034",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-123034",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-123034/timeline.jsonl",
   "n_records": 90,
   "counts": {
     "session_start": 1,
@@ -52,7 +52,7 @@
   "timeline_verified": true,
   "timeline_verify_message": "ok",
   "align": {
-    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-115544/timeline.jsonl",
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-123034/timeline.jsonl",
     "n_records": 90,
     "status": "通过（含不适用项）",
     "checks": [
@@ -75,10 +75,10 @@
       {
         "name": "decision_audio_lag",
         "status": "通过",
-        "detail": "n=1，最大 tick 延迟 108ms，阈值 150ms",
+        "detail": "n=1，最大 tick 延迟 102ms，阈值 150ms",
         "threshold_ms": 150,
         "n_decisions": 1,
-        "max_lag_ms": 108.0,
+        "max_lag_ms": 102.0,
         "violations": []
       },
       {
@@ -104,11 +104,11 @@
   },
   "result": {
     "committed_text": "帮我订一下明天的会议。",
-    "cancelled_turn": "smoke-duplex_cancel-20270101-115544#t1",
+    "cancelled_turn": "smoke-duplex_cancel-20270101-123034#t1",
     "turn_end_status": "cancelled",
     "bargein": "client_stop",
     "tts_cancel": "client_stop",
-    "log_hash": "5a2827be4a45139f403760308970b8f81d41f234aa7f2d51dbf303b07cb461a6",
+    "log_hash": "5ee6b921ad4f0d3ad5559236da8a3eced91760420be3d65cee3151a9492c37df",
     "n_binary_messages": 0
   },
   "received_types": [
@@ -170,6 +170,6 @@
     "decision",
     "session_end"
   ],
-  "elapsed_s": 3.19,
-  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-115544/server.log"
+  "elapsed_s": 3.21,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-123034/server.log"
 }

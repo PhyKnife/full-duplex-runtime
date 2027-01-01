@@ -1,7 +1,7 @@
 # P7.0 冒烟结果（duplex_cancel）
 
 - 判定：**通过**；耗时 3.2s
-- 会话：`smoke-duplex_cancel-20270101-115544`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-115544/timeline.jsonl`（90 条记录）
+- 会话：`smoke-duplex_cancel-20270101-123034`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-123034/timeline.jsonl`（90 条记录）
 - 时间轴完整性：通过（ok）
 
 ## 检查项
@@ -22,13 +22,13 @@
 
 ## 时间轴对齐核对
 
-> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-115544/timeline.jsonl`；记录数：90；总体：**通过（含不适用项）**
+> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-duplex_cancel-20270101-123034/timeline.jsonl`；记录数：90；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
 | timeline_integrity | 通过 | ok |
 | vad_asr_end | 通过 | n=1，最大偏差 0ms，阈值 150ms |
-| decision_audio_lag | 通过 | n=1，最大 tick 延迟 108ms，阈值 150ms |
+| decision_audio_lag | 通过 | n=1，最大 tick 延迟 102ms，阈值 150ms |
 | playback_order | 通过 | tts_text=1，配到 playback=1，违规=0 |
 | playback_position | 不适用 | 无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校） |
 
@@ -45,11 +45,11 @@
 ```json
 {
   "committed_text": "帮我订一下明天的会议。",
-  "cancelled_turn": "smoke-duplex_cancel-20270101-115544#t1",
+  "cancelled_turn": "smoke-duplex_cancel-20270101-123034#t1",
   "turn_end_status": "cancelled",
   "bargein": "client_stop",
   "tts_cancel": "client_stop",
-  "log_hash": "5a2827be4a45139f403760308970b8f81d41f234aa7f2d51dbf303b07cb461a6",
+  "log_hash": "5ee6b921ad4f0d3ad5559236da8a3eced91760420be3d65cee3151a9492c37df",
   "n_binary_messages": 0
 }
 ```

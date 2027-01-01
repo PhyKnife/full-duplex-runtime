@@ -1,7 +1,7 @@
 # P7.0 冒烟结果（stub_ptt）
 
 - 判定：**通过**；耗时 1.9s
-- 会话：`smoke-stub_ptt-20270101-115542`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-115542/timeline.jsonl`（60 条记录）
+- 会话：`smoke-stub_ptt-20270101-123032`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-123032/timeline.jsonl`（60 条记录）
 - 时间轴完整性：通过（ok）
 
 ## 检查项
@@ -18,18 +18,18 @@
 
 ## 接收/记录类型计数
 
-- 服务端→客户端消息类型：`{"agent_turn_end": 1, "agent_turn_start": 1, "asr_committed": 1, "asr_partial": 2, "decision": 10, "hello": 1, "llm_token": 4, "session_end": 1, "session_ready": 1, "tts_text": 1, "vad": 2}`
+- 服务端→客户端消息类型：`{"agent_turn_end": 1, "agent_turn_start": 1, "asr_committed": 1, "asr_partial": 2, "decision": 10, "hello": 1, "llm_done": 1, "llm_token": 4, "session_end": 1, "session_ready": 1, "tts_text": 1, "vad": 2}`
 - 时间轴记录类型：`{"session_start": 1, "frame": 28, "decision": 10, "vad": 2, "asr_partial": 2, "state_update": 3, "asr_committed": 1, "agent_turn_start": 1, "llm_token": 4, "client_event": 1, "tts_text": 1, "playback_event": 2, "llm_done": 1, "agent_turn_end": 1, "session_close": 1, "session_end": 1}`
 
 ## 时间轴对齐核对
 
-> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-115542/timeline.jsonl`；记录数：60；总体：**通过（含不适用项）**
+> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-123032/timeline.jsonl`；记录数：60；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
 | timeline_integrity | 通过 | ok |
 | vad_asr_end | 通过 | n=1，最大偏差 0ms，阈值 150ms |
-| decision_audio_lag | 通过 | n=1，最大 tick 延迟 24ms，阈值 150ms |
+| decision_audio_lag | 通过 | n=1，最大 tick 延迟 23ms，阈值 150ms |
 | playback_order | 通过 | tts_text=1，配到 playback=1，违规=0 |
 | playback_position | 不适用 | 无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校） |
 
@@ -48,15 +48,15 @@
   "committed_text": "你好，请介绍一下你自己。",
   "n_words": 10,
   "decision": {
-    "decision_id": "smoke-stub_ptt-20270101-115542-d00008",
+    "decision_id": "smoke-stub_ptt-20270101-123032-d00008",
     "action": "speak",
     "state_before": "ready_to_speak",
-    "confidence": 0.9995082085255867
+    "confidence": 0.9995100990584005
   },
   "tts_texts": [
     "好的，我听到了。"
   ],
-  "log_hash": "aad0317ed8763c822e6c220f58cbcc1ef8f51394318712752c65c4726cec272c",
+  "log_hash": "315ab64acdd148f5fe36bed77620e3ca754a40ee69ea43bc8d82223ad4ecda3e",
   "n_binary_messages": 0
 }
 ```

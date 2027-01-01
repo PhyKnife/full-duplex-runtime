@@ -77,3 +77,32 @@ P0–P6 已完成、P7.0（无 GPU A 路径）已完成并冒烟通过；现在�
 桌面 Chrome 真实麦克风/连续 VAD 验收 → AEC 回环检查（失败降级为仅 push-to-talk）→ 服务端流式 TTS（可取消 + position_ms）→ 真实 SFT 头打断验证/必要重训 → 150ms 对齐门禁达标 → Android Chrome（adb reverse）；先不租 4090。
 严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可）；测试用 `.cache/vendor`，依赖装到 `.cache/vendor` 不要系统级 pip。
 ```
+
+## 2027-01-01 更新：P7.1 无需人工/设备/GPU 的部分已完成
+
+- 对齐门禁：`SileroVAD` 结束边界加能量护栏（`energy_floor=0.015`），三样本 VAD/ASR 词尾偏差由 276ms 降到 20/-40/-44ms；real 冒烟 `vad_asr_end` 40ms、`decision_audio_lag` 29ms；`tts_piper` 场景**对齐核对全项通过**（`playback_position` 0ms）。
+- 连续多轮：`multi_turn` 冒烟 3 轮对话通过（161 条时间轴记录、无重复抢话、`log_hash` 可复算）。
+- 中文打断护栏：`--bargein-min-user-ms`（默认 600ms），duplex+AEC 通过且用户持续非附和说话 → `hold` 让出，记录 `fallback_reason=sustained_user_speech`；附和（“嗯嗯”）不打断；单测覆盖。
+- AEC 回环：`runtime/audio/aec.py`（相关+回采比分析）、协议 `aec_check_start/end` ↔ `aec_probe/aec_result`、`--aec-check`、浏览器“AEC 回环检查”按钮；冒烟 `aec_check` 通过（corr 0/ratio 0、启用 bargein）、`aec_echo` 失败（corr 1/ratio 1、保持禁用）。
+- 服务端流式 TTS：`PiperTTS`（`piper-tts==1.2.0` MIT + `piper-phonemize` MIT + `en_US-ljspeech-high` LJSpeech public domain，模型在 `.cache/models/piper/` 不入库）；浏览器 `ServerPcmPlayer`（WebAudio 队列/停播/`position_ms`）；`tts_piper` 冒烟 94 分块/119,632 bytes/3,738ms 音频通过；**新版 piper-tts 1.9.x 是 GPL，刻意 pin 1.2.0**；中文 Piper 声音许可 Unknown 未下载。
+- 自动验收：`RUN_REAL=1 bash scripts/run_p7_smoke.sh` 7 场景（stub_ptt/duplex_cancel/multi_turn/aec_check/aec_echo/tts_piper/real）全通过；全仓 **120 项单测**通过。结果见 `reports/p7_audio_report.md` §8 与 `reports/p7_smoke_*.md`。
+- 本机 `.cache` 新增：`.cache/models/piper/en_US-ljspeech-high/`（约 114MB）；`.cache/p7/wheels/`；`piper-tts 1.2.0` + `piper-phonemize 1.1.0` 已安装 `.cache/vendor`。
+
+### 仍待人工/设备（阻塞项）
+
+- 桌面 Chrome 真实麦克风/扬声器人工验收（能听、3+ 轮对话、打断停播）；
+- 真实 AEC 回环（安静房间，浏览器 AEC 实际效果；代码与按钮已就绪）；
+- Android Chrome `adb reverse`、iPhone Safari（HTTPS/手势）；
+- 真实 4B（含 P5 LoRA）与 P7.2 延迟/对齐门禁数字（需租用 4090，用户决定）；
+- 可选 Qwen3-0.6B CPU LLM 适配（非必须，未实施）；中文 Piper 声音许可待用户确认。
+
+## 新会话开场指令（P7.1 人工/设备验收 + P7.2 准备，可直接粘贴）
+
+```
+继续 full-duplex-runtime 项目（工作区 /home/frankli/dsh-workspace，GitHub: PhyKnife/full-duplex-runtime）。
+先读 AGENTS.md、docs/PLAN.md、docs/P7.md、docs/TIMELINE_RESUME.md、reports/p7_audio_report.md §8 与 reports/p7_smoke_*.md。
+旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入状态。
+P0–P6、P7.0、P7.1 自动部分均已完成；下一步是 P7.1 人工/设备验收与 P7.2 准备：
+在桌面 Chrome 打开本机服务（bash scripts/run_p7_demo.sh；按需 P7_MODE=duplex P7_AEC_CHECK=1 / P7_TTS=piper）确认麦克风/扬声器/连续对话/打断/AEC 回环；修真实设备问题；用户租用 4090 后再跑真实 4B 与 P7.2 延迟/门禁数字。
+严格遵循 AGENTS.md（不贴凭据、不改数据许可、模型/声音许可先核对）；依赖装 `.cache/vendor`，不入库 `.cache` 与模型。
+```

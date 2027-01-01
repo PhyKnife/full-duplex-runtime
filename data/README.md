@@ -42,3 +42,5 @@ PYTHONPATH=.cache/vendor python3 tools/train_timing_head.py
 `data/seed/episodes.jsonl`：人工构造的 4 条 episode，仅用于测试管线，不用于任何结论。
 
 P7.0 语音冒烟用的样本音频（HF `Narsil/asr_dummy` 小样本）与 Silero/faster-whisper 模型只下载到本机 `.cache/p7/samples/`、`.cache/models/`，**不入库**；见 `scripts/setup_p7_env.sh`。
+
+P7.1 服务端流式 TTS 使用 `piper-tts==1.2.0`（MIT）+ `piper-phonemize`（MIT）与声音 `en_US-ljspeech-high`（模型卡：LJSpeech public domain，HF `rhasspy/piper-voices` license: MIT），模型约 114MB 只放 `.cache/models/piper/`，**不入库**。新版 piper-tts 1.9.x 为 GPL-3.0-or-later，本项目刻意 pin 1.2.0；中文 Piper 声音（如 zh_CN-huayan）模型卡 License Unknown，未下载，分发/商用前需先确认。

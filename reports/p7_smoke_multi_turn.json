@@ -1,0 +1,205 @@
+{
+  "scenario": "multi_turn",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "timeline_verified",
+      "ok": true
+    },
+    {
+      "name": "has_asr_committed",
+      "ok": true
+    },
+    {
+      "name": "agent_turns",
+      "ok": true
+    },
+    {
+      "name": "agent_turns_completed",
+      "ok": true
+    },
+    {
+      "name": "tts_turns",
+      "ok": true
+    },
+    {
+      "name": "no_repeat_speak",
+      "ok": true
+    },
+    {
+      "name": "align_not_failed",
+      "ok": true
+    }
+  ],
+  "session_id": "smoke-multi_turn-20270101-123037",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-123037",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-123037/timeline.jsonl",
+  "n_records": 161,
+  "counts": {
+    "session_start": 1,
+    "frame": 75,
+    "decision": 27,
+    "vad": 6,
+    "asr_partial": 6,
+    "state_update": 11,
+    "asr_committed": 3,
+    "agent_turn_start": 3,
+    "llm_token": 12,
+    "tts_text": 3,
+    "playback_event": 6,
+    "llm_done": 3,
+    "agent_turn_end": 3,
+    "session_close": 1,
+    "session_end": 1
+  },
+  "timeline_verified": true,
+  "timeline_verify_message": "ok",
+  "align": {
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-123037/timeline.jsonl",
+    "n_records": 161,
+    "status": "通过（含不适用项）",
+    "checks": [
+      {
+        "name": "timeline_integrity",
+        "status": "通过",
+        "detail": "ok",
+        "n_decisions": 27,
+        "field_errors": []
+      },
+      {
+        "name": "vad_asr_end",
+        "status": "通过",
+        "detail": "n=3，最大偏差 0ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_pairs": 3,
+        "max_deviation_ms": 0.0,
+        "violations": []
+      },
+      {
+        "name": "decision_audio_lag",
+        "status": "通过",
+        "detail": "n=3，最大 tick 延迟 99ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_decisions": 3,
+        "max_lag_ms": 99.0,
+        "violations": []
+      },
+      {
+        "name": "playback_order",
+        "status": "通过",
+        "detail": "tts_text=3，配到 playback=3，违规=0",
+        "n_tts": 3,
+        "n_matched": 3,
+        "violations": []
+      },
+      {
+        "name": "playback_position",
+        "status": "不适用",
+        "detail": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）",
+        "threshold_ms": 100
+      }
+    ],
+    "thresholds_ms": {
+      "vad_asr_end": 150,
+      "decision_audio_lag": 150,
+      "playback_position": 100
+    }
+  },
+  "result": {
+    "turns": [
+      {
+        "round": 1,
+        "committed": "你好，请介绍一下你自己。",
+        "turn_id": "smoke-multi_turn-20270101-123037#t1",
+        "status": "completed"
+      },
+      {
+        "round": 2,
+        "committed": "你好，请介绍一下你自己。",
+        "turn_id": "smoke-multi_turn-20270101-123037#t2",
+        "status": "completed"
+      },
+      {
+        "round": 3,
+        "committed": "你好，请介绍一下你自己。",
+        "turn_id": "smoke-multi_turn-20270101-123037#t3",
+        "status": "completed"
+      }
+    ],
+    "log_hash": "d726390bea68096bce52c7dda1bdfc21ccedd4809a05ad7186969f8c9adcc9e5",
+    "n_binary_messages": 0
+  },
+  "received_types": [
+    "hello",
+    "session_ready",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "llm_done",
+    "agent_turn_end",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "llm_done",
+    "agent_turn_end",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "llm_done",
+    "agent_turn_end",
+    "session_end"
+  ],
+  "elapsed_s": 4.02,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-multi_turn-20270101-123037/server.log"
+}

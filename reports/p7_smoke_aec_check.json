@@ -1,0 +1,109 @@
+{
+  "scenario": "aec_check",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "timeline_verified",
+      "ok": true
+    },
+    {
+      "name": "has_aec_probe",
+      "ok": true
+    },
+    {
+      "name": "has_aec_result",
+      "ok": true
+    },
+    {
+      "name": "aec_passed_expected",
+      "ok": true
+    },
+    {
+      "name": "bargein_allowed_expected",
+      "ok": true
+    },
+    {
+      "name": "align_not_failed",
+      "ok": true
+    }
+  ],
+  "session_id": "smoke-aec_check-20270101-123041",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_check-20270101-123041",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_check-20270101-123041/timeline.jsonl",
+  "n_records": 43,
+  "counts": {
+    "session_start": 1,
+    "aec_probe_start": 1,
+    "frame": 38,
+    "aec_result": 1,
+    "session_close": 1,
+    "session_end": 1
+  },
+  "timeline_verified": true,
+  "timeline_verify_message": "ok",
+  "align": {
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_check-20270101-123041/timeline.jsonl",
+    "n_records": 43,
+    "status": "通过（含不适用项）",
+    "checks": [
+      {
+        "name": "timeline_integrity",
+        "status": "通过",
+        "detail": "ok",
+        "n_decisions": 0,
+        "field_errors": []
+      },
+      {
+        "name": "vad_asr_end",
+        "status": "不适用",
+        "detail": "时间轴没有 speech_end + committed 配对（未产生语音或全为 stub 空段）",
+        "threshold_ms": 150,
+        "n_pairs": 0
+      },
+      {
+        "name": "decision_audio_lag",
+        "status": "不适用",
+        "detail": "没有响应型决策（speak/bargein hold）",
+        "threshold_ms": 150,
+        "n_decisions": 0
+      },
+      {
+        "name": "playback_order",
+        "status": "不适用",
+        "detail": "时间轴没有 tts_text（未播放语音）",
+        "n_tts": 0,
+        "n_matched": 0
+      },
+      {
+        "name": "playback_position",
+        "status": "不适用",
+        "detail": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）",
+        "threshold_ms": 100
+      }
+    ],
+    "thresholds_ms": {
+      "vad_asr_end": 150,
+      "decision_audio_lag": 150,
+      "playback_position": 100
+    }
+  },
+  "result": {
+    "passed": true,
+    "bargein_allowed": true,
+    "corr_max": 0.0,
+    "lag_ms": 0.0,
+    "echo_ratio": 0.0,
+    "expected_pass": true,
+    "log_hash": "5a675a3f2fbb83a7f95bd57c2e67e710cc9436e60dbbec8fc4d8056d55b5cdba",
+    "n_binary_messages": 0
+  },
+  "received_types": [
+    "hello",
+    "session_ready",
+    "aec_probe",
+    "aec_result",
+    "session_end"
+  ],
+  "elapsed_s": 0.7,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-aec_check-20270101-123041/server.log"
+}

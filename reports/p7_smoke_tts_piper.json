@@ -1,0 +1,194 @@
+{
+  "scenario": "tts_piper",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "timeline_verified",
+      "ok": true
+    },
+    {
+      "name": "has_tts_text",
+      "ok": true
+    },
+    {
+      "name": "has_tts_chunks",
+      "ok": true
+    },
+    {
+      "name": "has_binary_audio",
+      "ok": true
+    },
+    {
+      "name": "agent_turn_completed",
+      "ok": true
+    },
+    {
+      "name": "align_playback_order",
+      "ok": true
+    },
+    {
+      "name": "align_playback_position",
+      "ok": true
+    },
+    {
+      "name": "align_not_failed",
+      "ok": true
+    }
+  ],
+  "session_id": "smoke-tts_piper-20270101-123043",
+  "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-tts_piper-20270101-123043",
+  "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-tts_piper-20270101-123043/timeline.jsonl",
+  "n_records": 174,
+  "counts": {
+    "session_start": 1,
+    "frame": 14,
+    "decision": 17,
+    "vad": 2,
+    "asr_partial": 1,
+    "state_update": 3,
+    "asr_committed": 1,
+    "client_event": 1,
+    "agent_turn_start": 1,
+    "llm_token": 27,
+    "tts_text": 2,
+    "tts_request": 2,
+    "playback_event": 2,
+    "tts_chunk": 94,
+    "tts_done": 2,
+    "llm_done": 1,
+    "agent_turn_end": 1,
+    "session_close": 1,
+    "session_end": 1
+  },
+  "timeline_verified": true,
+  "timeline_verify_message": "ok",
+  "align": {
+    "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-tts_piper-20270101-123043/timeline.jsonl",
+    "n_records": 174,
+    "status": "通过",
+    "checks": [
+      {
+        "name": "timeline_integrity",
+        "status": "通过",
+        "detail": "ok",
+        "n_decisions": 17,
+        "field_errors": []
+      },
+      {
+        "name": "vad_asr_end",
+        "status": "通过",
+        "detail": "n=1，最大偏差 0ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_pairs": 1,
+        "max_deviation_ms": 0.0,
+        "violations": []
+      },
+      {
+        "name": "decision_audio_lag",
+        "status": "通过",
+        "detail": "n=1，最大 tick 延迟 42ms，阈值 150ms",
+        "threshold_ms": 150,
+        "n_decisions": 1,
+        "max_lag_ms": 42.0,
+        "violations": []
+      },
+      {
+        "name": "playback_order",
+        "status": "通过",
+        "detail": "tts_text=2，配到 playback=2，违规=0",
+        "n_tts": 2,
+        "n_matched": 2,
+        "violations": []
+      },
+      {
+        "name": "playback_position",
+        "status": "通过",
+        "detail": "n=1，最大偏差 0ms，阈值 100ms（被打断回合跳过）",
+        "threshold_ms": 100,
+        "n_turns": 1,
+        "max_deviation_ms": 0.5,
+        "violations": []
+      }
+    ],
+    "thresholds_ms": {
+      "vad_asr_end": 150,
+      "decision_audio_lag": 150,
+      "playback_position": 100
+    }
+  },
+  "result": {
+    "committed_text": "你好，请介绍一下你自己。",
+    "tts_texts": [
+      "Hello.",
+      "This is a local streaming text to speech test."
+    ],
+    "binary_messages": 94,
+    "binary_bytes": 119632,
+    "position_ms": 3738,
+    "turn_end_status": "completed",
+    "log_hash": "c85b743698ce8884babb3fd9b4ad4b0069cffe9f09e0775e03b3891cafb7b135",
+    "n_binary_messages": 94
+  },
+  "received_types": [
+    "hello",
+    "session_ready",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "decision",
+    "decision",
+    "tts_done",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "decision",
+    "tts_done",
+    "llm_done",
+    "agent_turn_end",
+    "session_end"
+  ],
+  "elapsed_s": 4.52,
+  "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-tts_piper-20270101-123043/server.log"
+}

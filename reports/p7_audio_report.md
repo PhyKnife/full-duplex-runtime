@@ -96,3 +96,52 @@ python3 -m replay.audio_render --session .cache/p7/sessions/<session_id>
 ## 7. 下一步（P7.1）
 
 浏览器连续采集/自动 VAD + 真实麦克风人工验收；AEC 回环检查（失败→仅 ptt）；服务端流式 TTS（可取消、位置上报）；真实 SFT 头打断验证与必要重训；150ms 对齐门禁达标；Android Chrome `adb reverse` 适配；之后再开 4090 做 4B（含 P5 LoRA）与 P7.2 门禁。
+
+## 8. P7.1 无需人工/设备/GPU 配合的部分（2027-01-01 追加）
+
+> 范围：只做可脚本化验收/离线验证的部分；真实桌面 Chrome 麦克风/扬声器、安静房间 AEC 回环、Android/iPhone 设备验收仍单列（见 §8.4）。
+
+### 8.1 150ms 对齐门禁达标（VAD 能量尾段 + 真实样本复测）
+
+- 修复：`SileroVAD` 结束边界改用“Silero 概率 ≥ 阈值 **且** 帧 RMS ≥ `energy_floor=0.015`”的最后一块，过滤呼吸/混响尾音导致 speech_end 晚于 ASR 词尾的问题（`runtime/audio/adapters.py`）。
+- 样本离线复测（Silero + faster-whisper base，16k）：VAD end − ASR 最后词 end 偏差 = 样本 `asr_dummy` **20ms**、`2.flac` **−40ms**、`3.flac` **−44ms**（均 ≤150ms；修复前样本 1 为 276ms）。
+- 真实冒烟（`reports/p7_smoke_real.md`）：`vad_asr_end` **40ms**、`decision_audio_lag` **29ms**、`playback_order` 通过；时间轴 `log_hash` 可复算。严格对齐门禁在服务端 TTS 场景见 §8.3（`tts_piper` 全项通过）。
+- 说明：带 `sustained_user_speech` 护栏的让出决策按设计延迟到阈值后，不属于“边界事件后的立即响应”，对齐核对显式跳过该类决策并记录口径。
+
+### 8.2 连续多轮与打断护栏
+
+- 连续多轮：新增 `multi_turn` 冒烟（duplex + AEC 通过 + 3 轮 stub ASR/SFT 头/浏览器 TTS 协议）→ **通过**；3 轮各 1 次 committed/spoken/tts/completed，无重复抢话，时间轴 161 条记录、`log_hash` 可复算、对齐通过（`reports/p7_smoke_multi_turn.md`）。
+- 中文打断护栏：新增 `--bargein-min-user-ms`（默认 600ms）；duplex+AEC 通过且用户**持续非附和**说话超过阈值时，即使 SFT 头判 `speak` 也回退 `hold` 并记录 `fallback_reason=sustained_user_speech`/`yield_guard=true`；附和（“嗯嗯”）不打断代理。单测覆盖中文持续说话触发让出、附和保持说话。
+- 背景：SFT 头离线探针在 speaking 状态对中文短打断（“等等”“不对”）仍判 `speak`，对英文 “wait a moment please” 判 `hold`（P7.0 已知限制）；护栏保证中文场景也能在 duplex+AEC 下让出，同时不改变 GRPO 头不进在线路径的约定。
+
+### 8.3 AEC 回环检查与服务端流式 TTS
+
+- **AEC 回环检查**：新增 `runtime/audio/aec.py`（参考音 vs 麦克风的归一化互相关 + 回采能量比）；判定 `corr_max ≥ 0.5 且 echo_ratio ≥ 0.2` 为检测到回声（失败）→ 保持 `bargein_allowed=false`；否则通过 → duplex 启用打断判定。
+  - 会话协议：`aec_check_start` → 服务端下发 `aec_probe`（440Hz、1.5s、amp 0.25）→ 客户端播放参考音并持续上传麦克风 → `aec_check_end` → `aec_result`（含 `passed/corr_max/lag_ms/echo_ratio/bargein_allowed`）。检查期间不喂 VAD/ASR，避免把系统自己的声音当用户。
+  - 浏览器：`web/p7` 新增“AEC 回环检查”按钮（WebAudio 播放参考音 + AudioWorklet 采集，实测需桌面 Chrome/安静房间）。
+  - 冒烟：`aec_check`（静音麦克风）通过并启用 bargein（corr 0.0 / ratio 0.0）；`aec_echo`（仿真完整回采）失败并保持禁用（corr 1.0 / ratio 1.0）。见 `reports/p7_smoke_aec_check.md`、`reports/p7_smoke_aec_echo.md`。
+- **服务端流式 TTS（Piper）**：
+  - 依赖与许可：`piper-tts==1.2.0`（MIT；**新版 1.9.x 为 GPL-3.0-or-later，已刻意避开**）+ `piper-phonemize==1.1.0`（MIT）；声音 `en_US-ljspeech-high`（模型卡：LJSpeech public domain，HF `rhasspy/piper-voices` 仓库 license: MIT）。模型约 114MB，只放 `.cache/models/piper/`（不入库）；中文声音（如 zh_CN-huayan）模型卡 License Unknown，**未下载**，分发/商用前需用户确认。
+  - 实现：`PiperTTS`（22.05k→16k 重采样、40ms PCM16 分块、`turn_id` 取消）；会话 `tts_mode=piper` 时 `tts_text` 为显示文本、音频走二进制帧；`llm_done`/`tts_done` 标记整轮文本/分块完成；**整轮等待客户端 `playback_event ended` 后才结束代理回合**；客户端 `ServerPcmPlayer`（WebAudio 队列、立即停播、上报 `position_ms`）。
+  - 冒烟 `tts_piper`：**通过**；2 个 `tts_text`、94 个二进制分块、119,632 bytes = 3,738ms 音频；`playback_position` 偏差 **0ms**（阈值 100ms），**对齐核对全项通过**（`reports/p7_smoke_tts_piper.md`）。浏览器 SpeechSynthesis 仍保留为默认兜底（无精确播放位置，`playback_position` 不适用）。
+- 新增/修改单测：`tests/test_audio_aec.py`、`tests/test_audio_tts.py`、中文护栏用例；全仓 **120 项单测通过**（音频相关 38 项）。
+
+### 8.4 仍需人工/设备（未做，阻塞）
+
+| 项 | 原因/验收方式 |
+|---|---|
+| 桌面 Chrome 真实麦克风/扬声器人工验收（能听、3+ 轮对话、打断停播） | 本环境无 GUI/麦克风；运行 `bash scripts/run_p7_demo.sh` 后人工确认 |
+| 真实 AEC 回环检查（安静房间、浏览器 AEC 生效） | 代码/按钮/协议已就绪，需真实设备点“AEC 回环检查”并看 `aec_result` |
+| Android Chrome `adb reverse`、iPhone Safari（HTTPS/手势） | 需真实设备；本机无 adb/设备 |
+| 真实 4B（含 P5 LoRA）与 P7.2 延迟/对齐门禁数字 | 需租用 4090（用户决定）；P7.1 本机只验证逻辑/协议/时间轴 |
+| 可选 Qwen3-0.6B CPU LLM 适配 | 非必须（P7.1 允许 stub）；未实施，避免无 GPU 下的长耗时演示 |
+
+### 8.5 复现
+
+```bash
+bash scripts/setup_p7_env.sh            # 依赖 + faster-whisper base + Piper 声音（均在 .cache）
+RUN_REAL=1 bash scripts/run_p7_smoke.sh # stub_ptt/duplex_cancel/multi_turn/aec_check/aec_echo/tts_piper/real
+PYTHONPATH=.cache/vendor:. python3 -m unittest discover -s tests -t .
+P7_MODE=duplex P7_AEC_CHECK=1 bash scripts/run_p7_demo.sh          # 浏览器手动 AEC 回环检查（默认浏览器 TTS）
+P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 Piper TTS + WebAudio 播放
+```
