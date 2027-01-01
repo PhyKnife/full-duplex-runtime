@@ -9,7 +9,7 @@
 > P5 正式结论也已完成（2027-01-01）：对话域语义裁判一致率 0.706（代理 0.120）→ 恢复动态加权重训（adapter e09edc0a）；语义门禁通过（MMLU 68.7% / GSM8K 95.5%）；held-out 50 条偏好 LoRA 胜率 82.0%±10.6%；P5 退出条件方向性通过。
 > **P7.0（无 GPU A 路径）已完成（2027-01-01）**：适配器/全双工状态机/取消路径/统一时间轴/浏览器客户端/对齐与回放；stub_ptt、duplex_cancel、real（Silero VAD + faster-whisper base，28 词）三项冒烟通过，107 单测全过；详见 `reports/p7_audio_report.md`。限制：未做真实桌面 Chrome 人工麦克风验收；real VAD/ASR 词尾偏差 296ms（>150ms 设计阈值，属 P7.1 对齐门禁）；SpeechSynthesis 无精确播放位置；AEC 回环与真实 4B/服务端 TTS 未做。
 > **P7.1 自动部分已完成（2027-01-01）**：150ms 对齐门禁（Silero 能量护栏，real 词尾偏差 40ms）、3 轮连续对话、中文持续说话让出护栏、AEC 回环分析/协议/按钮（冒烟通过/回采失败仿真通过）、Piper 服务端流式 TTS（`piper-tts==1.2.0` MIT + LJSpeech public domain 声音；`tts_piper` 对齐全项通过、playback_position 0ms）；7 场景冒烟 + 全仓 120 单测通过；详见 `reports/p7_audio_report.md` §8。
-> 下一步（需人工/设备）：**P7.1 人工验收**——桌面 Chrome 打开 `bash scripts/run_p7_demo.sh`（duplex 可 `P7_MODE=duplex P7_AEC_CHECK=1`；服务端 TTS `P7_TTS=piper`），确认真实麦克风/扬声器、连续 3+ 轮、打断停播、安静房间 AEC 回环；再适配 Android `adb reverse`、iPhone Safari。之后租用 4090 做 **P7.2** 真实 4B（含 P5 LoRA）与延迟/对齐门禁数字。中文 Piper 声音许可 Unknown 未下载；可选 0.6B LLM 未做。建议新会话实现（TIMELINE_RESUME.md 文末有开场指令）。
+> 下一步（需人工/设备）：**P7.1 人工验收**——桌面 Chrome 打开 `bash scripts/run_p7_demo.sh`（duplex 可 `P7_MODE=duplex P7_AEC_CHECK=1`；服务端 TTS `P7_TTS=piper`），确认真实麦克风/扬声器、连续 3+ 轮、打断停播、安静房间 AEC 回环；再适配 Android `adb reverse`、iPhone Safari。之后租用 4090 做 **P7.2** 真实 4B（含 P5 LoRA）与延迟/对齐门禁数字。中文 Piper 声音许可 Unknown 未下载；可选 0.6B LLM 未做。人工验收步骤见 `docs/P7_1_MANUAL_ACCEPTANCE.md`（记录填 `reports/p7_1_manual_acceptance.md`）；服务端已支持 `--ssl-keyfile/--ssl-certfile`（`P7_SSL_KEYFILE/P7_SSL_CERTFILE`）供 iPhone HTTPS。建议新会话实现（TIMELINE_RESUME.md 文末有开场指令）。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 

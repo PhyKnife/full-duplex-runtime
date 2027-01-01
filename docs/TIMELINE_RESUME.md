@@ -89,6 +89,8 @@ P0–P6 已完成、P7.0（无 GPU A 路径）已完成并冒烟通过；现在�
 - 本机 `.cache` 新增：`.cache/models/piper/en_US-ljspeech-high/`（约 114MB）；`.cache/p7/wheels/`；`piper-tts 1.2.0` + `piper-phonemize 1.1.0` 已安装 `.cache/vendor`。
 
 ### 仍待人工/设备（阻塞项）
+> 人工验收手册：`docs/P7_1_MANUAL_ACCEPTANCE.md`；记录模板：`reports/p7_1_manual_acceptance.md`。服务端已支持 `--ssl-keyfile/--ssl-certfile`（`run_p7_demo.sh` 用 `P7_SSL_KEYFILE/P7_SSL_CERTFILE`）供 iPhone HTTPS 验收。
+
 
 - 桌面 Chrome 真实麦克风/扬声器人工验收（能听、3+ 轮对话、打断停播）；
 - 真实 AEC 回环（安静房间，浏览器 AEC 实际效果；代码与按钮已就绪）；

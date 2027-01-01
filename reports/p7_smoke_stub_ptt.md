@@ -1,7 +1,7 @@
 # P7.0 冒烟结果（stub_ptt）
 
 - 判定：**通过**；耗时 1.9s
-- 会话：`smoke-stub_ptt-20270101-123032`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-123032/timeline.jsonl`（60 条记录）
+- 会话：`smoke-stub_ptt-20270101-200115`；时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-200115/timeline.jsonl`（60 条记录）
 - 时间轴完整性：通过（ok）
 
 ## 检查项
@@ -23,13 +23,13 @@
 
 ## 时间轴对齐核对
 
-> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-123032/timeline.jsonl`；记录数：60；总体：**通过（含不适用项）**
+> 时间轴：`/home/frankli/dsh-workspace/.cache/p7/sessions/smoke-stub_ptt-20270101-200115/timeline.jsonl`；记录数：60；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
 | timeline_integrity | 通过 | ok |
 | vad_asr_end | 通过 | n=1，最大偏差 0ms，阈值 150ms |
-| decision_audio_lag | 通过 | n=1，最大 tick 延迟 23ms，阈值 150ms |
+| decision_audio_lag | 通过 | n=1，最大 tick 延迟 34ms，阈值 150ms |
 | playback_order | 通过 | tts_text=1，配到 playback=1，违规=0 |
 | playback_position | 不适用 | 无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校） |
 
@@ -48,15 +48,15 @@
   "committed_text": "你好，请介绍一下你自己。",
   "n_words": 10,
   "decision": {
-    "decision_id": "smoke-stub_ptt-20270101-123032-d00008",
+    "decision_id": "smoke-stub_ptt-20270101-200115-d00008",
     "action": "speak",
     "state_before": "ready_to_speak",
-    "confidence": 0.9995100990584005
+    "confidence": 0.9994922344873172
   },
   "tts_texts": [
     "好的，我听到了。"
   ],
-  "log_hash": "315ab64acdd148f5fe36bed77620e3ca754a40ee69ea43bc8d82223ad4ecda3e",
+  "log_hash": "2a3fa1218cf4b8612f36e0fbe2b4772292c58300c931877a5bb9d4a8cb47131d",
   "n_binary_messages": 0
 }
 ```

@@ -90,7 +90,7 @@ P7_MODE=duplex P7_AEC_CHECK=1 bash scripts/run_p7_demo.sh   # 浏览器手动 AE
 P7_TTS=piper bash scripts/run_p7_demo.sh                    # 服务端 Piper TTS + WebAudio 播放
 ```
 
-结果见 [reports/p7_audio_report.md](reports/p7_audio_report.md)；设计见 [docs/P7.md](docs/P7.md)。**仍待人工/设备**：真实桌面 Chrome 麦克风/扬声器验收、安静房间 AEC 回环、Android/iPhone 设备；**待 GPU**：真实 4B（含 P5 LoRA）与 P7.2 延迟/门禁数字。中文 Piper 声音许可 Unknown，未下载（需用户确认后再选）。
+结果见 [reports/p7_audio_report.md](reports/p7_audio_report.md)；设计见 [docs/P7.md](docs/P7.md)。**仍待人工/设备**：真实桌面 Chrome 麦克风/扬声器验收、安静房间 AEC 回环、Android/iPhone 设备；**待 GPU**：真实 4B（含 P5 LoRA）与 P7.2 延迟/门禁数字。中文 Piper 声音许可 Unknown，未下载（需用户确认后再选）。人工验收步骤见 [docs/P7_1_MANUAL_ACCEPTANCE.md](docs/P7_1_MANUAL_ACCEPTANCE.md)（记录填 [reports/p7_1_manual_acceptance.md](reports/p7_1_manual_acceptance.md)）；iPhone HTTPS 可用 `P7_SSL_KEYFILE/P7_SSL_CERTFILE`。
 
 ## 说明
 

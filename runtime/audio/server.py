@@ -345,6 +345,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--bargein-min-user-ms", type=int, default=600,
                     help="duplex+AEC 下用户持续说话（非附和）超过该时长 → 护栏让出")
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
+    ap.add_argument("--ssl-keyfile", default="", help="HTTPS 私钥路径（iPhone Safari / 非 localhost 需要；留空为 HTTP）")
+    ap.add_argument("--ssl-certfile", default="", help="HTTPS 证书路径（与 --ssl-keyfile 成对使用）")
     ap.add_argument("--log-level", default="info")
     return ap.parse_args(argv)
 
@@ -366,8 +368,18 @@ def main(argv: list[str] | None = None) -> int:
             )
     import uvicorn
 
+    if bool(args.ssl_keyfile) != bool(args.ssl_certfile):
+        print("错误：--ssl-keyfile 与 --ssl-certfile 必须同时提供", file=sys.stderr)
+        return 2
     app = create_app(args)
-    uvicorn.run(app, host=args.host, port=args.port, log_level=args.log_level)
+    uvicorn.run(
+        app,
+        host=args.host,
+        port=args.port,
+        log_level=args.log_level,
+        ssl_keyfile=args.ssl_keyfile or None,
+        ssl_certfile=args.ssl_certfile or None,
+    )
     return 0
 
 
