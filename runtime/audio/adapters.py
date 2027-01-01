@@ -1043,10 +1043,19 @@ def create_llm(name: str, **kwargs: Any) -> LLMAdapter:
     key = (name or "stub").lower()
     if key in ("stub", "fake"):
         return StubLLM(**kwargs)
-    if key in ("qwen3-0.6b", "qwen3-4b"):
-        raise NotImplementedError(
-            "P7.0（无 GPU）只支持 --llm stub；真实 Qwen 适配器在 P7.1/P7.2（4090）实现"
-        )
+    if key in ("transformers", "hf", "qwen3-0.6b", "qwen3-4b", "qwen3"):
+        from runtime.audio.llm_transformers import TransformersLLM
+
+        model_path = kwargs.pop("model_path", None) or kwargs.pop("llm_model", None)
+        if not model_path:
+            defaults = {
+                "qwen3-4b": ".cache/models/Qwen3-4B-Instruct-2507",
+                "qwen3-0.6b": ".cache/models/Qwen3-0.6B",
+            }
+            model_path = defaults.get(key)
+            if not model_path:
+                raise ValueError("transformers LLM 需要 --llm-model <本地模型目录>")
+        return TransformersLLM(model_path=model_path, **kwargs)
     raise ValueError("未知 LLM 适配器: " + str(name))
 
 

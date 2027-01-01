@@ -137,8 +137,9 @@ class TestFactories(unittest.TestCase):
         self.assertIsInstance(create_llm("stub"), StubLLM)
         self.assertIsNone(create_tts("browser"))
         self.assertIsInstance(create_tts("stub"), StubTTS)
-        with self.assertRaises(NotImplementedError):
-            create_llm("qwen3-4b")
+        # qwen3-4b 现在是本地 Transformers 适配器（不加载模型，只构造；4B 需 GPU 运行）
+        llm = create_llm("qwen3-4b")
+        self.assertEqual(type(llm).__name__, "TransformersLLM")
         with self.assertRaises(ValueError):
             create_vad("nope")
 

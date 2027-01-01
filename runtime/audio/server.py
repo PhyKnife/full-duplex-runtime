@@ -115,6 +115,13 @@ class ServerState:
                 "chunk_delay_ms": args.llm_chunk_delay_ms,
                 "chunk_chars": args.llm_chunk_chars,
             }
+        elif args.llm in ("transformers", "hf", "qwen3-0.6b", "qwen3-4b", "qwen3"):
+            llm_kwargs = {
+                "model_path": args.llm_model or None,
+                "device": args.llm_device,
+                "dtype": args.llm_dtype,
+                "max_new_tokens": args.llm_max_new_tokens,
+            }
         tts_kwargs: dict[str, Any] = {}
         if args.tts in ("piper", "local"):
             tts_kwargs = {"model_path": args.tts_model or None}
@@ -159,6 +166,9 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 "mode": args.mode,
                 "policy": args.policy,
                 "llm": args.llm,
+                "llm_model": args.llm_model,
+                "llm_device": args.llm_device,
+                "llm_dtype": args.llm_dtype,
                 "asr": args.asr,
                 "asr_model": args.asr_model,
                 "vad": args.vad,
@@ -316,7 +326,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="P7.0 语音 I/O 最小闭环服务端（无 GPU 路径）")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--llm", default="stub", help="stub（P7.0 唯一实现；qwen 在 P7.1/P7.2）")
+    ap.add_argument(
+        "--llm", default="stub",
+        help="stub | transformers | qwen3-0.6b | qwen3-4b（本地 Transformers 流式；4B 需 GPU）",
+    )
+    ap.add_argument("--llm-model", default="", help="本地模型目录（transformers/qwen 用；如 .cache/models/Qwen3-4B-Instruct-2507）")
+    ap.add_argument("--llm-device", default="auto", help="auto | cpu | cuda")
+    ap.add_argument("--llm-dtype", default="auto", help="auto | float32 | bfloat16 | float16")
+    ap.add_argument("--llm-max-new-tokens", type=int, default=96)
     ap.add_argument("--llm-reply", default="", help="stub LLM 固定回复（留空用模板）")
     ap.add_argument("--llm-chunk-delay-ms", type=int, default=80)
     ap.add_argument("--llm-chunk-chars", type=int, default=2)

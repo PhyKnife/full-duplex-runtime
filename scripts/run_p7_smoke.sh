@@ -35,4 +35,13 @@ if [ "${RUN_REAL:-0}" = "1" ]; then
     --metrics reports/p7_smoke_real.json \
     --report reports/p7_smoke_real.md
 fi
+
+if [ -d ".cache/tiny_qwen3" ]; then
+  python3 tools/p7_smoke.py --scenario llm_local \
+    --llm-model .cache/tiny_qwen3 --llm-device cpu --llm-dtype float32 --llm-max-new-tokens 16 \
+    --metrics reports/p7_smoke_llm_tiny.json \
+    --report reports/p7_smoke_llm_tiny.md
+else
+  echo "跳过 llm_local：缺少 .cache/tiny_qwen3（4090 上可用 --llm-model <Qwen3-4B> --llm-device cuda --llm-dtype bfloat16 运行同一场景）" >&2
+fi
 echo "完成：reports/p7_smoke_*.json / .md"

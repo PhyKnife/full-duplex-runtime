@@ -498,6 +498,57 @@ async def run_tts_piper(ws: Any, client: WsClient, args: argparse.Namespace) -> 
     }
 
 
+async def run_llm_local(ws: Any, client: WsClient, args: argparse.Namespace) -> dict[str, Any]:
+    """本地 Transformers LLM（tiny 测试模型或 4B）：验证 token 流、回合完成与可选 TTS。"""
+    ready = await client.wait_any(lambda m: m.get("type") == "session_ready", 15)
+    if ready is None:
+        raise RuntimeError("未收到 session_ready")
+    stop_ack = asyncio.Event()
+    ack_task = asyncio.create_task(_auto_ack_tts(client, stop_ack))
+    try:
+        await client.send_audio(tone_frames(320) + silence_frames(240))
+        await client.send_json({"type": "ptt_up"})
+        committed = await client.wait_any(lambda m: m.get("type") == "asr_committed", 20)
+        if committed is None:
+            raise RuntimeError("未收到 asr_committed")
+        decision = await client.wait_any(
+            lambda m: m.get("type") == "decision" and m.get("action") == "speak", 20
+        )
+        if decision is None:
+            raise RuntimeError("未收到 speak 决策")
+        llm_done = await client.wait_any(lambda m: m.get("type") == "llm_done", 180)
+        if llm_done is None:
+            raise RuntimeError("未收到 llm_done（本地 LLM 超时/加载失败）")
+        turn_end = await client.wait_any(lambda m: m.get("type") == "agent_turn_end", 120)
+        if turn_end is None or turn_end.get("status") != "completed":
+            raise RuntimeError("代理回合未正常结束: %r" % (turn_end,))
+        await client.send_json({"type": "session_end"})
+        end = await client.wait_any(lambda m: m.get("type") == "session_end", 10)
+        if end is None:
+            raise RuntimeError("未收到 session_end")
+        tts_texts = [m.get("text") for m in client.messages if m.get("type") == "tts_text"]
+        return {
+            "committed_text": committed.get("text"),
+            "decision": {
+                "decision_id": decision.get("decision_id"),
+                "action": decision.get("action"),
+                "state_before": decision.get("state_before"),
+            },
+            "llm_done_text": llm_done.get("text"),
+            "n_llm_tokens": sum(1 for m in client.messages if m.get("type") == "llm_token"),
+            "tts_texts": tts_texts,
+            "turn_end_status": turn_end.get("status"),
+            "log_hash": end.get("log_hash"),
+        }
+    finally:
+        stop_ack.set()
+        ack_task.cancel()
+        try:
+            await ack_task
+        except (asyncio.CancelledError, Exception):
+            pass
+
+
 async def run_real(ws: Any, client: WsClient, args: argparse.Namespace) -> dict[str, Any]:
     audio_path = Path(args.audio)
     if not audio_path.exists():
@@ -593,6 +644,8 @@ async def run_client(args: argparse.Namespace, port: int, session_id: str) -> di
             result = await run_aec_check(ws, client, args)
         elif args.scenario == "tts_piper":
             result = await run_tts_piper(ws, client, args)
+        elif args.scenario == "llm_local":
+            result = await run_llm_local(ws, client, args)
         else:
             raise ValueError("未知场景: " + args.scenario)
         await client.stop()
@@ -654,6 +707,16 @@ def server_args(args: argparse.Namespace, port: int, session_dir: Path) -> list[
             "--llm-reply", "Hello. This is a local streaming text to speech test.",
             "--llm-chunk-delay-ms", "0", "--llm-chunk-chars", "2",
         ]
+    elif args.scenario == "llm_local":
+        cmd += [
+            "--llm", "transformers", "--llm-model", args.llm_model,
+            "--llm-device", args.llm_device, "--llm-dtype", args.llm_dtype,
+            "--llm-max-new-tokens", str(args.llm_max_new_tokens),
+            "--asr", "stub", "--vad", "stub", "--tts", "browser",
+            "--mode", "ptt", "--policy", "rule",
+            # tiny 测试模型对英文提问才会产出非空白 token；4B 正常回复
+            "--stub-asr-phrase", "What is the capital of France?",
+        ]
     return cmd
 
 
@@ -696,6 +759,20 @@ def summarize(
             ("has_playback_events", counts.get("playback_event", 0) >= 2),
             ("agent_turn_completed", result.get("turn_end_status", "completed") == "completed"),
         ]
+    elif scenario == "llm_local":
+        checks += [
+            ("has_asr_committed", "asr_committed" in result.get("received_types", [])),
+            ("has_decision_speak", bool(result.get("decision"))),
+            ("has_llm_tokens", counts.get("llm_token", 0) > 0),
+            ("agent_turn_completed", result.get("turn_end_status", "completed") == "completed"),
+        ]
+        model_name = str(getattr(args, "llm_model", "") if args is not None else "")
+        if "tiny" not in model_name:
+            # 真实 4B 应产出可读文本并走 TTS；tiny 测试模型仅验证流式接口（随机权重可能输出空白）
+            checks += [
+                ("has_tts_text", counts.get("tts_text", 0) > 0),
+                ("has_playback_events", counts.get("playback_event", 0) >= 2),
+            ]
     elif scenario == "duplex_cancel":
         checks += [
             ("has_bargein", counts.get("bargein", 0) >= 1),
@@ -809,7 +886,7 @@ def render_report(metrics: dict[str, Any]) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="P7.0 端到端冒烟")
     ap.add_argument("--scenario", choices=[
-        "stub_ptt", "duplex_cancel", "real", "multi_turn", "aec_check", "aec_echo", "tts_piper",
+        "stub_ptt", "duplex_cancel", "real", "multi_turn", "aec_check", "aec_echo", "tts_piper", "llm_local",
     ], default="stub_ptt")
     ap.add_argument("--turns", type=int, default=3, help="multi_turn 场景的连续对话轮数")
     ap.add_argument("--session-id", default=None)
@@ -826,6 +903,11 @@ def main(argv: list[str] | None = None) -> int:
         "--tts-model",
         default=str(ROOT / ".cache" / "models" / "piper" / "en_US-ljspeech-high" / "en_US-ljspeech-high.onnx"),
     )
+    ap.add_argument("--llm-model", default=str(ROOT / ".cache" / "tiny_qwen3"),
+                    help="llm_local 场景的本地模型目录（4090 上换成 Qwen3-4B 模型目录）")
+    ap.add_argument("--llm-device", default="cpu", help="llm_local: auto|cpu|cuda（4090 用 cuda）")
+    ap.add_argument("--llm-dtype", default="float32", help="llm_local: auto|float32|bfloat16|float16")
+    ap.add_argument("--llm-max-new-tokens", type=int, default=16, help="llm_local 生成上限（tiny 用 16；4B 用 64–128）")
     args = ap.parse_args(argv)
 
     started = time.monotonic()
