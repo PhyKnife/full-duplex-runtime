@@ -63,10 +63,9 @@ python3 tools/p7_smoke.py --scenario llm_local \
   --metrics reports/p7_smoke_llm_4b.json --report reports/p7_smoke_llm_4b.md
 ```
 
-> **模型预加载（2027-01-01 追加）**：服务端启动时预加载本地 Transformers LLM（`--llm qwen3-4b` 等），
+> **模型预加载 + warmup（2027-01-01 追加，已复跑验证）**：服务端启动时预加载本地 Transformers LLM（`--llm qwen3-4b` 等），
 > `/health` 返回 `llm_preloaded` 与 `llm_load_ms`；模型加载不再计入首轮 TTFT。用新版重跑 `bash scripts/run_p7_gpu.sh`
-> 后，`reports/p7_smoke_llm_4b_*.json` 的 `server_health.llm_load_ms` 就是启动加载耗时，`ttft_ms_first_turn_ms`
-> 应为热态（旧版首轮含 ~7.1s 加载）。`P5 LoRA` 可用 `--llm-adapter .cache/p5/lora_adapter.pt`（或 `P7_LLM_ADAPTER`）。
+> 后，`reports/p7_smoke_llm_4b_*.json` 的 `server_health.llm_load_ms`/`llm_warmup_ms` 是启动加载/warmup 耗时，`ttft_ms_first_turn_ms` 应为热态。4090 实测（2027-01-01 复跑）：load p50 6706ms + warmup p50 431ms，首轮 TTFT p50 72ms / 热 TTFT p50 60ms；`--llm-warmup` 默认开（`--no-llm-warmup` 关闭）。`P5 LoRA` 可用 `--llm-adapter .cache/p5/lora_adapter.pt`（或 `P7_LLM_ADAPTER`；4090 已通过语义对照验证 P5 adapter 推理，server 路径仍仅 tiny 验证）。
 >
 > 4B 延迟测量用 `--llm-turns 2`（`run_p7_4b_measure.sh` 默认 `P7_LLM_TURNS=2`）：
 > 同会话第 1 轮包含 4B 模型首次加载，第 2 轮是模型已加载后的热 TTFT。

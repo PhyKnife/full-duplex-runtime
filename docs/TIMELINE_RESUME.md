@@ -147,3 +147,27 @@ P0–P6、P7.0、P7.1 自动部分均已完成；下一步是 P7.1 人工/设备
 - 3 会话 × 2 轮全部通过；启动预加载 llm_load_ms p50 6706ms / p95 6748ms；启动 warmup p50 431ms / p95 435ms（均不在会话 TTFT 内，启动合计约 7.1s）。
 - 首轮 TTFT p50 **72ms** / p95 73ms；第 2 轮热 TTFT p50 **60ms** / p95 62ms；首轮/热首 `tts_text` 370/349ms；首轮/热首音频 662/640ms；回合时长 375/355ms。
 - 边界：stub VAD/ASR + 浏览器 TTS 自动协议；真实设备播放/打断/AEC、更多样本与 P7.2 正式门禁仍待；不作完整门禁结论。
+
+## 2027-01-01 夜间收尾快照（当前状态速览）
+
+### 已完成并入库
+- P0–P6；P7.0（无 GPU 语音闭环）；P7.1 自动部分（对齐 150ms、连续 3 轮、中文护栏、AEC 回环代码/仿真、Piper 服务端流式 TTS、会话审计）；P7.2 准备（本地 Transformers LLM 适配器、CPU/stub 延迟拆账、4090 runbook）。
+- 4090 P7.2 自动测量：预加载 `llm_load_ms` p50 6706ms + warmup p50 431ms（启动合计约 7.1s，不计入 TTFT）；**首轮 TTFT p50 72ms / 热 60ms**；3 会话 × 2 轮全过、对齐通过（stub VAD/ASR + 浏览器 TTS 协议）。
+- Qwen API + 4090 语义离线对照（20 合成 prompts）：`local_vs_cloud` 本地 4B 2/17/1（0.105±0.138，n=19）；`local_vs_lora` 4B+P5 LoRA 15/1/4（0.938±0.119，n=16）；仅离线方向性参考，不作门禁/不进在线路径。
+- 全仓 144 单测通过；报告：`reports/p7_audio_report.md`、`reports/p7_latency_4b_report.md`、`reports/p7_semantic_cloud_report.md`、`reports/p7_semantic_lora_report.md`、`reports/p7_session_audit.md`。
+
+### 阻塞/待做（不要伪造）
+- **P7.1 人工/设备验收**（p71-manual，阻塞）：真实桌面 Chrome 麦克风/扬声器 3+ 轮/打断、安静房间 AEC 回环、Android `adb reverse`、iPhone Safari。步骤见 `docs/P7_1_MANUAL_ACCEPTANCE.md`；用户本地填写中的 `reports/p7_1_manual_acceptance.md` **仍有未提交改动，勿覆盖**。
+- **P7.2 正式门禁**（p72-gpu-gates，阻塞）：真实设备播放/打断/AEC、更多样本、真实设备对齐复核；自动/stub 数字不能替代。可选：4090 上 `P7_RUNS=10` 扩 p95 样本、服务端 `--llm-adapter` 4B+P5 LoRA smoke（未做）。
+- P8（实时/打断工程）与 P9（产品化门禁）未开始。
+- 4090 若仍开机请及时停止省费用；GPU 时长/费用未填写 `reports/demo_budget.md`。
+
+### 下一次新会话开场指令（可直接粘贴）
+```
+继续 full-duplex-runtime 项目（工作区 /home/frankli/dsh-workspace，GitHub: PhyKnife/full-duplex-runtime）。
+先读 AGENTS.md、docs/PLAN.md、docs/P7.md、docs/TIMELINE_RESUME.md、reports/p7_audio_report.md §13/§14、docs/P7_1_MANUAL_ACCEPTANCE.md。
+旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入状态。
+P0–P6、P7.0、P7.1 自动部分、P7.2 4090 自动测量（预加载+warmup、热 TTFT 60ms）与语义离线对照均已完成。
+下一步：P7.1 人工/设备验收（用户方便时；不要改验收计划/覆盖用户本地记录）→ P7.2 真实设备门禁与更多样本（需人工/设备；4090 可选补测）；或做 P8 预研（并发/重连监控等无需设备部分）。
+严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可、不把模型/录音/ .cache 入库）；依赖装 .cache/vendor；人工验收记录保持用户本地填写状态。
+```
