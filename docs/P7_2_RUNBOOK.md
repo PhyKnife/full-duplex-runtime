@@ -26,6 +26,19 @@ P7_ASR_MODEL=small bash scripts/setup_p7_env.sh
 
 ## 2. 自动冒烟：先 tiny 接口，再 4B
 
+### 2.0 4090 一键自动测量（推荐）
+
+```bash
+cd /root/full-duplex-runtime
+bash scripts/run_p7_gpu.sh
+```
+
+该脚本会：`git pull` → `P7_SKIP_MODELS=1 bash scripts/setup_p7_env.sh`（装 P7 依赖，不下载语音模型/声音）→ 检查 CUDA 与
+`/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507` → `P7_RUNS=3 bash scripts/run_p7_4b_measure.sh`
+（3 次 `llm_local` 4B 冒烟 + 延迟拆账）→ `bash scripts/push_results.sh` 推送报告。
+模型缺失时可 `P7_AUTO_DOWNLOAD=1 bash scripts/run_p7_gpu.sh`（或先 `MODEL_DIR=... bash scripts/download_model.sh`）；
+脚本**未在 GPU 上验证过**（本机写就，命令均复用已测组件），若报错按 `docs/HANDOFF.md` 的“先定位最小修复”处理。
+
 本机（CPU）先确认接口链路（tiny 模型只验适配器/协议，不代表语义质量）：
 
 ```bash

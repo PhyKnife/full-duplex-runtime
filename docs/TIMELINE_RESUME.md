@@ -117,3 +117,9 @@ P0–P6、P7.0、P7.1 自动部分均已完成；下一步是 P7.1 人工/设备
 - 4090 准备：`docs/P7_2_RUNBOOK.md`（模型/依赖、4B smoke、延迟拆账、部署/隧道、门禁记录规则）与 `scripts/run_p7_4b_measure.sh`（N 次 `llm_local` + 延迟汇总；**未在 GPU 上验证**，复用已测组件）；P5 LoRA 尚未接入 P7.2 LLM（先基座 4B，LoRA 另立任务）。
 - 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`、p71-manual 阻塞状态与验收步骤；人工验收仍按原计划在方便时进行。
 - P7.2 正式数字（4090 Qwen3-4B 延迟/对齐/打断、真实设备首音频）待租用后填写；不得用 CPU/stub/tiny 数字代替门禁结论。
+
+## 2027-01-01 追加：P7 会话审计 + 4090 一键自动测量
+
+- P7 会话审计：`audit/audio_session.py` + `scripts/run_p7_audit.sh`（默认 `smoke-*`，`--latest-per-scenario`；不读人工验收记录/不输出转写）；报告 `reports/p7_session_audit.md` / `metrics.json`；8 个自动会话通过；`tests/test_p7_audit.py` 8 项；全仓 137 单测。
+- 4090 一键：`scripts/run_p7_gpu.sh`（git pull → P7 依赖/P7_SKIP_MODELS=1 → CUDA/4B 检查 → 3 次 llm_local 4B 冒烟 + 延迟拆账 → push_results.sh）；`docs/HANDOFF.md` 新增云主机 P7.2 测量开场指令；`docs/P7_2_RUNBOOK.md` 已补充。脚本未在 GPU 上验证，按 HANDOFF 流程先检查再跑。
+- 未改动 P7.1 人工验收计划/记录（`reports/p7_1_manual_acceptance.md` 保持用户本地填写状态）。

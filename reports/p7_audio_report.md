@@ -153,3 +153,8 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - P7.2 4090 runbook：`docs/P7_2_RUNBOOK.md`（依赖/模型、4B 自动 smoke、延迟拆账、手动演示/SSH 隧道、门禁记录与回滚提醒）；P5 LoRA 尚未接入 P7.2 LLM（先基座 4B）。
 - 单测：新增 `tests/test_p7_latency.py`（5 项）与 `tests/test_audio_llm.py`（4 项）；全仓 **129 项**通过；`RUN_REAL=1 bash scripts/run_p7_smoke.sh` 8 场景通过（新增 `llm_local` tiny）。
 - 未改动 P7.1 人工验收计划：`docs/P7_1_MANUAL_ACCEPTANCE.md` 与记录模板保持原样，`p71-manual` 仍阻塞；P7.2 正式延迟/对齐门禁数字待 4090 与真实设备。
+
+## 10. P7 会话审计与 4090 一键测量（2027-01-01 追加）
+
+- 会话审计：`audit/audio_session.py` + `scripts/run_p7_audit.sh`；默认审计最新 `smoke-*` 时间轴（不读人工录音/不输出转写文本），检查 `log_hash` 复算、在线决策字段（无 gold_action）/`semantic_state_hash`、回合 start/end 配对、AEC probe/result 配对、policy bargein 的 AEC 门控、cancelled 回合取消记录、播放事件 turn_id 等。8 个自动会话全部通过；结果 `reports/p7_session_audit.md`。
+- 4090 一键：`scripts/run_p7_gpu.sh`（依赖/模型检查→3 次 `llm_local` 4B 冒烟→延迟拆账→push）；`docs/HANDOFF.md` 已加云主机 P7.2 测量指令；`docs/P7_2_RUNBOOK.md` 已补充。**脚本未在 GPU 上验证**；4B 正式数字仍待 4090 运行后填写。

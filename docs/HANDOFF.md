@@ -25,6 +25,22 @@
 遇到阻塞先报告错误与你的判断，不要空转。
 ```
 
+## P7.2 云主机自动测量指令（4090，可直接粘贴给云主机 AI）
+
+```
+你是运行在租用 4090 主机上的开发 agent，工作目录是 /root/full-duplex-runtime。
+先读 AGENTS.md、docs/P7_2_RUNBOOK.md、reports/p7_audio_report.md §9、docs/TIMELINE_RESUME.md。
+当前状态：P0–P6、P7.0、P7.1 自动部分、P7.2 准备（无需 GPU）已完成；P7.1 人工验收由用户另行进行（不要改它的记录/步骤）。
+现在只做 P7.2 自动测量（无需人工、无 API）：
+  cd /root/full-duplex-runtime && git pull --rebase --autostash origin main
+  bash scripts/run_p7_gpu.sh
+脚本会：装 P7 依赖（默认 P7_SKIP_MODELS=1，不下载语音模型/声音）→ 检查 CUDA 与 .cache/models/Qwen3-4B-Instruct-2507 →
+跑 3 次 llm_local 4B 冒烟 + 延迟拆账 → push_results.sh 推送 reports（p7_smoke_llm_4b_*.md、p7_latency_4b_report.md）。
+若模型缺失：可 P7_AUTO_DOWNLOAD=1 bash scripts/run_p7_gpu.sh（先确认磁盘/网络/许可）；若依赖或库 API 报错，先定位并最小修复再重试。
+不要把模型、录音、.cache 或任何 API key 写进仓库；不要重跑 P0/P5/P6 或重装已有环境。
+跑完把 reports/p7_smoke_llm_4b_*.md 与 reports/p7_latency_4b_report.md 的摘要打印出来；遇到阻塞先报告错误与你的判断，不要空转。
+```
+
 ## 在云主机启动 DSH（若尚未装）
 
 ```bash
