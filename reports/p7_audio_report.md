@@ -175,13 +175,13 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - `--llm-adapter` 支持加载 P5 LoRA（`P7_LLM_ADAPTER`）；tiny LoRA 单测通过；P5 `.cache/p5/lora_adapter.pt` 在 4090 上的真实推理仍待验证。
 - 新增 `tools/run_p7_semantic_eval.py` / `scripts/run_p7_semantic_eval.sh`：4090 本地 4B（可 +P5 LoRA）生成 + Qwen API 裁判/云端参考，20 条合成 prompts；需 `DASHSCOPE_API_KEY`，仅离线方向性对照，不进入在线路径、不作本地门禁。
 
-## 13. 4090 4B 启动预加载结果（2027-01-01 追加）
+## 13. 4090 4B 启动预加载 + warmup 结果（2027-01-01 追加）
 
-- 3 会话 × 2 轮（4090, Qwen3-4B bfloat16）全部通过；回复正确 “The capital of France is Paris.”。
-- 服务端启动预加载（`/health.llm_load_ms`）：**p50 6722ms / p95 6769ms**（模型加载已移出会话 TTFT）。
-- 首轮 TTFT（预加载但尚未加 warmup）：**p50 444ms / p95 463ms**；第 2 轮热 TTFT：**p50 62ms / p95 65ms**；热态首 `tts_text` p50 361ms、热态首音频 p50 650ms、热态回合时长 p50 364ms。
-- 首轮仍比热态多约 0.4s 的一次性开销（首次 kernel/缓存/warmup），已加入服务端启动 `warmup`（`--llm-warmup` 默认开，tiny 验证通过），待 4090 下次复跑确认首轮 TTFT 接近热态。
-- 边界：`llm_local` 自动协议为 stub VAD/ASR + 浏览器 TTS 协议；真实设备播放/打断/AEC、更多样本与 P7.2 正式门禁仍待，不宣称门禁通过。
+- 3 会话 × 2 轮（4090, Qwen3-4B bfloat16）全部通过；回复正确 “The capital of France is Paris.”（7 token）；对齐/时间轴通过。
+- 服务端启动预加载（`/health.llm_load_ms`）：**p50 6706ms / p95 6748ms**；启动 warmup（`/health.llm_warmup_ms`）：**p50 431ms / p95 435ms**；两者都在会话开始前完成，不计入 TTFT（启动总计约 7.1s）。
+- **首轮 TTFT p50 72ms / p95 73ms**（67–73ms）；**第 2 轮热 TTFT p50 60ms / p95 62ms**（59–62ms）；首轮/热态首 `tts_text` p50 370/349ms，首轮/热态首音频 p50 662/640ms，回合时长 p50 375/355ms。
+- 结论：预加载 + warmup 把模型加载与首轮一次性 kernel 开销移出交互 TTFT；短提示 n=3 下热/首轮 TTFT 均低于 P7.md §5 的 ≤300ms 设计目标。边界：stub VAD/ASR + 浏览器 TTS 协议；真实设备播放/打断/AEC、更多样本与 P7.2 正式门禁仍待，不据此宣称完整门禁通过。
+- 复测：`run_p7_4b_measure.sh` 默认 2 轮 + `--since` 隔离本次运行；`p7_latency_report` 合并 `/health.llm_load_ms`/`llm_warmup_ms` 并输出冷/热指标。
 
 ## 14. Qwen API + 4090 语义离线对照结果（2027-01-01 追加）
 

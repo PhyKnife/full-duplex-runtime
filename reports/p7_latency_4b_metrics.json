@@ -109,7 +109,9 @@
           "first_audio_after_speech_end_event_ms": 638,
           "turn_duration_ms": 353
         }
-      ]
+      ],
+      "llm_load_ms": 6705.8,
+      "llm_warmup_ms": 435.8
     },
     {
       "session_id": "smoke-llm_local-20270101-225906-2",
@@ -216,7 +218,9 @@
           "first_audio_after_speech_end_event_ms": 650,
           "turn_duration_ms": 363
         }
-      ]
+      ],
+      "llm_load_ms": 6542.6,
+      "llm_warmup_ms": 430.6
     },
     {
       "session_id": "smoke-llm_local-20270101-225906-3",
@@ -323,7 +327,9 @@
           "first_audio_after_speech_end_event_ms": 640,
           "turn_duration_ms": 355
         }
-      ]
+      ],
+      "llm_load_ms": 6753.1,
+      "llm_warmup_ms": 431.4
     }
   ],
   "aggregate": {

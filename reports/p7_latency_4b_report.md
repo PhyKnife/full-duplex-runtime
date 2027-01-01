@@ -13,6 +13,9 @@
 
 ## 延迟拆账（跨会话，n / p50 / p95 / min / max）
 
+- 服务端启动 warmup（`/health.llm_warmup_ms`）：n=3，p50=431ms / p95=435ms / max=436ms（首轮一次性 kernel/warmup 开销已移出 TTFT）。
+- 服务端启动预加载（`/health.llm_load_ms`）：n=3，p50=6706ms / p95=6748ms / max=6753ms（模型加载不计入会话 TTFT）。
+
 | 指标 | n | p50 | p95 | min | max | 说明 |
 |---|---|---|---|---|---|---|
 | asr_commit_after_speech_end_detect_ms | 6 | 0.0 | 0.0 | 0.0 | 0.0 | VAD speech_end 检测 → ASR committed 投递（含 ASR 转写/排队） |
@@ -41,7 +44,7 @@
 - `stub_ptt` / `multi_turn` / `duplex_cancel` 的 LLM/TTS 均为 stub，TTFT/TTS 数值只反映协议与脚本延迟，不代表 4B/Piper 真实性能。
 - `real` 使用 Silero VAD + faster-whisper base(CPU)：`asr_commit_*` 与 `speech_end_to_speak_decision_*` 反映本机 CPU 的 ASR 延迟；GPU 上需用 4B + 模型重测。
 - `llm_local` 使用 `.cache/tiny_qwen3`（随机权重 tiny 模型，仅验证 Transformers 流式适配器/取消/服务端集成；其 TTFT/输出不具语义质量，4B 在 4090 用同一 `llm_local` 场景 + `--llm-device cuda --llm-dtype bfloat16` 复测）。
-- 4B 测量脚本每个会话跑 2 轮：`ttft_ms` 同时包含第 1 轮（旧版可能含 4B 模型首次加载）与第 2 轮；**`ttft_ms_after_first_turn_ms` 是模型已加载后的热 TTFT**；旧版模型加载/冷启动时间 = 第 1 轮 TTFT − 同会话热 TTFT，需在 P7.2 报告中单列。
+- 4B 服务端已启用启动预加载（`/health.llm_load_ms` 见会话元数据）：模型加载不在 TTFT 内；`ttft_ms_first_turn_ms` 与 `ttft_ms_after_first_turn_ms` 都应为热态（首轮若仍偏高，可能是首次 kernel/warmup 开销，保留服务端 warmup）。
 - `tts_piper` 反映本机 CPU Piper 合成（22.05k→16k 重采样、40ms 分块）；`playback_position` 已验证 0ms 偏差（见对齐报告）。
 - `playback_started`/`first_audio_after_speech_end_event_ms` 的首播时刻由客户端 playback_event 上报；在自动脚本里是立即回执，真实浏览器/扬声器的实际首音频延迟需人工验收时另行测量并在 P7.2 报告中标注。
 - 打断响应（停播）在真实设备上应以客户端播放停止时刻为准；本报告的服务端观测值只作 CPU/协议基线。

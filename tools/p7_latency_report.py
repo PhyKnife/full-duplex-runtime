@@ -318,10 +318,16 @@ def render_report(result: dict[str, Any]) -> str:
     lines.append("## 延迟拆账（跨会话，n / p50 / p95 / min / max）")
     lines.append("")
     llm_loads = [s.get("llm_load_ms") for s in result["sessions"] if s.get("llm_load_ms") is not None]
+    llm_warmups = [s.get("llm_warmup_ms") for s in result["sessions"] if s.get("llm_warmup_ms") is not None]
+    if llm_warmups:
+        lines.append("- 服务端启动 warmup（`/health.llm_warmup_ms`）：n=%d，p50=%.0fms / p95=%.0fms / max=%.0fms（首轮一次性 kernel/warmup 开销已移出 TTFT）。" % (
+            len(llm_warmups), percentile([float(x) for x in llm_warmups], 0.5),
+            percentile([float(x) for x in llm_warmups], 0.95), max(float(x) for x in llm_warmups)))
     if llm_loads:
         lines.append("- 服务端启动预加载（`/health.llm_load_ms`）：n=%d，p50=%.0fms / p95=%.0fms / max=%.0fms（模型加载不计入会话 TTFT）。" % (
             len(llm_loads), percentile([float(x) for x in llm_loads], 0.5),
             percentile([float(x) for x in llm_loads], 0.95), max(float(x) for x in llm_loads)))
+    if llm_loads or llm_warmups:
         lines.append("")
     lines.append("| 指标 | n | p50 | p95 | min | max | 说明 |")
     lines.append("|---|---|---|---|---|---|---|")
