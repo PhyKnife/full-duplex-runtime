@@ -167,3 +167,10 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - **冷启动（第 1 轮，n=3）**：TTFT p50 **7203ms** / p95 **7253ms**；模型加载/冷启动时间约 **7.1s**（首轮 TTFT − 热 TTFT），需在服务启动时预加载或作为启动开销单列，不能算进交互 TTFT。
 - 边界：以上是 4B 推理 + 服务端协议的自动测量；ASR/VAD 为 stub、playback 为脚本立即回执，真实麦克风/扬声器、打断/AEC、更多样本与人工验收仍待做；P5 LoRA 未接入 P7.2 4B。热 TTFT 61ms 在短提示 n=3 下达 P7.md §5 的 ≤300ms 设计目标初值，但**不据此宣称完整 P7.2 门禁通过**。
 - 复测口径：`run_p7_4b_measure.sh` 默认 `P7_LLM_TURNS=2`，延迟报告过滤 `min_turns=2` 且 `llm_contains=Qwen3-4B`；新增 `ttft_ms_first_turn_ms`、`ttft_ms_after_first_turn_ms`、热态首 tts/首音频/回合时长指标。
+
+
+## 12. 4B 预加载/LoRA 与 Qwen API+4090 语义对照准备（2027-01-01 追加）
+
+- 服务端启动预加载本地 Transformers LLM：`/health` 返回 `llm_preloaded`/`llm_load_ms`；模型加载不再计入首轮 TTFT；需 4090 用新版 `bash scripts/run_p7_gpu.sh` 复测（预期首轮 TTFT=热态，加载耗时见 `server_health.llm_load_ms`）。
+- `--llm-adapter` 支持加载 P5 LoRA（`P7_LLM_ADAPTER`）；tiny LoRA 单测通过；P5 `.cache/p5/lora_adapter.pt` 在 4090 上的真实推理仍待验证。
+- 新增 `tools/run_p7_semantic_eval.py` / `scripts/run_p7_semantic_eval.sh`：4090 本地 4B（可 +P5 LoRA）生成 + Qwen API 裁判/云端参考，20 条合成 prompts；需 `DASHSCOPE_API_KEY`，仅离线方向性对照，不进入在线路径、不作本地门禁。

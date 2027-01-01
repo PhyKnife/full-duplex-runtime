@@ -63,6 +63,11 @@ python3 tools/p7_smoke.py --scenario llm_local \
   --metrics reports/p7_smoke_llm_4b.json --report reports/p7_smoke_llm_4b.md
 ```
 
+> **模型预加载（2027-01-01 追加）**：服务端启动时预加载本地 Transformers LLM（`--llm qwen3-4b` 等），
+> `/health` 返回 `llm_preloaded` 与 `llm_load_ms`；模型加载不再计入首轮 TTFT。用新版重跑 `bash scripts/run_p7_gpu.sh`
+> 后，`reports/p7_smoke_llm_4b_*.json` 的 `server_health.llm_load_ms` 就是启动加载耗时，`ttft_ms_first_turn_ms`
+> 应为热态（旧版首轮含 ~7.1s 加载）。`P5 LoRA` 可用 `--llm-adapter .cache/p5/lora_adapter.pt`（或 `P7_LLM_ADAPTER`）。
+>
 > 4B 延迟测量用 `--llm-turns 2`（`run_p7_4b_measure.sh` 默认 `P7_LLM_TURNS=2`）：
 > 同会话第 1 轮包含 4B 模型首次加载，第 2 轮是模型已加载后的热 TTFT。
 > 延迟报告的 `ttft_ms_after_first_turn_ms` 是热 TTFT；冷启动加载时间 ≈ 第 1 轮 TTFT − 同会话热 TTFT，P7.2 报告必须分开写。
@@ -102,6 +107,22 @@ python3 tools/p7_latency_report.py \
 - `first_audio_after_speech_end_event_ms` = 真实声学说完 → 客户端 playback started（服务端观测）；真机首音频延迟需结合客户端实际播放时间与人工记录。
 - `bargein_after_speech_start_*` / `playback_stop_after_speech_start_detect_ms` 仅在 `bargein.user_speaking=true` 时统计（按钮停止不计入打断响应）。
 - 对齐门禁：`python3 tools/align_audio_timeline.py --session <dir> --strict`（服务端 TTS 场景应全过）。
+
+### 3.5 Qwen API + 4090 语义离线对照（需 DASHSCOPE_API_KEY；仅离线评估）
+
+```bash
+# key 只在本 shell 用 read -s 输入（不要写入仓库/对话/日志）；Qwen 走 token-plan 平台时先 export P5_QWEN_BASE / P5_QWEN_MODEL
+read -rsp 'DASHSCOPE_API_KEY: ' DASHSCOPE_API_KEY; echo; export DASHSCOPE_API_KEY
+cd /root/full-duplex-runtime
+bash scripts/run_p7_semantic_eval.sh
+```
+
+- 内容：用仓库内 20 条合成 prompts（`data/seed/p7_semantic_prompts.jsonl`，不上传真实录音/会话）：
+  1) `local_vs_cloud`：4090 本地 4B 生成 vs 云端 Qwen API 参考回复，Qwen API 裁判两两比较；
+  2) 若 `.cache/p5/lora_adapter.pt` 存在：`local_vs_lora`：本地 4B base vs 4B+P5 LoRA，Qwen API 只做裁判。
+- 产物：`reports/p7_semantic_cloud_{report.md,metrics.json}`、`reports/p7_semantic_lora_*`（若跑）；输出/裁判缓存在 `.cache/p7/`（不入库）。
+- 边界：离线语义方向性对照，不进入 P7 在线关键路径；**不替代 P7.1 人工验收，也不作为 P7.2 本地 4B 门禁数字**；
+  裁判与 Qwen 同厂有偏差风险、n=20 样本小、单次 greedy，结论只作方向性证据。若云端模型与本地 4B 能力/延迟/隐私不同，不能把云端结果当本地达标证明。
 
 ## 4. 4090 手动演示（与 P7.1 同一套界面）
 

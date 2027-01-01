@@ -129,3 +129,9 @@ P0–P6、P7.0、P7.1 自动部分均已完成；下一步是 P7.1 人工/设备
 - 3 会话 × 2 轮 `llm_local`（4090, bfloat16）全部通过，回复 “The capital of France is Paris.”（7 token）；时间轴/对齐通过（浏览器 TTS 协议）。
 - 热 TTFT p50/p95 **61ms**（n=3）；热态首 tts_text p50 342ms、首音频 p50 634ms；冷启动加载约 **7.1s**（首轮 TTFT p50 7203ms，需服务启动预加载/单列）。
 - 边界：stub VAD/ASR + 脚本 playback；真实设备播放/打断/AEC、更多样本、P5 LoRA 与 P7.2 正式门禁仍待；报告 `reports/p7_latency_4b_report.md`、`reports/p7_audio_report.md` §11。
+
+## 2027-01-01 追加：4B 预加载/LoRA 支持 + Qwen API+4090 语义离线评测脚本
+
+- 服务端启动时预加载本地 Transformers LLM（`llm_preloaded`/`llm_load_ms` 在 `/health`）；新增 `--llm-adapter` 加载 P5 LoRA（`P7_LLM_ADAPTER`），tiny LoRA 单测通过；模型加载不再计入首轮 TTFT（需 4090 用新版复跑 `bash scripts/run_p7_gpu.sh` 验证）。
+- 新增 `tools/run_p7_semantic_eval.py`（`local_vs_cloud` / `local_vs_lora`，20 条合成 prompts，Qwen API 裁判/云端参考）与 `scripts/run_p7_semantic_eval.sh`（**需 4090 + DASHSCOPE_API_KEY，仅离线评估，不进入在线路径，不作本地门禁**）；全仓 144 单测。
+- 人工验收计划/记录仍未改动。
