@@ -15,8 +15,9 @@ export USE_HUB_KERNELS="${USE_HUB_KERNELS:-0}"
 echo "== 1/5 同步远端代码 =="
 git pull --rebase --autostash origin main
 
-echo "== 2/5 安装 P7 依赖（P7_SKIP_MODELS=${P7_SKIP_MODELS:-1}；不下载语音模型/声音） =="
-P7_SKIP_MODELS="${P7_SKIP_MODELS:-1}" bash scripts/setup_p7_env.sh
+echo "== 2/5 安装 P7 核心依赖（P7_DEPS=${P7_DEPS:-minimal}；不装 Piper/语音依赖、不下载模型） =="
+# P7.2 自动测量只跑 --llm transformers + stub ASR/VAD + 浏览器 TTS 协议，不需要 Piper/语音依赖。
+P7_DEPS="${P7_DEPS:-minimal}" P7_SKIP_MODELS="${P7_SKIP_MODELS:-1}" bash scripts/setup_p7_env.sh
 
 echo "== 3/5 检查 GPU 与 4B 模型 =="
 python3 - <<'PY'
