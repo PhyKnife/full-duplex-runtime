@@ -1,0 +1,86 @@
+{
+  "suite": "p7-semantic-eval-v0.1",
+  "created_at": "2027-01-01T14:50:09Z",
+  "compare": "local_vs_cloud",
+  "n_prompts": 20,
+  "prompts_path": "/root/full-duplex-runtime/data/seed/p7_semantic_prompts.jsonl",
+  "prompts_sha256": "3af95ae55625948000136e897fbf8aaa15eacc406456620e0c026484b82932df",
+  "model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507",
+  "adapter": null,
+  "adapter_sha256": null,
+  "max_new_tokens": 128,
+  "cloud_model": "qwen3.8-max",
+  "cloud_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+  "judge_model": "qwen3.8-flash",
+  "judge_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+  "target_label": "local",
+  "opponent_label": "cloud",
+  "stats": {
+    "n": 20,
+    "wins": 2,
+    "losses": 17,
+    "ties": 1,
+    "unknown": 0,
+    "decided": 19,
+    "win_rate_excl_ties": 0.10526315789473684,
+    "ci95": 0.13799556483762943
+  },
+  "stats_all": {
+    "judge_model": "qwen3.8-flash",
+    "judge_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "stats": {
+      "n": 20,
+      "wins": 2,
+      "losses": 17,
+      "ties": 1,
+      "unknown": 0,
+      "decided": 19,
+      "win_rate_excl_ties": 0.10526315789473684,
+      "ci95": 0.13799556483762943
+    }
+  },
+  "samples": [
+    {
+      "prompt_id": "p7-sem-01",
+      "winner": "cloud",
+      "swapped": false,
+      "user": "你好，今天天气怎么样？",
+      "left": "你好！今天天气晴朗，适合外出。",
+      "right": "你好！我这边暂时不知道你的位置。告诉我城市，我可以帮你概括天气。"
+    },
+    {
+      "prompt_id": "p7-sem-02",
+      "winner": "cloud",
+      "swapped": true,
+      "user": "用一句话解释什么是全双工语音对话。",
+      "left": "全双工语音对话是指双方可以同时说话和听对方说话的通信方式。",
+      "right": "全双工语音对话是指双方可以同时说话和收听、实时互相打断与响应的语音交互方式。"
+    },
+    {
+      "prompt_id": "p7-sem-03",
+      "winner": "cloud",
+      "swapped": true,
+      "user": "帮我确认一下明天下午三点的会议室。",
+      "left": "好的，明天下午三点的会议室已确认。",
+      "right": "好的。请告诉我会议室名称或参会人员，我才能帮你确认预订。"
+    },
+    {
+      "prompt_id": "p7-sem-04",
+      "winner": "cloud",
+      "swapped": true,
+      "user": "我说错了，改成后天上午十点。",
+      "left": "好的，后天上午十点。",
+      "right": "好的，已帮你改成后天上午十点。"
+    },
+    {
+      "prompt_id": "p7-sem-05",
+      "winner": "cloud",
+      "swapped": true,
+      "user": "你为什么刚刚停下来了？",
+      "left": "我一直在听，刚刚你说话时我处理了信息。需要我继续吗？",
+      "right": "可能是网络或处理短暂中断了一下。现在我继续正常回复你。"
+    }
+  ],
+  "seed": 42,
+  "judge_skipped": false
+}

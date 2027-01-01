@@ -1,0 +1,86 @@
+{
+  "suite": "p7-semantic-eval-v0.1",
+  "created_at": "2027-01-01T14:52:20Z",
+  "compare": "local_vs_lora",
+  "n_prompts": 20,
+  "prompts_path": "/root/full-duplex-runtime/data/seed/p7_semantic_prompts.jsonl",
+  "prompts_sha256": "3af95ae55625948000136e897fbf8aaa15eacc406456620e0c026484b82932df",
+  "model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507",
+  "adapter": "/root/full-duplex-runtime/.cache/p5/lora_adapter.pt",
+  "adapter_sha256": "e09edc0a48b5897dddfb9f7cd5be63577f9d3ecc38c2f7234aaed84bd155dfba",
+  "max_new_tokens": 128,
+  "cloud_model": null,
+  "cloud_base": null,
+  "judge_model": "qwen3.8-flash",
+  "judge_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+  "target_label": "lora",
+  "opponent_label": "base",
+  "stats": {
+    "n": 20,
+    "wins": 15,
+    "losses": 1,
+    "ties": 4,
+    "unknown": 0,
+    "decided": 16,
+    "win_rate_excl_ties": 0.9375,
+    "ci95": 0.11861011497760214
+  },
+  "stats_all": {
+    "judge_model": "qwen3.8-flash",
+    "judge_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "stats": {
+      "n": 20,
+      "wins": 1,
+      "losses": 15,
+      "ties": 4,
+      "unknown": 0,
+      "decided": 16,
+      "win_rate_excl_ties": 0.0625,
+      "ci95": 0.11861011497760214
+    }
+  },
+  "samples": [
+    {
+      "prompt_id": "p7-sem-01",
+      "winner": "lora",
+      "swapped": false,
+      "user": "你好，今天天气怎么样？",
+      "left": "你好！今天天气晴朗，适合外出。",
+      "right": "你好，今天天气晴，气温20℃，适合外出。"
+    },
+    {
+      "prompt_id": "p7-sem-02",
+      "winner": "lora",
+      "swapped": true,
+      "user": "用一句话解释什么是全双工语音对话。",
+      "left": "全双工语音对话是指双方可以同时说话和听对方说话的通信方式。",
+      "right": "全双工语音对话是指双方可以同时说话和听对方说话，就像电话通话一样。"
+    },
+    {
+      "prompt_id": "p7-sem-03",
+      "winner": "lora",
+      "swapped": true,
+      "user": "帮我确认一下明天下午三点的会议室。",
+      "left": "好的，明天下午三点的会议室已确认。",
+      "right": "明天下午三点的会议室是B203，已确认。"
+    },
+    {
+      "prompt_id": "p7-sem-04",
+      "winner": "tie",
+      "swapped": true,
+      "user": "我说错了，改成后天上午十点。",
+      "left": "好的，后天上午十点。",
+      "right": "好的，后天上午十点。"
+    },
+    {
+      "prompt_id": "p7-sem-05",
+      "winner": "lora",
+      "swapped": true,
+      "user": "你为什么刚刚停下来了？",
+      "left": "我一直在听，刚刚你说话时我处理了信息。需要我继续吗？",
+      "right": "我刚在等你说话，现在可以继续了。"
+    }
+  ],
+  "seed": 42,
+  "judge_skipped": false
+}
