@@ -44,4 +44,5 @@
 - P5 多教师蒸馏（2027-01-01，4090）**已扩量跑通**：900 prompt → 894 样本（对话 300 / 知识 295 / 数学 299）；语义门禁通过（MMLU 70.0% vs 68.8%、GSM8K 95.5% vs 92.0%）；dialogue 冲突率 0.879 → 仍单教师回退；结果见 `reports/p5_pilot_summary.md`、`docs/P5.md`。
 - P6 门禁与审计（2027-01-01）**已完成**：本地审计 20 episode × 3 策略通过；GPU 补测后门禁 **10/10 通过**（打断响应 p95 45.1 ms、KV cache 40.0 MB、CUDA 峰值 8.3/8.6 GB、主机时机头延迟 0.062 ms）；`bash scripts/run_p6_local.sh` / `run_p6_gpu.sh` 复现；回滚 SOP `docs/ROLLBACK.md`。
 - P5 正式结论（2027-01-01，4090）**已完成**：对话域语义裁判一致率 0.706（3-gram 代理 0.120）→ 恢复动态加权重训；语义门禁 MMLU 68.7%（ratio 0.9981）/ GSM8K 95.5%（ratio 1.0380）；held-out 50 条偏好 LoRA 胜率 82.0%±10.6%；P5 退出条件（方向性）通过。见 `reports/p5_heldout_eval.md`、`docs/P5.md`。
-- 待做：P7–P9 语音产品层（VAD/ASR/TTS 级联、AEC、实时打断、可取消 TTS、产品化门禁；需设备与音频数据）。
+- P7 设计（2027-01-01）已完成：`docs/P7.md`（浏览器 Web App 客户端 + 4090 服务端；VAD/流式 ASR/流式 TTS 级联；统一音频时间轴；AEC 前置与回退；P7.0 push-to-talk → P7.1 连续+打断+对齐 → P7.2 门禁）。
+- 待做：P7.0/P7.1/P7.2 实现与验收（Python 服务端 + 浏览器客户端 + 对齐脚本 + 回放音频时间线）；P8/P9 后续。

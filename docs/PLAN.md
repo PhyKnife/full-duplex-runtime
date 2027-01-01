@@ -129,6 +129,8 @@
 
 ## 7. 语音产品补充要点
 
+> 详细设计见 `docs/P7.md`：客户端用手机/电脑浏览器 Web App，服务端跑 4090；级联 VAD(Silero)→流式 ASR(faster-whisper)→IR/运行时→TTS；统一会话时间轴 timeline.jsonl；AEC 回环检查不通过则只保留 push-to-talk；里程碑 P7.0 能听 → P7.1 连续+打断+对齐 → P7.2 门禁。
+
 - 先级联（VAD/ASR → 运行时 → TTS），不做端到端 speech-to-speech；级联可分层评估、分层回滚。
 - AEC 是打断检测的前置条件：没有回声消除，系统会把自己的声音当成用户。
 - 流式 TTS 必须可取消：被抢话时停下来，并丢弃未播出的音频缓冲。
@@ -178,6 +180,7 @@
 | Demo 版本 | `demo-v0.2` 完成：含共享 Qwen3-4B 表征时机头结果；Demo 预算记录 `reports/demo_budget.md` 已建、金额待填 |
 | P4 前置校验（2026-12-31） | 事件窗口覆盖 100%；特征头组内非零奖励方差 0.3%（未达 20% 门禁），采样温度 scale=4 可达 39.6%、均匀策略 99.3%；GRPO 需要探索/更不确定初始策略才有效 |
 | 消融/随机子集复测（2026-12-31） | 哈希随机 val 500 episode：完整 partial 共享表征头 macro-F1 0.994 / hold F1 0.984；仅首词 0.981 / 0.948；无 partial 0.807 / 0.475 → 结论复现，但高度依赖 oracle partial text；真实系统需增量 ASR/声学特征（先拿到首词即可恢复大部分） |
+| P7 设计（2027-01-01） | 客户端=手机/电脑浏览器 Web App（桌面 Chrome → Android Chrome（adb reverse）→ iPhone Safari（HTTPS/手势））；服务端 Python(FastAPI+WebSocket)+4090；级联 VAD(Silero) / 流式 ASR(faster-whisper small) / TTS(P7.0 浏览器 SpeechSynthesis → P7.1 本地流式 Piper/sherpa-onnx)；统一会话时间轴 timeline.jsonl（帧/VAD/词/事件/决策/TTS/播放位置）+ 对齐核对；AEC 前置（回环检查失败→仅 push-to-talk，不把系统声音当用户打断）；复用 IR/FSM/SFT 头/回放/审计；P7.0 能听 → P7.1 连续+打断+对齐 → P7.2 门禁。详见 docs/P7.md |
 | P5 正式结论（2027-01-01，4090） | 对话域接入 LLM 语义裁判（qwen3.8-flash）后一致率 0.706（3-gram 代理仅 0.120），冲突率 0.294 → 恢复动态加权并重训；adapter sha256 `e09edc0a…`；LoRA 894 例 / 2 epoch / 448 步 / 868s，ce 0.840、KL 1.511。语义门禁：MMLU 68.7% vs 68.8%（ratio 0.9981，±0.76pp）、GSM8K 95.5% vs 92.0%（ratio 1.0380）→ 通过；held-out 对话偏好（50 条，base vs LoRA，裁判两两比较、A/B 随机化）：LoRA 胜 41 / 负 9 / 平 0，胜率 82.0%±10.6%（95% CI），偏好方向明确。**P5 退出条件（方向性）通过**：语义提升（held-out 偏好 + GSM8K 提升，MMLU 基本持平）+ 时机不回归（未动时机头/IR/规则；P6 门禁 10/10）。限制：裁判与 Qwen 教师同厂（偏差风险）、held-out n=50 单次 greedy、无人工评测 |
 | P6 GPU 补测结果（2027-01-01，4090） | P2 v3：TTFT p95 59.4 ms；打断响应回滚 p50 43.9 / p95 45.1 ms（基线 p50 42.3 / p95 46.6 ms，加速比 0.97×）；KV cache p50 40.0 MB / p95 45.8 MB；CUDA 峰值 allocated 8319 MB / reserved 8609 MB；主机 CPU 时机头延迟 p50 0.048 ms / p95 0.062 ms（占 TTFT p95 0.105%）。P6 门禁 **10/10 通过**（审计 20 episode × 3 策略仍全通过）；P6 退出清单中“端到端打断响应（音频）/让步延迟”仍待 P7–P9 |
 | P6 本地门禁与审计（2027-01-01，CPU） | 审计链抽检 20 episode × 3 策略（规则/SFT 头/GRPO 头）全部通过（IR 有效、两次重放 log_hash 一致、log_hash 可复算、字段/覆盖 0 错）；门禁 8 通过 / 1 部分（打断响应 p95 未记录，p50 43.0ms）/ 1 待测（KV 内存）；时机头本地延迟 p50≈0.05ms / p95≈0.11ms（占 TTFT p95 的 ≈0.16%，通过）；回滚 SOP 见 docs/ROLLBACK.md；语音端到端/让步延迟/4090 复测待 P7–P9 或 GPU 会话 |

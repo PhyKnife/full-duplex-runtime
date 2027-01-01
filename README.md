@@ -71,6 +71,10 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 `bash scripts/run_p6_local.sh` 运行审计链抽检与门禁报告（CPU，约数秒；GPU 补测用 `bash scripts/run_p6_gpu.sh`）。审计抽检 20 episode × 3 策略全部通过；**门禁 10/10 通过**（含打断响应 p95 45.1 ms、KV cache 40 MB、主机时机头延迟 0.06 ms）；语音端到端（让步延迟/端到端抢话）待 P7–P9。回滚 SOP 见 [docs/ROLLBACK.md](docs/ROLLBACK.md)，说明见 [docs/P6.md](docs/P6.md)，结果见 [reports/p6_gate_report.md](reports/p6_gate_report.md)。
 
+## P7 语音 I/O 最小闭环（设计稿）
+
+级联方案：手机/电脑浏览器 Web App 采集音频（内置 AEC/NS/AGC）→ WebSocket → 服务端 VAD/流式 ASR → 事件 IR/运行时（规则/SFT 头）→ 流式 TTS（可取消）；统一会话时间轴 `timeline.jsonl` + 对齐核对 + 回放音频时间线。里程碑 P7.0（push-to-talk 能听）→ P7.1（连续对话/打断/AEC 检查/Android·iPhone 适配）→ P7.2（延迟与对齐门禁）。设计见 [docs/P7.md](docs/P7.md)。
+
 ## 说明
 
 - 工作区指引见 [AGENTS.md](AGENTS.md)。
