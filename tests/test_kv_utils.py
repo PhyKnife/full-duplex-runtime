@@ -1,6 +1,6 @@
 import unittest
 
-from runtime.kv.cache_utils import cache_length, crop_cache, find_commit_boundary
+from runtime.kv.cache_utils import cache_bytes, cache_length, crop_cache, find_commit_boundary
 
 
 class _FakeCropCache:
@@ -49,6 +49,33 @@ class TestKvUtils(unittest.TestCase):
     def test_none_cache(self):
         self.assertIsNone(crop_cache(None, 3))
         self.assertEqual(cache_length(None), 0)
+        self.assertEqual(cache_bytes(None), 0)
+
+    def test_cache_bytes_legacy_and_layers(self):
+        class _T:
+            def __init__(self, n, size=2):
+                self.n = n
+                self.size = size
+            def numel(self):
+                return self.n
+            def element_size(self):
+                return self.size
+
+        class _Legacy:
+            key_cache = [_T(10), _T(20)]
+            value_cache = [_T(10), _T(20)]
+
+        class _Layer:
+            keys = _T(30)
+            values = _T(30)
+
+        class _New:
+            layers = [_Layer(), _Layer()]
+
+        # 2*(10+20)*2 = 120；2*(30+30)*2 = 240
+        self.assertEqual(cache_bytes(_Legacy()), 120)
+        self.assertEqual(cache_bytes(_New()), 240)
+        self.assertEqual(cache_bytes(object()), 0)
 
 
 if __name__ == "__main__":

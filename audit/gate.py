@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import platform
 import sys
 import time
 from pathlib import Path
@@ -68,7 +70,7 @@ def timing_head_benchmark(
         "latency_ms_p50": percentile(lat_ms, 0.5),
         "latency_ms_p95": percentile(lat_ms, 0.95),
         "latency_ms_mean": sum(lat_ms) / max(1, len(lat_ms)),
-        "platform": "local CPU (WSL2); 建议在 4090 主机复测",
+        "platform": "CPU: %s; %d cores" % (platform.platform(), os.cpu_count() or 0),
         "weights": str(weights_path),
         "states": states,
     }

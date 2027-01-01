@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -20,7 +21,10 @@ for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from runtime.kv.cache_utils import cache_length, crop_cache, find_commit_boundary  # noqa: E402
+# 禁用 transformers 5.x Hub kernels（避免离线时联网拉 kernels-community/rotary 失败）
+os.environ.setdefault("USE_HUB_KERNELS", "0")
+
+from runtime.kv.cache_utils import cache_bytes, cache_length, crop_cache, find_commit_boundary  # noqa: E402
 
 SYSTEM_PROMPT = "你是一个简洁、乐于助人的对话助手。"
 
@@ -142,6 +146,7 @@ def greedy_generate(model, prompt_ids: list[int], max_new_tokens: int, device: s
         past = out.past_key_values
         gen.append(int(torch.argmax(out.logits[0, -1], dim=-1).item()))
         pos += 1
+    kv_bytes = cache_bytes(past)
     del past
     return {
         "generated_ids": gen,
@@ -149,6 +154,7 @@ def greedy_generate(model, prompt_ids: list[int], max_new_tokens: int, device: s
         "ttft_s": ttft_s,
         "step_times": step_times,
         "cache_len": pos,
+        "kv_cache_bytes": kv_bytes,
     }
 
 
@@ -176,8 +182,9 @@ def chunked_prefill(model, prompt_ids: list[int], chunk_size: int, device: str) 
     _sync(device)
     total_s = time.perf_counter() - t0
     tok = int(torch.argmax(last_logits, dim=-1).item())
+    kv_bytes = cache_bytes(past)
     del past
-    return {"total_s": total_s, "first_token": tok}
+    return {"total_s": total_s, "first_token": tok, "kv_cache_bytes": kv_bytes}
 
 
 def rollback_experiment(
@@ -261,6 +268,7 @@ def rollback_experiment(
         pos += 1
     _sync(device)
     rb_s = time.perf_counter() - t0
+    kv_rb_bytes = cache_bytes(past)
     del past
 
     base_ids = list(prompt_ids) + committed_ids + seg_ids
@@ -288,6 +296,7 @@ def rollback_experiment(
         pos2 += 1
     _sync(device)
     base_s = time.perf_counter() - t1
+    kv_base_bytes = cache_bytes(past2)
     del past2
 
     matches = sum(1 for a, b in zip(rb, bb) if a == b)
@@ -311,6 +320,8 @@ def rollback_experiment(
         "logits_max_diff": max_diff,
         "ttft_rollback_s": ttft_rb_s,
         "ttft_baseline_s": ttft_base_s,
+        "kv_cache_bytes_rollback": kv_rb_bytes,
+        "kv_cache_bytes_baseline": kv_base_bytes,
     }
 
 
@@ -350,6 +361,8 @@ def main(argv: list[str] | None = None) -> int:
         model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch_dtype)
     model.to(device)
     model.eval()
+    if device == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
     print("模型已加载: device=%s gpu=%s dtype=%s" % (device, gpu_name, args.dtype), flush=True)
 
@@ -369,6 +382,8 @@ def main(argv: list[str] | None = None) -> int:
     rollback_rows: list[dict] = []
     samples: list[dict] = []
     prompt_lens: list[int] = []
+    kv_greedy_bytes: list[int] = []
+    kv_rb_bytes: list[int] = []
     n_ok = 0
 
     with torch.inference_mode():
@@ -379,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
             prefill_ms.append(ms(res["prefill_s"]))
             ttft_ms.append(ms(res["ttft_s"]))
             step_ms.extend(ms(t) for t in res["step_times"])
+            kv_greedy_bytes.append(int(res.get("kv_cache_bytes", 0)))
             chunk_for_prompt = choose_chunk_size(len(pid), args.chunk_size)
             chunk_sizes.append(chunk_for_prompt)
             chunk_counts.append((len(pid) + chunk_for_prompt - 1) // chunk_for_prompt)
@@ -391,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             rb["episode_id"] = p["episode_id"]
             rollback_rows.append(rb)
+            kv_rb_bytes.append(int(rb.get("kv_cache_bytes_rollback", 0)))
             if idx < 3:
                 samples.append(
                     {
@@ -452,15 +469,31 @@ def main(argv: list[str] | None = None) -> int:
         "rollback_tokens_total": rollback_tokens_total,
         "rollback_match_rate": match_total / rollback_tokens_total if rollback_tokens_total else 0.0,
         "rollback_ms_p50": percentile(rb_ms, 0.5),
+        "rollback_ms_p95": percentile(rb_ms, 0.95),
         "baseline_recompute_ms_p50": percentile(base_ms, 0.5),
+        "baseline_recompute_ms_p95": percentile(base_ms, 0.95),
         "rollback_speedup": rb_speedup,
         "rollback_first_token_match": first_tok_match,
         "rollback_first_token_match_rate": (first_tok_match / n_ok) if n_ok else 0.0,
         "rollback_logits_max_diff_p50": percentile(logit_diffs, 0.5),
         "rollback_ttft_ms_p50": percentile(rb_ttft_ms, 0.5),
+        "rollback_ttft_ms_p95": percentile(rb_ttft_ms, 0.95),
         "baseline_ttft_ms_p50": percentile(base_ttft_ms, 0.5),
+        "baseline_ttft_ms_p95": percentile(base_ttft_ms, 0.95),
         "rollback_ttft_speedup": rb_ttft_speedup,
         "commit_tokens_p50": percentile([r["commit_tokens"] for r in rollback_rows], 0.5),
+        "kv_cache_mb_p50": percentile(kv_greedy_bytes, 0.5) / 1e6,
+        "kv_cache_mb_p95": percentile(kv_greedy_bytes, 0.95) / 1e6,
+        "kv_cache_rollback_mb_p50": percentile(kv_rb_bytes, 0.5) / 1e6,
+        "cuda_max_memory_allocated_mb": (
+            torch.cuda.max_memory_allocated() / 1e6
+            if device == "cuda" and torch.cuda.is_available() else None),
+        "cuda_max_memory_reserved_mb": (
+            torch.cuda.max_memory_reserved() / 1e6
+            if device == "cuda" and torch.cuda.is_available() else None),
+        "cuda_total_memory_mb": (
+            torch.cuda.get_device_properties(0).total_memory / 1e6
+            if device == "cuda" and torch.cuda.is_available() else None),
     }
     Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
     Path(args.metrics).write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -495,9 +528,24 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("- 提交边界（句末标点）保留 token 数 p50：%.0f" % metrics["commit_tokens_p50"])
     lines.append("- 回滚（截断 KV + 复用缓存 + 新增打断段）与全量重算的贪心 token 匹配率：%d/%d（%.1f%%）" % (match_total, rollback_tokens_total, 100.0 * metrics["rollback_match_rate"]))
     lines.append("- 回滚后首 token 与全量重算一致：%d/%d；首步 logits 最大绝对差 p50：%.4f" % (first_tok_match, n_ok, metrics["rollback_logits_max_diff_p50"]))
-    lines.append("- 回滚重生成耗时 p50：%.1f ms；全量重算基线 p50：%.1f ms；加速比（总耗时）：%.2f×" % (metrics["rollback_ms_p50"], metrics["baseline_recompute_ms_p50"], metrics["rollback_speedup"]))
-    lines.append("- 打断响应（到新首 token）耗时：回滚 p50 %.1f ms vs 全量重算 p50 %.1f ms；加速比 %.2f×" % (metrics["rollback_ttft_ms_p50"], metrics["baseline_ttft_ms_p50"], metrics["rollback_ttft_speedup"]))
+    lines.append("- 回滚重生成耗时：p50 %.1f ms / p95 %.1f ms；全量重算基线：p50 %.1f ms / p95 %.1f ms；加速比（总耗时）：%.2f×" % (
+        metrics["rollback_ms_p50"], metrics["rollback_ms_p95"],
+        metrics["baseline_recompute_ms_p50"], metrics["baseline_recompute_ms_p95"], metrics["rollback_speedup"]))
+    lines.append("- 打断响应（到新首 token）耗时：回滚 p50 %.1f ms / p95 %.1f ms vs 全量重算 p50 %.1f ms / p95 %.1f ms；加速比 %.2f×" % (
+        metrics["rollback_ttft_ms_p50"], metrics["rollback_ttft_ms_p95"],
+        metrics["baseline_ttft_ms_p50"], metrics["baseline_ttft_ms_p95"], metrics["rollback_ttft_speedup"]))
     lines.append("- 保留策略：只保留到最后一个完整句子的已提交 token 的 KV；未完成的半句 token 从 KV 丢弃，其文本作为 dropped 记录不入缓存。")
+    lines.append("")
+    lines.append("## KV Cache 与显存")
+    lines.append("")
+    lines.append("- KV cache 字节（生成 %d token 后统计 key/value 张量）：p50 %.1f MB / p95 %.1f MB；回滚后 p50 %.1f MB" % (
+        args.max_new_tokens, metrics["kv_cache_mb_p50"], metrics["kv_cache_mb_p95"], metrics["kv_cache_rollback_mb_p50"]))
+    if metrics.get("cuda_max_memory_allocated_mb") is not None:
+        lines.append("- CUDA 显存峰值：allocated %.0f MB / reserved %.0f MB / 总显存 %.0f MB（单条串行实验，含模型权重；非并发稳态）" % (
+            metrics["cuda_max_memory_allocated_mb"], metrics["cuda_max_memory_reserved_mb"],
+            metrics["cuda_total_memory_mb"]))
+    else:
+        lines.append("- CUDA 显存峰值：N/A（CPU 运行）")
     lines.append("")
     lines.append("## 示例")
     lines.append("")
@@ -514,11 +562,14 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("- 打断文本取该 episode 里的第一个 user interruption（没有则用固定句），属于离线模拟，不是真实音频打断。")
     lines.append("- 回滚一致性用贪心 token 匹配衡量；bfloat16 下重算与复用可能有极小数值差异，匹配率<100% 属正常。")
     lines.append("- 不涵盖 chunked prefill 的流水线调度与带宽优化；不含语音链路（VAD/AEC/TTS）。")
+    lines.append("- KV cache 字节按张量 numel×element_size 统计；CUDA 显存峰值为 PyTorch allocator 口径（含权重与临时激活），仅作参考。")
     lines.append("")
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.report).write_text("\n".join(lines), encoding="utf-8")
     print("report ->", args.report)
-    print("metrics:", json.dumps({k: metrics[k] for k in ["ttft_ms_p50", "ttft_ms_p95", "decode_ms_per_token_p50", "rollback_match_rate", "rollback_ttft_speedup"]}, ensure_ascii=False))
+    print("metrics:", json.dumps({k: metrics[k] for k in [
+        "ttft_ms_p50", "ttft_ms_p95", "decode_ms_per_token_p50", "rollback_match_rate",
+        "rollback_ttft_ms_p50", "rollback_ttft_ms_p95", "kv_cache_mb_p50"]}, ensure_ascii=False))
     return 0
 
 

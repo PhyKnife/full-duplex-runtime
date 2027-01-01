@@ -207,6 +207,16 @@ Qwen 教师默认 `qwen3.8-max`（晚间 22:00 后限时 4 折；可选 `P5_QWEN
 
 流程：构建 200 条 pilot prompt（对话 100 = InteractSpeech train；知识 50 = MMLU validation；数学 50 = GSM8K train；不用 test）→ DeepSeek + Qwen/DashScope 双教师调用 → 兼容性诊断 → 动态加权 → Qwen3-4B + 自定义 LoRA（加权 CE + KL 锚定基座）→ P0 MMLU/GSM8K 对照（≥0.98×）。产出 `reports/p5_compatibility_report.md`、`p5_pilot_summary.md`、`p5_semantic_compare.md`、`p5_training_metrics.json`、`p5_lora_config.json`；adapter 在 `.cache/p5/lora_adapter.pt`（不入库）。设计见 `docs/P5.md`。
 
+## 5.7 P6 GPU 补测（打断 p95 / KV 显存 / 主机延迟复测，约 10–20 分钟）
+
+```bash
+cd /root/full-duplex-runtime && git pull
+bash scripts/run_p6_gpu.sh      # 重跑 P2（记录打断 p95、KV/显存）+ 审计/门禁（主机 CPU 时机头延迟）
+bash scripts/push_results.sh
+```
+
+产出更新：`reports/p2_streaming_report.md`、`p2_streaming_metrics.json`、`p6_gate_report.md`、`p6_gate_metrics.json`（门禁的打断 p95 与 KV 内存项应变为“通过”；语音端到端仍待 P7–P9）。
+
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）

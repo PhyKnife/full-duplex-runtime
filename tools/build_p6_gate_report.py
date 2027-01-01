@@ -71,6 +71,18 @@ def main(argv: list[str] | None = None) -> int:
     fp_rate = sft.get("false_interrupt_rate", 0.0)
     ttft = float(p2.get("ttft_ms_p95", 0.0))
     int_resp_p50 = float(p2.get("rollback_ttft_ms_p50", 0.0))
+    int_resp_p95 = float(p2.get("rollback_ttft_ms_p95", 0.0) or 0.0)
+    kv_mb = p2.get("kv_cache_mb_p50")
+    cuda_alloc = p2.get("cuda_max_memory_allocated_mb")
+    cuda_res = p2.get("cuda_max_memory_reserved_mb") or 0.0
+    kv_parts = []
+    if kv_mb is not None:
+        kv_parts.append("KV cache p50 %.1f MB（p95 %.1f MB）" % (
+            float(kv_mb), float(p2.get("kv_cache_mb_p95", 0.0) or 0.0)))
+    if cuda_alloc is not None:
+        kv_parts.append("CUDA 峰值 allocated %.0f MB / reserved %.0f MB" % (
+            float(cuda_alloc), float(cuda_res)))
+    kv_measured = "；".join(kv_parts) if kv_parts else "未测（P2 未采集显存/KV 字节数）"
     compare = p5.get("compare") or {}
     axes = compare.get("axes") or {}
     sem_ok = bool(compare.get("passed"))
@@ -107,9 +119,11 @@ def main(argv: list[str] | None = None) -> int:
          "status": "通过" if (ttft and ttft <= 300.0) else "未通过",
          "source": "reports/p2_streaming_metrics.json"},
         {"id": "latency_interrupt_response", "dim": "延迟", "criterion": "打断响应 p95 ≤ 200 ms",
-         "measured": "p50 %.1f ms；p95 未记录" % int_resp_p50,
-         "status": "部分通过" if (int_resp_p50 and int_resp_p50 <= 200.0) else "未通过",
-         "source": "reports/p2_streaming_metrics.json（rollback_ttft_ms_p50）"},
+         "measured": ("p50 %.1f ms / p95 %.1f ms" % (int_resp_p50, int_resp_p95)) if int_resp_p95
+                     else ("p50 %.1f ms；p95 未记录（需重跑 P2）" % int_resp_p50),
+         "status": ("通过" if int_resp_p95 <= 200.0 else "未通过") if int_resp_p95
+                   else ("部分通过" if (int_resp_p50 and int_resp_p50 <= 200.0) else "未通过"),
+         "source": "reports/p2_streaming_metrics.json（rollback_ttft_ms_p50/p95）"},
         {"id": "semantic_vs_p0", "dim": "语义", "criterion": "相对 P0 基座 ≥ 0.98×",
          "measured": sem_text,
          "status": "通过" if sem_ok else ("未通过" if axes else "待测"),
@@ -133,10 +147,10 @@ def main(argv: list[str] | None = None) -> int:
              100.0 * bench["ratio_vs_ttft_p50"], 100.0 * bench["ratio_vs_ttft_p95"]),
          "status": "通过" if bench["ratio_vs_ttft_p95"] <= 0.10 else "未通过",
          "source": "本地基准（featurize+线性头+softmax）；建议 4090 主机复测"},
-        {"id": "engineering_kv_memory", "dim": "工程", "criterion": "KV 内存实测",
-         "measured": "未测（P2 未采集显存/KV 字节数）",
-         "status": "待测",
-         "source": "reports/p2_streaming_metrics.json"},
+        {"id": "engineering_kv_memory", "dim": "工程", "criterion": "KV 内存/显存有实测记录",
+         "measured": kv_measured,
+         "status": "通过" if kv_parts else "待测",
+         "source": "reports/p2_streaming_metrics.json（kv_cache_mb_p50 / cuda_max_memory_*）"},
     ]
 
     # P6 退出清单
@@ -179,12 +193,19 @@ def main(argv: list[str] | None = None) -> int:
             "p0": "reports/p0_base_baseline_metrics.json",
             "audit": "reports/p6_audit_metrics.json",
         },
-        "pending": [
-            "打断响应 p95（需 P2 脚本记录 p95 或运行时埋点）",
-            "KV 内存/时机头延迟主机复测（profiler）",
+        "pending": ([
+            ("打断响应 p95（需重跑 P2：bash scripts/run_p6_gpu.sh）" if not int_resp_p95 else None),
+            ("KV 内存/显存（需重跑 P2）" if not kv_parts else None),
+            "时机头延迟：建议在 4090 主机跑本报告取主机 CPU 数值",
+            "P5 对话域语义评判 + held-out 后重跑门禁",
             "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9",
-            "P5 扩量后重跑语义门禁与审计",
-        ],
+        ] and [x for x in [
+            ("打断响应 p95（需重跑 P2：bash scripts/run_p6_gpu.sh）" if not int_resp_p95 else None),
+            ("KV 内存/显存（需重跑 P2）" if not kv_parts else None),
+            "时机头延迟：建议在 4090 主机跑本报告取主机 CPU 数值",
+            "P5 对话域语义评判 + held-out 后重跑门禁",
+            "语音端到端（VAD/ASR/TTS/AEC）→ P7–P9",
+        ] if x]),
     }
     Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
     Path(args.metrics).write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",

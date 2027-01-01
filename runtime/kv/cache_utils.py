@@ -3,6 +3,41 @@ from __future__ import annotations
 
 from typing import Sequence
 
+
+def _tensor_bytes(t) -> int:
+    try:
+        if t is not None and hasattr(t, "numel") and hasattr(t, "element_size"):
+            return int(t.numel()) * int(t.element_size())
+    except Exception:
+        pass
+    return 0
+
+
+def cache_bytes(cache) -> int:
+    """统计 KV cache 占用字节数（兼容 DynamicCache 新旧 API；无法识别返回 0）。"""
+    if cache is None:
+        return 0
+    total = 0
+    if hasattr(cache, "key_cache") and hasattr(cache, "value_cache"):
+        try:
+            for t in list(cache.key_cache) + list(cache.value_cache):
+                total += _tensor_bytes(t)
+        except Exception:
+            pass
+        if total:
+            return total
+    if hasattr(cache, "layers") and cache.layers:
+        for layer in cache.layers:
+            for attr in ("keys", "values"):
+                t = getattr(layer, attr, None)
+                if isinstance(t, (list, tuple)):
+                    total += sum(_tensor_bytes(x) for x in t)
+                else:
+                    total += _tensor_bytes(t)
+        if total:
+            return total
+    return total
+
 SENTENCE_END = frozenset("。！？!?.\n；;")
 
 

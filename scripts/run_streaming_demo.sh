@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export PYTHONPATH="$ROOT/.cache/vendor${PYTHONPATH:+:$PYTHONPATH}"
+export USE_HUB_KERNELS="${USE_HUB_KERNELS:-0}"
 
 if [ ! -f data/derived/interactspeech_val.jsonl ]; then
   echo "缺少 data/derived/interactspeech_val.jsonl，请先运行 bash scripts/bootstrap.sh" >&2
