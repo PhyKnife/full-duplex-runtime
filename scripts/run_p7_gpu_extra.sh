@@ -38,7 +38,16 @@ EXTRA_RC=0
 EXPAND_STATUS="skipped"
 LORA_STATUS="skipped"
 
-echo "== 1/6 同步远端代码 =="
+echo "== 1/6 同步远端代码（分支 main） =="
+git fetch origin main
+BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+if [ "$BRANCH" != "main" ]; then
+  echo "当前分支为 ${BRANCH}（非 main），切换到 main 后再拉取 ..."
+  if ! git checkout main; then
+    echo "无法切到 main：请先处理本地改动（git status），或手动 git checkout main 后重试" >&2
+    exit 1
+  fi
+fi
 git pull --rebase --autostash origin main
 
 echo "== 2/6 安装 P7 核心依赖（P7_DEPS=minimal；不装 Piper/语音依赖、不下载模型） =="

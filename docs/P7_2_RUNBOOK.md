@@ -87,7 +87,7 @@ cd /root/full-duplex-runtime
 bash scripts/run_p7_gpu_extra.sh
 ```
 
-- 作用：先 `git pull`、安装 P7 核心依赖（`P7_DEPS=minimal`）、检查 CUDA 与 4B 模型；然后
+- 作用：先确保在 `main` 分支（非 main 会自动 `git checkout main`，失败则提示处理本地改动）并 `git pull --rebase --autostash origin main`、安装 P7 核心依赖（`P7_DEPS=minimal`）、检查 CUDA 与 4B 模型；然后
   **A** 跑 `P7_EXTRA_RUNS`（默认 10）次 `llm_local` Qwen3-4B 会话（`P7_EXTRA_TURNS=2`）+ 延迟拆账，
   产出**独立文件** `reports/p7_extra_smoke_llm_4b_*.md/.json`、`reports/p7_extra_latency_4b_report.md/.json`
   （不覆盖既有 3 次基线报告）；
