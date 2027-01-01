@@ -1,7 +1,7 @@
-# P7.2 延迟拆账报告（CPU/stub 基线，自动生成）
+# P7.2 延迟拆账报告（4090 Qwen3-4B 自动测量）
 
 > 生成：2027-01-01T14:30:53Z；会话数：3
-> **口径**：本报告来自自动冒烟/脚本化客户端会话（`smoke-*`），不是 P7.2 正式门禁数字；最终数字需 4090 上的 Qwen3-4B（可选 P5 LoRA）、真实麦克风/扬声器与人工验收后补测。所有延迟为毫秒；playback 为服务端观测（浏览器上报到达服务端的时间），非客户端精确波形时刻。
+> **口径**：本报告来自 4090 上 Qwen3-4B 自动测量（`llm_local`，stub VAD/ASR + 浏览器 TTS 协议）；用于 P7.2 4B 冷/热 TTFT 初值；真实麦克风/扬声器的播放/打断、更多样本与最终门禁仍待补测。所有延迟为毫秒；playback 为服务端观测（客户端上报到达服务端的时间），非客户端精确波形时刻。
 
 ## 会话清单
 
@@ -36,6 +36,8 @@
 - `stub_ptt` / `multi_turn` / `duplex_cancel` 的 LLM/TTS 均为 stub，TTFT/TTS 数值只反映协议与脚本延迟，不代表 4B/Piper 真实性能。
 - `real` 使用 Silero VAD + faster-whisper base(CPU)：`asr_commit_*` 与 `speech_end_to_speak_decision_*` 反映本机 CPU 的 ASR 延迟；GPU 上需用 4B + 模型重测。
 - `llm_local` 使用 `.cache/tiny_qwen3`（随机权重 tiny 模型，仅验证 Transformers 流式适配器/取消/服务端集成；其 TTFT/输出不具语义质量，4B 在 4090 用同一 `llm_local` 场景 + `--llm-device cuda --llm-dtype bfloat16` 复测）。
+- 4B 测量脚本每个会话跑 2 轮：`ttft_ms` 同时包含第 1 轮（含 4B 模型首次加载）与第 2 轮；**`ttft_ms_after_first_turn_ms` 是模型已加载后的热 TTFT**；模型加载/冷启动时间 = 第 1 轮 TTFT − 同会话热 TTFT，需在 P7.2 报告中单列。
+- 注意：本报告的 4B 会话没有 `ttft_ms_after_first_turn_ms`（旧版 1 轮测量），`ttft_ms` 含 4B 模型首次加载；请用 `--llm-turns 2`（`run_p7_4b_measure.sh` 默认）复测得到热 TTFT。
 - `tts_piper` 反映本机 CPU Piper 合成（22.05k→16k 重采样、40ms 分块）；`playback_position` 已验证 0ms 偏差（见对齐报告）。
 - `playback_started`/`first_audio_after_speech_end_event_ms` 的首播时刻由客户端 playback_event 上报；在自动脚本里是立即回执，真实浏览器/扬声器的实际首音频延迟需人工验收时另行测量并在 P7.2 报告中标注。
 - 打断响应（停播）在真实设备上应以客户端播放停止时刻为准；本报告的服务端观测值只作 CPU/协议基线。

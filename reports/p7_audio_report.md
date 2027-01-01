@@ -158,3 +158,11 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 
 - 会话审计：`audit/audio_session.py` + `scripts/run_p7_audit.sh`；默认审计最新 `smoke-*` 时间轴（不读人工录音/不输出转写文本），检查 `log_hash` 复算、在线决策字段（无 gold_action）/`semantic_state_hash`、回合 start/end 配对、AEC probe/result 配对、policy bargein 的 AEC 门控、cancelled 回合取消记录、播放事件 turn_id 等。8 个自动会话全部通过；结果 `reports/p7_session_audit.md`。
 - 4090 一键：`scripts/run_p7_gpu.sh`（依赖/模型检查→3 次 `llm_local` 4B 冒烟→延迟拆账→push）；`docs/HANDOFF.md` 已加云主机 P7.2 测量指令；`docs/P7_2_RUNBOOK.md` 已补充。**脚本未在 GPU 上验证**；4B 正式数字仍待 4090 运行后填写。
+
+## 11. 4090 首轮 Qwen3-4B 自动测量（冷启动初值，2027-01-01 追加；热态待复测）
+
+- 来源：`reports/p7_smoke_llm_4b_1..3.{md,json}`、`reports/p7_latency_4b_report.md`（4090，3 次会话；`llm_local`：stub VAD/ASR + 浏览器 TTS 协议 + 本地 Qwen3-4B bfloat16）。
+- 结果：3/3 **通过**；回复均为正确文本 “The capital of France is Paris.”（7 个 token）；时间轴/对齐通过（`playback_position` 不适用——浏览器 TTS 协议）。
+- 延迟（当前 1 轮测量，**TTFT 包含 4B 模型首次加载**）：`ttft_ms` p50 7347ms / p95 8592ms；`turn_duration_ms` p50 7649 / p95 8905ms；`first_audio_after_speech_end_event_ms` p50 7934 / p95 9191ms。非 4B 自身生成延迟，不能作为 P7.2 门禁数字。
+- 已改：`run_p7_4b_measure.sh` 默认 `--llm-turns 2`（同一会话 2 轮，第 2 轮为热 TTFT）；`p7_latency_report` 新增 `ttft_ms_after_first_turn_ms`。待 4090 用新版脚本复测后，把热 TTFT/冷启动加载时间分开填入门禁报告。
+- 未改动 P7.1 人工验收计划与 `reports/p7_1_manual_acceptance.md`（用户本地记录）。
