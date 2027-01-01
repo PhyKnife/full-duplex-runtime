@@ -209,3 +209,10 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 下一步按用户方便程度选择：① P7.1/P8 真实设备人工验收（桌面 Chrome 麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）→ P7.2 真实设备正式门禁（需人工/设备，不得用自动/stub 数字替代）；② 用户租用 4090 后做可选补测（P7_RUNS=10 扩样本、服务端 --llm-adapter 4B+P5 LoRA smoke、真实 4B 并发/性能）；③ 继续打磨可本地自动化的产品化/文档项。
 严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可、不把模型/录音/.cache 入库）；依赖装 .cache/vendor；人工验收记录保持用户本地填写状态（不覆盖/不提交）。
 ```
+
+## 2027-01-01 追加：4090 可选补测脚本入库（未在 GPU 上验证）
+
+- 新增 `scripts/run_p7_gpu_extra.sh`：4090 可选补测（不属于正式门禁）——A 扩样本 `llm_local` Qwen3-4B（`P7_EXTRA_RUNS` 默认 10、`P7_EXTRA_TURNS=2`）+ 延迟拆账，产出独立 `reports/p7_extra_smoke_llm_4b_*.md/.json`、`reports/p7_extra_latency_4b_report.md/.json`（不覆盖既有 3 次基线报告）；B 若 `.cache/p5/lora_adapter.pt`（或 `P7_LLM_ADAPTER`）存在，跑 1 会话 2 轮的服务端 `--llm-adapter` 4B+P5 LoRA smoke → `reports/p7_extra_smoke_llm_4b_lora.*`（缺失则如实跳过）；C 生成 `reports/p7_extra_summary.md` 并 `push_results.sh`（`P7_EXTRA_PUSH=0` 可跳过）。
+- 文档：`docs/P7_2_RUNBOOK.md` §1 更新 LoRA 现状、新增 §2.1 补测说明；`docs/HANDOFF.md` 新增云主机补测指令；`README.md`、`docs/PLAN.md` §9 记录。
+- 验证状态：本机仅做 `bash -n` 与内嵌 Python 编译检查，**未在 4090 上运行**；需用户租卡后执行（模型/adapter/`.cache` 不入库；跑完记 `reports/demo_budget.md` 并停实例）。
+- 边界不变：补测只作可选自动结果，**不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁，不作门禁通过结论；未改动 `docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`。

@@ -20,7 +20,7 @@ P7_ASR_MODEL=small bash scripts/setup_p7_env.sh
 
 - Qwen3-4B：`/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507`（P2 已用路径；不存在则按 P2/README 下载，不进 Git）。
 - Qwen3-4B 为 non-thinking 模型；适配器用 `--llm-dtype bfloat16 --llm-device cuda`（显存允许时）。
-- P5 LoRA 适配器 `.cache/p5/lora_adapter.pt` **当前未接入** P7.2 LLM 适配器（先跑基座 4B；LoRA 接入另立任务，避免未验证就加载）。如需，先按 `docs/P5.md` 的 adapter 配置评估。
+- P5 LoRA 适配器 `.cache/p5/lora_adapter.pt`：服务端已支持 `--llm-adapter`（tiny LoRA 单测通过；4090 语义离线对照已验证 adapter 推理；**服务端 4B+P5 LoRA smoke 需用可选补测脚本 `scripts/run_p7_gpu_extra.sh` 验证**，见 §2.1）。默认先跑基座 4B。
 - 语音依赖已在 `.cache/vendor`；模型/音频时间轴都在 `.cache`，不入库。
 - 无需外部 API key（本地模型、本地 Piper TTS）。
 
@@ -79,6 +79,27 @@ P7_RUNS=3 bash scripts/run_p7_4b_measure.sh
 ```
 
 > `P7_RUNS` 指会话次数，用于 p50/p95；3 次只作链路/初值，不算统计门禁（样本量更大后再下结论，<20 条不做架构决策的约定仍适用）。
+
+### 2.1 可选补测：扩样本（默认 10 会话）+ 4B+P5 LoRA smoke
+
+```bash
+cd /root/full-duplex-runtime
+bash scripts/run_p7_gpu_extra.sh
+```
+
+- 作用：先 `git pull`、安装 P7 核心依赖（`P7_DEPS=minimal`）、检查 CUDA 与 4B 模型；然后
+  **A** 跑 `P7_EXTRA_RUNS`（默认 10）次 `llm_local` Qwen3-4B 会话（`P7_EXTRA_TURNS=2`）+ 延迟拆账，
+  产出**独立文件** `reports/p7_extra_smoke_llm_4b_*.md/.json`、`reports/p7_extra_latency_4b_report.md/.json`
+  （不覆盖既有 3 次基线报告）；
+  **B** 若 `.cache/p5/lora_adapter.pt` 存在（或 `P7_LLM_ADAPTER=...`），跑 1 个会话 2 轮的
+  `--llm-adapter` 4B+P5 LoRA smoke → `reports/p7_extra_smoke_llm_4b_lora.md/.json`；
+  **C** 生成 `reports/p7_extra_summary.md` 并 `push_results.sh` 推送 reports。
+- 可选环境变量：`P7_EXTRA_RUNS=10`、`P7_EXTRA_TURNS=2`、`P7_EXTRA_SKIP_EXPAND=1`、`P7_EXTRA_SKIP_LORA=1`、
+  `P7_EXTRA_PUSH=0`、`P7_LLM_MODEL=...`、`P7_LLM_ADAPTER=...`、`P7_EXTRA_DEVICE=cuda`、
+  `P7_EXTRA_DTYPE=bfloat16`、`P7_EXTRA_MAX_NEW_TOKENS=64`、`P7_EXTRA_TIMEOUT=300`、`P7_AUTO_DOWNLOAD=1`。
+- 边界：这是**可选自动补测**（stub VAD/ASR + 浏览器 TTS 协议），只用于扩样本 p95 与 LoRA server 路径验证；
+  **不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁，不作门禁通过结论；模型/adapter/`.cache` 不入库；
+  跑完把 4090 时长记入 `reports/demo_budget.md` 并停实例。本脚本在本机（无 GPU）只做了语法检查，**未在 4090 上验证**。
 
 ## 3. 延迟拆账（P7.2）
 

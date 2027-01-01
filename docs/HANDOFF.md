@@ -42,6 +42,21 @@
 跑完把 reports/p7_smoke_llm_4b_*.md 与 reports/p7_latency_4b_report.md 的摘要打印出来；遇到阻塞先报告错误与你的判断，不要空转。
 ```
 
+## P7 可选补测指令（4090，扩样本 10 会话 + 4B+P5 LoRA smoke，可直接粘贴）
+
+```
+你是运行在租用 4090 主机上的开发 agent，工作目录是 /root/full-duplex-runtime。
+先读 AGENTS.md、docs/P7_2_RUNBOOK.md §2.1、reports/p7_audio_report.md §13/§14、docs/TIMELINE_RESUME.md。
+当前状态：P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量/语义离线对照、P8.0、P9.0 均已完成；P7.1 人工验收由用户另行进行（不要改它的记录/步骤）。
+现在只做 P7 可选补测（自动协议，不属于正式门禁；不要声明门禁通过）：
+  cd /root/full-duplex-runtime && git pull --rebase --autostash origin main
+  bash scripts/run_p7_gpu_extra.sh
+脚本会：检查 CUDA/4B 模型（缺失时按提示处理，不要擅自下载）→ 10 次 llm_local 4B 会话 + 延迟拆账（reports/p7_extra_*）→ 若 .cache/p5/lora_adapter.pt 存在则做 1 个服务端 --llm-adapter 4B+P5 LoRA smoke → reports/p7_extra_summary.md → push_results.sh。
+若依赖/库 API 报错，先定位并最小修复再重试；若 adapter 缺失，脚本会跳过 LoRA smoke 并如实记录（不要伪造）。
+不要把模型、adapter、录音、.cache 或任何 API key 写进仓库；不要重跑 P0/P5/P6，不改既有 3 次基线报告（补测写 p7_extra_*）。
+跑完打印 reports/p7_extra_summary.md；提醒用户把 4090 时长记入 reports/demo_budget.md 并停实例；遇到阻塞先报告错误与你的判断，不要空转。
+```
+
 ## 在云主机启动 DSH（若尚未装）
 
 ```bash
