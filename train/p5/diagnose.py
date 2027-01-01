@@ -85,10 +85,13 @@ def build_dataset(
     conflict_threshold: float = 0.30,
     conflict_weight: float = 0.5,
     max_conflict_rate: float = 0.50,
+    dialogue_agreement: dict[str, bool] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """按域路由 + 诊断 + 动态加权，返回训练样本与诊断信息。
 
     responses[(prompt_id, teacher)] = {"content": "...", ...}（只放成功响应）。
+    dialogue_agreement：可选，prompt_id → 语义裁判的一致判定；提供时覆盖对话域的
+    字符 3-gram 代理判定（代理一致率仍会在 diagnostics.proxy_agreement_rate 记录）。
     """
     primary_by_domain = dict(DEFAULT_PRIMARY if primary_by_domain is None else primary_by_domain)
     dataset: list[dict[str, Any]] = []
@@ -115,16 +118,22 @@ def build_dataset(
             a = rec.get(primary)
             b = rec.get(secondary) if secondary else None
             if a is not None and b is not None:
-                agree = agreement(domain, a, b, conflict_threshold)
+                proxy_agree = agreement(domain, a, b, conflict_threshold)
                 sim = similarity(a, b)
+                if (domain == "dialogue" and dialogue_agreement is not None
+                        and pid in dialogue_agreement):
+                    agree = bool(dialogue_agreement[pid])
+                else:
+                    agree = proxy_agree
             else:
                 agree = None
+                proxy_agree = None
                 sim = None
             gold = p.get("gold")
             texts.append({
                 "prompt": p, "rec": rec, "chosen_teacher": chosen_teacher,
                 "chosen_text": rec[chosen_teacher], "fallback": fallback,
-                "agree": agree, "sim": sim, "gold": gold,
+                "agree": agree, "proxy_agree": proxy_agree, "sim": sim, "gold": gold,
             })
 
         # 教师相对可靠度
@@ -195,7 +204,14 @@ def build_dataset(
                 },
             })
 
+        proxy_both = [it for it in texts if it.get("proxy_agree") is not None]
+        proxy_agree_rate = _mean([1.0 if it["proxy_agree"] else 0.0 for it in proxy_both]) if proxy_both else 0.0
+        judge_used = (domain == "dialogue" and dialogue_agreement is not None
+                      and any(it["prompt"]["prompt_id"] in dialogue_agreement for it in texts))
         diagnostics[domain] = {
+            "agreement_mode": "judge" if judge_used else "proxy",
+            "proxy_agreement_rate": proxy_agree_rate,
+            "n_proxy_both_answered": len(proxy_both),
             "n_prompts": len(plist),
             "n_dataset": len(texts),
             "n_skipped": skipped,

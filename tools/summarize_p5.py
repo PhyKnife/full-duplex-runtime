@@ -47,17 +47,24 @@ def main(argv: list[str] | None = None) -> int:
         prov = compat.get("providers", {})
         ds_name = (prov.get("deepseek") or {}).get("model", "deepseek")
         qw_name = (prov.get("qwen") or {}).get("model", "qwen")
-        lines.append("| 域 | n | 一致率 | 冲突率 | 平均相似度 | deepseek(%s)准确率 | qwen(%s)准确率 | 主教师 | 加权 |" % (ds_name, qw_name))
-        lines.append("|---|---|---|---|---|---|---|---|---|")
+        lines.append("| 域 | n | 一致口径 | 一致率 | 冲突率 | 代理一致率 | 平均相似度 | deepseek(%s)准确率 | qwen(%s)准确率 | 主教师 | 加权 |" % (ds_name, qw_name))
+        lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
         for domain, d in compat.get("diagnostics", {}).items():
             acc = d.get("teacher_accuracy", {})
             def fmt(v):
                 return "-" if v is None else "%.3f" % v
-            lines.append("| %s | %d | %.3f | %.3f | %.3f | %s | %s | %s | %s |" % (
-                domain, d.get("n_dataset", 0), d.get("agreement_rate", 0.0),
-                d.get("conflict_rate", 0.0), d.get("mean_similarity", 0.0),
+            lines.append("| %s | %d | %s | %.3f | %.3f | %.3f | %.3f | %s | %s | %s | %s |" % (
+                domain, d.get("n_dataset", 0), d.get("agreement_mode", "proxy"),
+                d.get("agreement_rate", 0.0), d.get("conflict_rate", 0.0),
+                d.get("proxy_agreement_rate", 0.0), d.get("mean_similarity", 0.0),
                 fmt(acc.get("deepseek")), fmt(acc.get("qwen")), d.get("primary"),
                 "切断(单教师)" if d.get("weighting_disabled") else "开"))
+        jg = compat.get("judge")
+        if jg:
+            lines.append("")
+            lines.append("- 语义裁判：%s @ %s；判定 %s 对（失败 %s）；一致率 %s（冲突率 %s）" % (
+                jg.get("model"), jg.get("base"), jg.get("n_judged"), jg.get("n_errors"),
+                "%.3f" % jg.get("agreement_rate", 0.0), "%.3f" % jg.get("conflict_rate", 0.0)))
         lines.append("")
     if train:
         lines.append("## LoRA 训练")
@@ -74,6 +81,18 @@ def main(argv: list[str] | None = None) -> int:
         lines.append("- 超参：r=%s alpha=%s lr=%s max_len=%s grad_accum=%s kl_coef=%s" % (
             cfg.get("r"), cfg.get("alpha"), cfg.get("lr"), cfg.get("max_len"),
             cfg.get("grad_accum"), cfg.get("kl_coef")))
+        lines.append("")
+    heldout = read_json(reports / "p5_heldout_eval_metrics.json")
+    if heldout:
+        lines.append("## 对话域 held-out 偏好评估（base vs LoRA，LLM 裁判）")
+        lines.append("")
+        lines.append("- n=%d；裁判 %s；LoRA 胜/负/平/未知 = %d/%d/%d/%d；胜率（不含平）= %.3f ± %.3f（95%% CI）" % (
+            heldout.get("n_heldout", 0), (heldout.get("judge") or {}).get("model"),
+            heldout.get("wins_lora", 0), heldout.get("wins_base", 0),
+            heldout.get("ties", 0), heldout.get("unknown", 0),
+            heldout.get("win_rate_excl_ties", 0.0), heldout.get("ci95", 0.0)))
+        lines.append("- 平均字符数 base %.0f / LoRA %.0f；样例与限制见 reports/p5_heldout_eval.md" % (
+            heldout.get("mean_chars_base", 0.0), heldout.get("mean_chars_lora", 0.0)))
         lines.append("")
     if compare:
         lines.append("## 语义门禁对照（相对 P0 基座）")
@@ -101,8 +120,8 @@ def main(argv: list[str] | None = None) -> int:
     lines.append("")
     lines.append("## 限制与回滚")
     lines.append("")
-    lines.append("- 当前 %s 条训练数据、无 held-out 语料；P5 正式退出结论需补 held-out（以及更大的样本量）。" % n_samples)
-    lines.append("- 对话域一致性仍是字符 3-gram 相似度代理（冲突率一直较高 → 单教师回退），不是事实/语义正确性；需改语义相似度/LLM 裁判后再评。")
+    lines.append("- 当前 %s 条训练数据；held-out 评估见 p5_heldout_eval（同分布、n 较小）；P5 正式退出结论仍需人工评测/更大样本。" % n_samples)
+    lines.append("- 对话域一致性可用 LLM 语义裁判（judge）或字符 3-gram 代理；裁判与教师同厂，有偏差风险；详见 p5_compatibility_report.md。")
     lines.append("- adapter 保存在 `.cache/p5/lora_adapter.pt`（不入库）；基座权重未修改，回滚即不加载 adapter。")
     lines.append("- API key 只在主机环境变量；本报告不含 key。")
     lines.append("")

@@ -87,6 +87,31 @@ def build_dialogue_messages(
     return messages, meta
 
 
+def select_heldout_dialogue(
+    candidates: list[dict[str, Any]],
+    used_hashes: set[str],
+    n: int,
+    seed: int = 0,
+) -> list[dict[str, Any]]:
+    """从候选对话 prompt 中排除训练集（按 prompt 内容哈希），确定性抽 n 条 held-out。"""
+    import random as _random
+    pool = []
+    for c in candidates:
+        payload = {"domain": "dialogue", "messages": c["messages"], "gold": None}
+        h = hashlib.sha256(
+            json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:32]
+        if h in used_hashes:
+            continue
+        pool.append(c)
+    pool.sort(key=lambda x: x["episode_id"])
+    if n <= 0 or n >= len(pool):
+        return pool
+    chosen = _random.Random(seed).sample(pool, n)
+    chosen.sort(key=lambda x: x["episode_id"])
+    return chosen
+
+
 def collect_dialogue_candidates(
     ir_path: str, mod: int = 20, max_history_events: int = 6
 ) -> list[dict[str, Any]]:

@@ -217,6 +217,17 @@ bash scripts/push_results.sh
 
 产出更新：`reports/p2_streaming_report.md`、`p2_streaming_metrics.json`、`p6_gate_report.md`、`p6_gate_metrics.json`（门禁的打断 p95 与 KV 内存项应变为“通过”；语音端到端仍待 P7–P9）。
 
+## 5.8 P5 正式结论（语义裁判 + held-out，GPU+API，约 30–45 分钟）
+
+```bash
+cd /root/full-duplex-runtime && git pull
+# 同一 shell 保持 DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / P5_DEEPSEEK_BASE/MODEL / P5_QWEN_BASE/MODEL
+bash scripts/run_p5_eval.sh
+bash scripts/push_results.sh
+```
+
+说明：复用 `.cache/p5/prompts.jsonl` 与 `teacher_responses.jsonl`（教师调用命中缓存，不再重复计费）；仅追加约 300 次裁判调用（`P5_JUDGE_MODEL` 默认 `qwen3.8-flash` @ `P5_QWEN_BASE`）+ LoRA 重训 + P0 对照 + held-out 50 条 base/LoRA 生成与裁判比较。产出更新见 `docs/P5.md`「正式结论评估」。
+
 ## 6. 检查清单
 
 - [ ] `python3 --version` ≥ 3.8（推荐 3.10/3.11）

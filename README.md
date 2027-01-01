@@ -63,6 +63,10 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 离线多教师蒸馏：SCNet DeepSeek-V4.1-Flash-1017-Event（对话域）+ Qwen `qwen3.8-max`（知识/数学域）→ 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。扩量 900 条 prompt → 894 样本：语义门禁通过（MMLU 70.0% vs 68.8%、GSM8K 95.5% vs 92.0%）；对话域因教师冲突率仍高触发单教师回退；仍缺 held-out 与对话域语义评判，暂不声称显著提升。设计见 [docs/P5.md](docs/P5.md)，结果见 [reports/p5_pilot_summary.md](reports/p5_pilot_summary.md)。
 
+## P5 正式结论评估（脚本已就绪）
+
+`bash scripts/run_p5_eval.sh`：对话域 LLM 语义裁判兼容性（覆盖 3-gram 代理）→ 重新加权/重训 LoRA → P0 对照 → held-out 50 条 base vs LoRA 偏好评估。需 4090 + 两个 API key（复用缓存教师响应，仅追加裁判调用）。详见 [docs/P5.md](docs/P5.md)。
+
 ## P6 门禁与审计（本地部分已完成）
 
 `bash scripts/run_p6_local.sh` 运行审计链抽检与门禁报告（CPU，约数秒；GPU 补测用 `bash scripts/run_p6_gpu.sh`）。审计抽检 20 episode × 3 策略全部通过；**门禁 10/10 通过**（含打断响应 p95 45.1 ms、KV cache 40 MB、主机时机头延迟 0.06 ms）；语音端到端（让步延迟/端到端抢话）待 P7–P9。回滚 SOP 见 [docs/ROLLBACK.md](docs/ROLLBACK.md)，说明见 [docs/P6.md](docs/P6.md)，结果见 [reports/p6_gate_report.md](reports/p6_gate_report.md)。
