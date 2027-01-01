@@ -171,3 +171,22 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 4090 自动测量（预加载+warmup�
 下一步：P7.1 人工/设备验收（用户方便时；不要改验收计划/覆盖用户本地记录）→ P7.2 真实设备门禁与更多样本（需人工/设备；4090 可选补测）；或做 P8 预研（并发/重连监控等无需设备部分）。
 严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可、不把模型/录音/ .cache 入库）；依赖装 .cache/vendor；人工验收记录保持用户本地填写状态。
 ```
+
+## 2027-01-01 追加：P8.0（无需真实设备/GPU 的自动部分）完成
+
+- 断线降级：`runtime/audio/session.py` 新增 `on_transport_lost`（发送失败/断开/空闲超时 → `transport_lost`、取消生成、`agent_turn_end cancelled`、`state→listening`、`session_close.reason`、`session_end.reason`、`log_hash` 可复算、不记 `bargein`、幂等）；`runtime/audio/server.py` 断开走降级并新增可选 `--idle-timeout-s`（默认 0）与 `--stub-asr-phrases`；`web/p7/app.js` 新增 5s 心跳/15s 超时、断线停播清队列、重置为继续听、**手动重连（不自动重试）**、主动结束提示区分。
+- 模拟用户门禁：`tools/p8_sim_user.py` + `scripts/run_p8_gate.sh`；场景 `sim_latency`（ptt 3 轮接话/TTFT）、`sim_bargein`（duplex+AEC 静音检查通过、持续非附和 >600ms 让出）、`sim_backchannel`（附和“嗯嗯”不打断）；金标口径见 `docs/P8.md` §4.2（在线不写 gold_action）。
+- 结果（默认 r=3、turns=3，9 会话，32.7s，**全部通过**）：接话延迟 p95 502.6ms（≤2000，n=9）；TTFT p95 122.6ms（≤300，n=9）；打断响应（hold→停播上报）p95 4.9ms（≤200，n=3）；让出判定延迟（用户开口检测→hold，含 600ms 护栏）p95 473.8ms（≤900，n=3）；抢话率 0/3、误打断率 0/18；会话审计/时间轴/对齐通过。报告 `reports/p8_gate_report.md` / `reports/p8_gate_metrics.json`。
+- 单测：新增 `tests/test_p8_reconnect.py`（4）、`tests/test_p8_gate.py`（8）；全仓 **156 项**通过。
+- **限制/不伪造**：以上为 stub VAD/ASR/LLM + 模拟客户端瞬时停播的自动结果，**不是真实设备或 4090 真实 4B 的门禁数字**；P7.1 人工/设备验收与 P7.2 真实设备正式门禁仍阻塞；WebRTC/Opus 延后（`docs/P8.md` §2 前置条件）。
+- 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`（用户本地填写中）。
+
+### 下一次新会话开场指令（P9 或 P7/P8 真实设备门禁，可直接粘贴）
+```
+继续 full-duplex-runtime 项目（工作区 /home/frankli/dsh-workspace，GitHub: PhyKnife/full-duplex-runtime）。
+先读 AGENTS.md、docs/PLAN.md、docs/P7.md、docs/P8.md、docs/TIMELINE_RESUME.md、reports/p8_gate_report.md、reports/p7_audio_report.md §13/§14、docs/P7_1_MANUAL_ACCEPTANCE.md。
+旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入状态。
+P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8.0（断线降级/心跳 + 模拟用户门禁）均已完成。
+下一步：P9 产品化门禁（可本地实现部分：并发会话、监控埋点、隐私/安全审核、灰度回滚；延迟拆账已具备）；或按用户方便时进行 P7.1/P8 真实设备人工验收与 P7.2 真实设备正式门禁（不要伪造，需人工/设备；4090 补测需用户租卡）。
+严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可、不把模型/录音/.cache 入库）；依赖装 .cache/vendor；人工验收记录保持用户本地填写状态（不覆盖/不提交）。
+```

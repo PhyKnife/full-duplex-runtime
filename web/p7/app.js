@@ -19,6 +19,8 @@
     aecOk: false, sessionStartPerf: 0, pttDown: false, muted: false, audio: null,
     assistantText: '', decisions: 0, aecChecked: false, aecProbeActive: false,
     ttsMode: 'browser', currentTurnId: null,
+    // P8：心跳/断线降级（不自动重试，避免重试风暴）
+    connecting: false, intentionalEnd: false, heartbeatTimer: null, lastPong: 0,
   };
   let logLines = [];
 
@@ -39,6 +41,58 @@
   function sendJson(obj) {
     if (st.ws && st.ws.readyState === WebSocket.OPEN) {
       st.ws.send(JSON.stringify(obj));
+    }
+  }
+  function stopHeartbeat() {
+    if (st.heartbeatTimer) {
+      clearInterval(st.heartbeatTimer);
+      st.heartbeatTimer = null;
+    }
+  }
+  function startHeartbeat() {
+    stopHeartbeat();
+    st.lastPong = performance.now();
+    st.heartbeatTimer = setInterval(() => {
+      if (!st.ws || st.ws.readyState !== WebSocket.OPEN) return;
+      sendJson({ type: 'ping', t_ms: nowMs() });
+      if (performance.now() - st.lastPong > 15000) {
+        log('心跳超时：超过 15s 未收到 pong，判定连接中断，主动断开');
+        try { st.ws.close(); } catch (e) { /* ignore */ }
+      }
+    }, 5000);
+  }
+  function resetSessionState() {
+    st.connected = false;
+    st.ready = false;
+    st.connecting = false;
+    st.aecProbeActive = false;
+    st.pttDown = false;
+    st.muted = false;
+    st.sessionId = null;
+    st.currentTurnId = null;
+    st.assistantText = '';
+    stopHeartbeat();
+  }
+  function onDisconnected(reason) {
+    const intentional = st.intentionalEnd;
+    resetSessionState();
+    teardownAudio();
+    player.cancel('disconnect');
+    serverPlayer.cancel('disconnect');
+    ui.btnTalk.disabled = true;
+    ui.btnStop.disabled = true;
+    ui.btnAec.disabled = true;
+    ui.btnEnd.disabled = true;
+    ui.btnConnect.disabled = false;
+    updatePills();
+    if (intentional) {
+      st.intentionalEnd = false;
+      log('连接已关闭（会话已结束）');
+      setHint('会话已结束；需要时点击“连接并开始”重新连接（不会自动重试）。', false);
+    } else {
+      log('连接断开/降级：' + reason + '；已停播并清空缓冲队列，重置为继续听');
+      setHint('连接已断开：已停止播放并清空缓冲队列，会话重置为继续听；' +
+        '请手动点击“连接并开始”重连（不会自动重试）。', true);
     }
   }
   function updatePills() {
@@ -148,7 +202,9 @@
 
   // ---------------- 连接 ----------------
   async function connect() {
-    if (st.connected) return;
+    if (st.connected || st.connecting) return;
+    st.connecting = true;
+    st.intentionalEnd = false;
     ui.btnConnect.disabled = true;
     setHint('正在请求麦克风并连接服务端…');
     try {
@@ -161,6 +217,7 @@
       ws.onopen = () => {
         sendJson({ type: 'session_start', session_id: null, client: { ua: navigator.userAgent } });
         log('WebSocket 已连接，发送 session_start');
+        startHeartbeat();
       };
       ws.onmessage = (ev) => {
         if (typeof ev.data !== 'string') {
@@ -175,23 +232,13 @@
       };
       ws.onclose = () => {
         log('WebSocket 已关闭');
-        st.connected = false;
-        st.ready = false;
-        st.aecProbeActive = false;
-        ui.btnTalk.disabled = true;
-        ui.btnStop.disabled = true;
-        ui.btnAec.disabled = true;
-        ui.btnEnd.disabled = true;
-        ui.btnConnect.disabled = false;
-        updatePills();
-        teardownAudio();
-        player.cancel('ws_closed');
-        serverPlayer.cancel('ws_closed');
+        onDisconnected('ws_closed');
       };
       ws.onerror = () => { log('WebSocket 错误'); setHint('WebSocket 连接失败', true); };
     } catch (err) {
       log('连接失败: ' + err);
       setHint('失败：' + (err && err.message ? err.message : err), true);
+      st.connecting = false;
       ui.btnConnect.disabled = false;
       teardownAudio();
     }
@@ -350,6 +397,7 @@
         setHint('会话结束：log_hash=' + String(msg.log_hash || '').slice(0, 16) +
           '…（完整时间轴在服务端 .cache/p7/sessions/）', false);
         st.ready = false;
+        stopHeartbeat();
         updatePills();
         break;
       case 'error':
@@ -358,6 +406,7 @@
         setHint('服务端错误：' + msg.message, true);
         break;
       case 'pong':
+        st.lastPong = performance.now();
         break;
       default:
         log('未知消息：' + msg.type);
@@ -425,6 +474,7 @@
 
   ui.btnEnd.addEventListener('click', () => {
     log('点击：结束会话');
+    st.intentionalEnd = true;
     player.cancel('session_end');
     serverPlayer.cancel('session_end');
     sendJson({ type: 'session_end' });

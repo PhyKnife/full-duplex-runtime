@@ -119,6 +119,10 @@ class SessionOrchestrator:
         self._lock = asyncio.Lock()
         self._closed = False
         self._started = False
+        # ---- P8：传输/断线降级 ----
+        self.degraded = False
+        self._transport_failed = False
+        self._degraded_reason: str | None = None
 
         # ---- 运行时状态 ----
         self.state = "silence"
@@ -169,12 +173,14 @@ class SessionOrchestrator:
             await self.transport.send_json(obj)
         except Exception as exc:  # 客户端断开等：记录但不打断会话
             self.last_error = repr(exc)
+            self._transport_failed = True
 
     async def _send_audio(self, data: bytes) -> None:
         try:
             await self.transport.send_binary(data)
         except Exception as exc:
             self.last_error = repr(exc)
+            self._transport_failed = True
 
     # ------------------------------------------------------------------ #
     # 生命周期
@@ -219,7 +225,7 @@ class SessionOrchestrator:
         await self._send(ready)
         return ready
 
-    async def close(self, t_ms: int | None = None) -> dict[str, Any]:
+    async def close(self, t_ms: int | None = None, reason: str = "session_end") -> dict[str, Any]:
         if self._closed:
             return {"log_hash": self.recorder.log_hash, "n_records": len(self.recorder.records)}
         t = self._now() if t_ms is None else int(t_ms)
@@ -235,7 +241,8 @@ class SessionOrchestrator:
                     await self._agent_task
                 except (asyncio.CancelledError, Exception):
                     pass
-                self._record("agent_turn_end", t, turn_id=turn_id, status="cancelled", reason="session_close")
+                cancel_reason = "session_close" if reason == "session_end" else reason
+                self._record("agent_turn_end", t, turn_id=turn_id, status="cancelled", reason=cancel_reason)
             if self._asr_worker_task is not None and not self._asr_worker_task.done():
                 self._asr_worker_task.cancel()
                 try:
@@ -245,6 +252,7 @@ class SessionOrchestrator:
             self._record(
                 "session_close",
                 t,
+                reason=reason,
                 user_speaking=self.user_speaking,
                 agent_speaking=self.agent_speaking,
                 turn_index=self.turn_index,
@@ -258,16 +266,60 @@ class SessionOrchestrator:
             "log_hash": summary["log_hash"],
             "n_records": summary["n_records"],
             "counts": summary.get("counts", {}),
+            "reason": reason,
         }
         await self._send(end_msg)
         return summary
+
+    async def on_transport_lost(self, t_ms: int | None = None, reason: str = "transport_lost") -> dict[str, Any]:
+        """P8 断线降级：传输断开/失败 → 停生成、停 TTS、会话重置为继续听、完整封口时间轴。
+
+        - 不记 `bargein`（不是用户语音打断，不污染打断指标）。
+        - 幂等：重复调用返回同一份摘要。
+        - 取消路径仍记录 `llm_cancel`（dropped 文本/字符数）与 `agent_turn_end status=cancelled`。
+        """
+        if self._closed:
+            return {"log_hash": self.recorder.log_hash, "n_records": len(self.recorder.records),
+                    "already_closed": True}
+        t = self._now() if t_ms is None else int(t_ms)
+        async with self._lock:
+            if not self.degraded:
+                self.degraded = True
+                self._degraded_reason = reason
+                self._transport_failed = True
+                self._record(
+                    "transport_lost",
+                    t,
+                    reason=reason,
+                    state=self.state,
+                    user_speaking=self.user_speaking,
+                    agent_speaking=self.agent_speaking,
+                )
+                if self.agent_speaking or self._agent_task is not None:
+                    await self._cancel_agent(
+                        t, reason=reason, source="transport", record_bargein=False
+                    )
+                if self.state != "listening":
+                    self._record(
+                        "state_update",
+                        t,
+                        reason="transport_lost",
+                        state_before=self.state,
+                        state_next="listening",
+                        user_speaking=False,
+                        agent_speaking=False,
+                    )
+                    self.state = "listening"
+                self.user_speaking = False
+                self.agent_speaking = False
+        return await self.close(t, reason=reason)
 
     # ------------------------------------------------------------------ #
     # 音频输入
     # ------------------------------------------------------------------ #
     async def push_audio(self, frame: bytes, t_ms: int) -> None:
         """喂一帧 PCM16（16kHz mono，帧结束时间 t_ms）。"""
-        if self._closed:
+        if self._closed or self.degraded:
             return
         if not self._started:
             await self.start(t_ms=max(0, int(t_ms) - 40))
@@ -416,7 +468,7 @@ class SessionOrchestrator:
 
     async def on_audio_end(self, t_ms: int, source: str = "ptt_up") -> None:
         """按键抬起/音频流结束：强制收尾 VAD/ASR 并立即做一次决策 tick。"""
-        if self._closed:
+        if self._closed or self.degraded:
             return
         async with self._lock:
             self._record("client_event", t_ms, event="audio_end", source=source)
@@ -440,6 +492,8 @@ class SessionOrchestrator:
         self, t_ms: int, duration_ms: int | None = None
     ) -> dict[str, Any]:
         """开始回环检查：播放已知参考音，同时采集麦克风（期间不喂 VAD/ASR）。"""
+        if self._closed or self.degraded:
+            return {"ok": False, "reason": "closed"}
         if self.cfg.mode != "duplex":
             await self._send({"type": "error", "message": "AEC 回环检查仅在 duplex 模式需要"})
             return {"ok": False, "reason": "not_duplex"}
@@ -483,7 +537,7 @@ class SessionOrchestrator:
 
     async def finish_aec_probe(self, t_ms: int) -> dict[str, Any] | None:
         """结束回环检查并更新 bargein_allowed（duplex 且检查通过才允许打断判定）。"""
-        if self._closed:
+        if self._closed or self.degraded:
             return None
         async with self._lock:
             probe = self._aec_probe
@@ -531,6 +585,11 @@ class SessionOrchestrator:
     # ------------------------------------------------------------------ #
     async def tick(self, t_ms: int) -> dict[str, Any] | None:
         if self._closed:
+            return None
+        if self._transport_failed and not self.degraded:
+            await self.on_transport_lost(t_ms, reason="transport_failed")
+            return None
+        if self.degraded:
             return None
         if self._aec_probe is not None:
             return None
@@ -898,30 +957,33 @@ class SessionOrchestrator:
         self._agent_pending_text = ""
         self._outstanding_tts = 0
 
-    async def _cancel_agent(self, t_ms: int, reason: str, source: str = "policy") -> None:
+    async def _cancel_agent(
+        self, t_ms: int, reason: str, source: str = "policy", *, record_bargein: bool = True
+    ) -> None:
         if not self.agent_speaking and self._agent_task is None:
             return
         t = int(t_ms)
         turn_id = self._agent_turn_id
-        self._record(
-            "bargein",
-            t,
-            reason=reason,
-            source=source,
-            turn_id=turn_id,
-            user_speaking=self.user_speaking,
-            state_before=self.state,
-            agent_speaking=self.agent_speaking,
-        )
-        await self._send(
-            {
-                "type": "bargein",
-                "reason": reason,
-                "source": source,
-                "turn_id": turn_id,
-                "t_ms": t,
-            }
-        )
+        if record_bargein:
+            self._record(
+                "bargein",
+                t,
+                reason=reason,
+                source=source,
+                turn_id=turn_id,
+                user_speaking=self.user_speaking,
+                state_before=self.state,
+                agent_speaking=self.agent_speaking,
+            )
+            await self._send(
+                {
+                    "type": "bargein",
+                    "reason": reason,
+                    "source": source,
+                    "turn_id": turn_id,
+                    "t_ms": t,
+                }
+            )
         await self._send(
             {"type": "tts_cancel", "turn_id": turn_id, "reason": reason, "t_ms": t}
         )
@@ -943,7 +1005,7 @@ class SessionOrchestrator:
     # 客户端事件
     # ------------------------------------------------------------------ #
     async def on_playback_event(self, event: dict[str, Any], t_ms: int) -> None:
-        if self._closed:
+        if self._closed or self.degraded:
             return
         async with self._lock:
             name = str(event.get("event") or event.get("kind") or "unknown")
@@ -972,7 +1034,7 @@ class SessionOrchestrator:
 
     async def on_client_bargein(self, t_ms: int, reason: str = "client_stop") -> None:
         """客户端“停止播放/打断”按钮：停止播放 + 取消生成 + 记录 dropped。"""
-        if self._closed:
+        if self._closed or self.degraded:
             return
         async with self._lock:
             if self.agent_speaking or self._agent_task is not None:

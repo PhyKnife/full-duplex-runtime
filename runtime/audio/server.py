@@ -138,6 +138,9 @@ class ServerState:
         asr_factory_kwargs: dict[str, Any] = dict(asr_kwargs)
         if args.asr in ("stub", "fake"):
             asr_factory_kwargs = {"phrase": args.stub_asr_phrase}
+            phrases = [p.strip() for p in str(getattr(args, "stub_asr_phrases", "") or "").split("|") if p.strip()]
+            if phrases:
+                asr_factory_kwargs["phrases"] = phrases
         llm_kwargs: dict[str, Any] = {}
         if args.llm in ("stub", "fake"):
             llm_kwargs = {
@@ -231,6 +234,8 @@ def create_app(args: argparse.Namespace) -> FastAPI:
         transport = WSTransport(ws)
         session: SessionOrchestrator | None = None
         ticker: asyncio.Task | None = None
+        disconnect_reason = "transport_lost"
+        idle_timeout_s = float(getattr(args, "idle_timeout_s", 0) or 0)
         try:
             await ws.send_json(
                 {
@@ -278,8 +283,12 @@ def create_app(args: argparse.Namespace) -> FastAPI:
             if pending_binary:
                 await session.push_audio(pending_binary, clock.now_ms())
             while True:
-                raw = await ws.receive()
+                if idle_timeout_s > 0:
+                    raw = await asyncio.wait_for(ws.receive(), timeout=idle_timeout_s)
+                else:
+                    raw = await ws.receive()
                 if raw.get("type") == "websocket.disconnect":
+                    disconnect_reason = "transport_lost"
                     break
                 t = clock.now_ms()
                 if raw.get("bytes") is not None:
@@ -308,6 +317,7 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                     await session._send({"type": "pong", "t_ms": t})
                 elif typ == "session_end":
                     await session.close(t)
+                    disconnect_reason = "session_end"
                     break
                 elif typ == "session_start":
                     await session._send({"type": "error", "message": "会话已开始"})
@@ -315,7 +325,7 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                     await session._send({"type": "error", "message": "未知消息类型: " + str(typ)})
         except (WebSocketDisconnect, asyncio.TimeoutError) as exc:
             if isinstance(exc, asyncio.TimeoutError):
-                pass
+                disconnect_reason = "idle_timeout"
         except Exception as exc:  # pragma: no cover - 运行时保护
             traceback.print_exc()
             try:
@@ -332,7 +342,7 @@ def create_app(args: argparse.Namespace) -> FastAPI:
             if session is not None:
                 try:
                     if not session._closed:
-                        await session.close(clock.now_ms())
+                        await session.on_transport_lost(clock.now_ms(), reason=disconnect_reason)
                 except Exception:
                     traceback.print_exc()
                 state.active.pop(session.session_id, None)
@@ -377,6 +387,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--llm-chunk-delay-ms", type=int, default=80)
     ap.add_argument("--llm-chunk-chars", type=int, default=2)
     ap.add_argument("--stub-asr-phrase", default="你好，请介绍一下你自己。", help="stub ASR 的脚本文本")
+    ap.add_argument("--stub-asr-phrases", default="",
+                    help="stub ASR 多轮脚本短语（用 | 分隔；设置了则按轮依次使用，优先于 --stub-asr-phrase）")
     ap.add_argument("--asr", default="stub", help="stub | faster-whisper")
     ap.add_argument("--asr-model", default="base")
     ap.add_argument("--asr-compute-type", default="int8")
@@ -400,6 +412,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--ready-window-ms", type=int, default=3000)
     ap.add_argument("--bargein-min-user-ms", type=int, default=600,
                     help="duplex+AEC 下用户持续说话（非附和）超过该时长 → 护栏让出")
+    ap.add_argument("--idle-timeout-s", type=float, default=0.0,
+                    help="P8：连接空闲超时（秒；默认 0=关闭）。客户端 5s 心跳；开启后无任何消息/音频则按断线降级")
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
     ap.add_argument("--ssl-keyfile", default="", help="HTTPS 私钥路径（iPhone Safari / 非 localhost 需要；留空为 HTTP）")
     ap.add_argument("--ssl-certfile", default="", help="HTTPS 证书路径（与 --ssl-keyfile 成对使用）")

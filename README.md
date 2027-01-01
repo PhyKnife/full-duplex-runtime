@@ -94,6 +94,15 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                    # 服务端 Piper TT
 
 **P7.2 准备（无需 GPU，2027-01-01）**：新增本地 Transformers 流式 LLM 适配器（`--llm qwen3-4b|qwen3-0.6b|transformers`；tiny 模型验证接口，4090 上换 Qwen3-4B + cuda/bfloat16）；CPU/stub **延迟拆账**工具与基线 [reports/p7_latency_cpu_report.md](reports/p7_latency_cpu_report.md)（`bash scripts/run_p7_latency.sh`）；4090 自动/手动复测步骤见 [docs/P7_2_RUNBOOK.md](docs/P7_2_RUNBOOK.md)。这些不改变 P7.1 人工验收计划；正式延迟/对齐门禁数字仍待 4090 与真实设备。 4090 实测（2027-01-01）：启动预加载 `llm_load_ms`≈6.7s + 启动 warmup≈0.43s（均移出 TTFT），首轮 TTFT≈72ms、热 TTFT≈60ms（warmup 复跑通过）；语义离线对照本地 4B vs 云端 Qwen 2/17/1、4B+P5 LoRA vs base 15/1/4（20 条合成 prompts、Qwen 同厂裁判，仅方向性参考）。**P7 会话审计**：`bash scripts/run_p7_audit.sh`（默认 `smoke-*` 自动会话，不读人工验收记录）→ `reports/p7_session_audit.md`；**4090 一键自动测量**：`bash scripts/run_p7_gpu.sh`（云主机指令见 `docs/HANDOFF.md`）。 服务端支持启动预加载 4B（`/health.llm_load_ms`）与 P5 LoRA（`--llm-adapter`）；Qwen API+4090 离线语义对照见 `scripts/run_p7_semantic_eval.sh`（仅离线、需 key、不作门禁）。
 
+## P8 实时与打断工程（P8.0 本地自动部分已完成）
+
+无需真实设备/GPU 的部分已落地（设计见 [docs/P8.md](docs/P8.md)，结果见 [reports/p8_gate_report.md](reports/p8_gate_report.md)）：
+
+- **断线降级/心跳**：服务端断开/发送失败/空闲超时 → 取消生成、停 TTS、`transport_lost` + `session_close.reason`、`log_hash` 可复算（不记 `bargein`）；客户端 5s 心跳、15s 超时、断线停播清队列、重置为继续听、**手动重连（不自动重试）**。
+- **模拟用户门禁**：`bash scripts/run_p8_gate.sh`（CPU/stub，约 30–60s）→ 接话延迟 p95 502.6ms（≤2000）、TTFT p95 122.6ms（≤300）、打断响应（hold→停播上报）p95 4.9ms（≤200）、让出判定延迟 p95 473.8ms（≤900）、抢话率 0/3、误打断率 0/18；会话审计/时间轴/对齐通过。
+- 新增服务端参数 `--idle-timeout-s`（默认 0）与 `--stub-asr-phrases`；单测 `tests/test_p8_reconnect.py`、`tests/test_p8_gate.py`，全仓 **156 项**通过。
+- **限制**：以上是 stub VAD/ASR/LLM + 模拟客户端瞬时停播的自动结果，**不是真实设备或 4090 真实 4B 的门禁数字**；真实设备人工验收与 P7.2 正式门禁仍阻塞；WebRTC/Opus 延后（`docs/P8.md` §2）。P9 产品化门禁待做。
+
 ## 说明
 
 - 工作区指引见 [AGENTS.md](AGENTS.md)。
