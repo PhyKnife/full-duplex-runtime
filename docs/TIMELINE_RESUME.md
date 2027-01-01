@@ -195,7 +195,7 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 
 - 并发与超限：`runtime/audio/server.py` 新增 `--max-active-sessions`（默认 0=不限；超限返回 `error code=server_busy` 并关闭 1013，计 `sessions_rejected`，不建会话/不写时间轴）；`ServerState` 计数 `sessions_started/closed/rejected/degraded/transport_lost` 与 `close_reasons`；`/metrics` 监控埋点（不含转写/音频），`/health` 兼容扩展。
 - 隐私/安全：`audit/privacy_check.py`（只读、不输出凭据值）6 项检查全部通过（无音频/模型二进制入库、无 `.cache`/时间轴入库、无凭据值、默认仅本机、在线语音路径无外部云 API、人工验收记录为信息项）；灰度/回滚见 `docs/P9.md` §4 与 `docs/ROLLBACK.md` P9 行。
-- 结果（`bash scripts/run_p9_gate.sh`，并发 4×2 轮，约 5s）：**自动部分通过**——并发会话/超限保护/监控/隐私全过（4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`sessions_started=closed=4`；`--max-active-sessions 1` 时第 2 会话被拒、第 1 个正常完成）；延迟拆账 stub 基线 TTFT p95 125.2ms、接话延迟 p95 438.0ms（stub 时序小幅波动，非真实设备/4B 门禁）。报告 `reports/p9_gate_report.md` / `.json`、`reports/p9_privacy_security_audit.md` / `.json`。
+- 结果（`bash scripts/run_p9_gate.sh`，并发 4×2 轮，约 5s）：**自动部分通过**——并发会话/超限保护/监控/隐私全过（4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`sessions_started=closed=4`；`--max-active-sessions 1` 时第 2 会话被拒、第 1 个正常完成）；延迟拆账 stub 基线 TTFT p95 ≈123ms（122–125ms）、接话延迟 p95 ≈431ms（430–438ms）（stub 时序小幅波动，非真实设备/4B 门禁）。报告 `reports/p9_gate_report.md` / `.json`、`reports/p9_privacy_security_audit.md` / `.json`。
 - 单测：新增 `tests/test_p9_gate.py`（8）；全仓 **164 项**通过。
 - **语音 MVP 退出判定：阻塞，不宣称通过**。阻塞：P7.1 人工/设备验收、P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、4090 真实 4B 并发/性能与 P5 LoRA 服务端 smoke、公网部署/隐私合规人工评审。
 - 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`（用户本地填写中）。

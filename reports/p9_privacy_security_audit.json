@@ -1,8 +1,8 @@
 {
   "suite": "p9-privacy-security-audit-v0.1",
-  "created_at": "2027-01-01T15:19:51Z",
+  "created_at": "2027-01-01T15:20:21Z",
   "root": "/home/frankli/dsh-workspace",
-  "n_tracked_files": 224,
+  "n_tracked_files": 233,
   "all_pass": true,
   "checks": [
     {
@@ -23,7 +23,7 @@
       "name": "no_secret_values_tracked",
       "ok": true,
       "gate": true,
-      "info": "扫描已跟踪文本文件 220 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值）",
+      "info": "扫描已跟踪文本文件 229 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值）",
       "items": []
     },
     {

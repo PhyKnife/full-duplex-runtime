@@ -1,6 +1,6 @@
 # P9 产品化门禁报告（P9.0 本地自动部分）
 
-> 生成：2027-01-01T15:19:56Z；**自动部分：通过**；**语音 MVP 退出判定：阻塞（不宣称通过；需完成阻塞项）**
+> 生成：2027-01-01T15:20:26Z；**自动部分：通过**；**语音 MVP 退出判定：阻塞（不宣称通过；需完成阻塞项）**
 > 配置：clients=4（并发会话）、turns=2、stub VAD/ASR/LLM + 浏览器 TTS 协议、本地回环网络；耗时 5.0s。
 
 ## 限制（务必阅读）
@@ -22,10 +22,10 @@
 
 | session_id | 记录 | 回合(完成/取消) | 时间轴 | 审计 | 对齐 | 错误 |
 |---|---|---|---|---|---|---|
-| p9-conc-20270101-231951-c0 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
-| p9-conc-20270101-231951-c1 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
-| p9-conc-20270101-231951-c2 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
-| p9-conc-20270101-231951-c3 | 121 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270101-232021-c0 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270101-232021-c1 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270101-232021-c2 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
+| p9-conc-20270101-232021-c3 | 120 | 2/0 | 通过 | 通过 | 通过（含不适用项） |  |
 
 ## 监控埋点（`/metrics`）
 
@@ -62,7 +62,7 @@
 |---|---|---|
 | no_audio_or_model_binaries_tracked | 通过 | 已跟踪音频/模型扩展名文件 0 个；非 P3 时机头 .npz 0 个（P3 时机头 npz 4 个：runtime/timing_head/weights_backbone_no-partial.npz, runtime/timing_head/weights_backbone_none.npz, runtime/timing_head/weights_backbone_partial-1word.npz, runtime/timing_head/weights_backbone_v0.1.npz） |
 | no_cache_or_timeline_tracked | 通过 | 已跟踪 .cache/时间轴/日志 0 个；.gitignore 覆盖 .cache/ 与 data/derived/：是 |
-| no_secret_values_tracked | 通过 | 扫描已跟踪文本文件 220 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值） |
+| no_secret_values_tracked | 通过 | 扫描已跟踪文本文件 229 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值） |
 | server_default_local_bind | 通过 | runtime/audio/server.py 的 --host 默认为 127.0.0.1：是 |
 | online_audio_no_external_cloud | 通过 | 在线语音路径文件 12 个；外部 URL/云 API 命中 0 处（离线评估脚本如 P5/P7.2 语义对照需显式 key，不在在线路径） |
 | manual_acceptance_record_untouched | 信息项 | 人工验收记录 reports/p7_1_manual_acceptance.md 由用户本地维护；自动审核不读取其内容、不纳入自动提交（当前未提交改动：是） |
@@ -72,20 +72,20 @@
 | 指标 | n | p50 | p95 | max |
 |---|---|---|---|---|
 | asr_commit_after_speech_end_detect_ms | 8 | 0.0 | 0.0 | 0.0 |
-| asr_commit_after_speech_end_event_ms | 8 | 245.5 | 248.0 | 248.0 |
+| asr_commit_after_speech_end_event_ms | 8 | 245.0 | 246.0 | 246.0 |
 | decision_to_turn_start_ms | 8 | 0.0 | 0.0 | 0.0 |
-| first_audio_after_speech_end_event_ms | 8 | 423.5 | 438.0 | 438.0 |
-| first_audio_after_speech_end_event_ms_after_first_turn_ms | 4 | 430.5 | 438.0 | 438.0 |
-| first_tts_text_ms | 8 | 139.5 | 143.2 | 145.0 |
-| first_tts_text_ms_after_first_turn_ms | 4 | 140.0 | 144.2 | 145.0 |
-| playback_started_ms | 8 | 149.0 | 153.6 | 155.0 |
-| speech_end_to_speak_decision_detect_ms | 8 | 27.5 | 43.9 | 46.0 |
-| speech_end_to_speak_decision_event_ms | 8 | 274.5 | 286.9 | 289.0 |
-| ttft_ms | 8 | 122.0 | 125.2 | 127.0 |
-| ttft_ms_after_first_turn_ms | 4 | 122.0 | 126.2 | 127.0 |
-| ttft_ms_first_turn_ms | 4 | 121.0 | 121.8 | 122.0 |
-| turn_duration_ms | 8 | 149.0 | 153.6 | 155.0 |
-| turn_duration_ms_after_first_turn_ms | 4 | 149.0 | 154.1 | 155.0 |
+| first_audio_after_speech_end_event_ms | 8 | 421.5 | 430.6 | 431.0 |
+| first_audio_after_speech_end_event_ms_after_first_turn_ms | 4 | 422.0 | 430.1 | 431.0 |
+| first_tts_text_ms | 8 | 140.0 | 141.0 | 141.0 |
+| first_tts_text_ms_after_first_turn_ms | 4 | 140.0 | 140.0 | 140.0 |
+| playback_started_ms | 8 | 149.0 | 151.0 | 151.0 |
+| speech_end_to_speak_decision_detect_ms | 8 | 27.5 | 37.2 | 39.0 |
+| speech_end_to_speak_decision_event_ms | 8 | 272.5 | 282.2 | 284.0 |
+| ttft_ms | 8 | 123.0 | 123.0 | 123.0 |
+| ttft_ms_after_first_turn_ms | 4 | 123.0 | 123.0 | 123.0 |
+| ttft_ms_first_turn_ms | 4 | 123.0 | 123.0 | 123.0 |
+| turn_duration_ms | 8 | 149.0 | 151.0 | 151.0 |
+| turn_duration_ms_after_first_turn_ms | 4 | 147.0 | 147.9 | 148.0 |
 
 ## 阻塞项（语音 MVP 退出未完成，不伪造成通过）
 
