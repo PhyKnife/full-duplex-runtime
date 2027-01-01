@@ -135,3 +135,9 @@ P0–P6、P7.0、P7.1 自动部分均已完成；下一步是 P7.1 人工/设备
 - 服务端启动时预加载本地 Transformers LLM（`llm_preloaded`/`llm_load_ms` 在 `/health`）；新增 `--llm-adapter` 加载 P5 LoRA（`P7_LLM_ADAPTER`），tiny LoRA 单测通过；模型加载不再计入首轮 TTFT（需 4090 用新版复跑 `bash scripts/run_p7_gpu.sh` 验证）。
 - 新增 `tools/run_p7_semantic_eval.py`（`local_vs_cloud` / `local_vs_lora`，20 条合成 prompts，Qwen API 裁判/云端参考）与 `scripts/run_p7_semantic_eval.sh`（**需 4090 + DASHSCOPE_API_KEY，仅离线评估，不进入在线路径，不作本地门禁**）；全仓 144 单测。
 - 人工验收计划/记录仍未改动。
+
+## 2027-01-01 追加：4090 预加载与 Qwen API+4090 语义对照结果
+
+- 启动预加载 `llm_load_ms` p50 6722ms / p95 6769ms；预加载后首轮 TTFT p50 444ms（残余 ~0.4s 一次性开销）、热 TTFT p50 62ms；首轮首音频 p50 1026ms、热态首音频 p50 650ms；已加 `--llm-warmup`（默认开，tiny 验证），待 4090 复跑确认首轮收敛到热态。
+- 语义离线对照（20 条合成 prompts，Qwen 裁判 qwen3.8-flash）：`local_vs_cloud` 本地 4B 2 胜 / 云端 qwen3.8-max 17 胜 / 平 1（本地胜率 0.105±0.138，n=19）；`local_vs_lora` 4B+P5 LoRA 15 胜 / base 1 胜 / 平 4（LoRA 胜率 0.938±0.119，n=16；adapter sha e09edc0a…，4090 真实推理通过）。
+- 限制：仅离线方向性对照，裁判同厂偏差、n=20 合成 prompts、不可当 P7.2 本地门禁/不进在线路径；人工验收计划与记录未动。

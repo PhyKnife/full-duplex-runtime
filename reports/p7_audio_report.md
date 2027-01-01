@@ -174,3 +174,19 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - 服务端启动预加载本地 Transformers LLM：`/health` 返回 `llm_preloaded`/`llm_load_ms`；模型加载不再计入首轮 TTFT；需 4090 用新版 `bash scripts/run_p7_gpu.sh` 复测（预期首轮 TTFT=热态，加载耗时见 `server_health.llm_load_ms`）。
 - `--llm-adapter` 支持加载 P5 LoRA（`P7_LLM_ADAPTER`）；tiny LoRA 单测通过；P5 `.cache/p5/lora_adapter.pt` 在 4090 上的真实推理仍待验证。
 - 新增 `tools/run_p7_semantic_eval.py` / `scripts/run_p7_semantic_eval.sh`：4090 本地 4B（可 +P5 LoRA）生成 + Qwen API 裁判/云端参考，20 条合成 prompts；需 `DASHSCOPE_API_KEY`，仅离线方向性对照，不进入在线路径、不作本地门禁。
+
+## 13. 4090 4B 启动预加载结果（2027-01-01 追加）
+
+- 3 会话 × 2 轮（4090, Qwen3-4B bfloat16）全部通过；回复正确 “The capital of France is Paris.”。
+- 服务端启动预加载（`/health.llm_load_ms`）：**p50 6722ms / p95 6769ms**（模型加载已移出会话 TTFT）。
+- 首轮 TTFT（预加载但尚未加 warmup）：**p50 444ms / p95 463ms**；第 2 轮热 TTFT：**p50 62ms / p95 65ms**；热态首 `tts_text` p50 361ms、热态首音频 p50 650ms、热态回合时长 p50 364ms。
+- 首轮仍比热态多约 0.4s 的一次性开销（首次 kernel/缓存/warmup），已加入服务端启动 `warmup`（`--llm-warmup` 默认开，tiny 验证通过），待 4090 下次复跑确认首轮 TTFT 接近热态。
+- 边界：`llm_local` 自动协议为 stub VAD/ASR + 浏览器 TTS 协议；真实设备播放/打断/AEC、更多样本与 P7.2 正式门禁仍待，不宣称门禁通过。
+
+## 14. Qwen API + 4090 语义离线对照结果（2027-01-01 追加）
+
+- 数据：`data/seed/p7_semantic_prompts.jsonl`（20 条合成 prompts，zh/en 各 10；不上传真实录音/会话）；本地生成在 4090；Qwen API 走 token-plan 标准兼容端点（`qwen3.8-max` 云端参考 / `qwen3.8-flash` 裁判）；**仅离线方向性对照，不进入在线路径、不作 P7.2 本地门禁、不替代 P7.1 人工验收**。
+- `local_vs_cloud`（本地 4B vs 云端 qwen3.8-max，Qwen 裁判，n=20）：本地 2 胜 / 云端 17 胜 / 平 1 / 未知 0；本地胜率 **0.105 ± 0.138**（95% CI，n=19）。云端模型明显更强；不能用云端结果当本地 4B 达标证明。
+- `local_vs_lora`（本地 4B base vs 4B+P5 LoRA，adapter sha256 `e09edc0a…`；Qwen 裁判，n=20）：LoRA 15 胜 / base 1 胜 / 平 4 / 未知 0；LoRA 胜率 **0.938 ± 0.119**（95% CI，n=16）。P5 LoRA 在 4090 本地 4B 上真实推理有效（通过 P5 LoRA loader；服务端 `--llm-adapter` 路径仅 tiny 验证）。
+- 限制：裁判与Qwen同厂有偏差风险；合成 prompts 仅 20 条、单次 greedy；结论只作方向性参考，不据此做架构决策；`.cache` 输出与 judge 缓存不入库，key 不落盘。
+- 报告：`reports/p7_semantic_cloud_report.md`、`reports/p7_semantic_lora_report.md`（及对应 metrics JSON）；复现：`scripts/run_p7_semantic_eval.sh`（需 4090 + `DASHSCOPE_API_KEY`）。
