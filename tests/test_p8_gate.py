@@ -2,6 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,7 @@ from tools.p8_sim_user import (  # noqa: E402
     compute_gates,
     compute_scenario_checks,
     gold_stats,
+    server_args,
 )
 
 
@@ -193,6 +195,55 @@ class TestScenarioChecks(unittest.TestCase):
         self.assertIn("no_duplicate_turn_start", failed)
         self.assertIn("aec_passed", failed)
         self.assertFalse(checks["sim_backchannel"]["ok"])
+
+
+class TestLlmServerArgs(unittest.TestCase):
+    @staticmethod
+    def _args(**overrides: Any) -> SimpleNamespace:
+        base = {
+            "llm": "stub",
+            "llm_model": "",
+            "llm_device": "cuda",
+            "llm_dtype": "bfloat16",
+            "llm_adapter": "",
+            "llm_max_new_tokens": 128,
+        }
+        base.update(overrides)
+        return SimpleNamespace(**base)
+
+    def test_stub_args_keep_fixed_reply(self):
+        cmd = server_args("sim_bargein", 8000, Path("/tmp/s"), self._args())
+        self.assertEqual(cmd[cmd.index("--llm") + 1], "stub")
+        self.assertIn("--llm-reply", cmd)
+        phrases = cmd[cmd.index("--stub-asr-phrases") + 1]
+        self.assertTrue(phrases.startswith("你好，请介绍一下你自己。|"))
+
+    def test_transformers_args_use_model_and_long_prompt(self):
+        args = self._args(llm="transformers", llm_model="/models/Qwen3-4B",
+                          llm_adapter="/tmp/lora.pt", llm_max_new_tokens=160)
+        cmd = server_args("sim_bargein", 8000, Path("/tmp/s"), args)
+        self.assertEqual(cmd[cmd.index("--llm") + 1], "transformers")
+        self.assertEqual(cmd[cmd.index("--llm-model") + 1], "/models/Qwen3-4B")
+        self.assertEqual(cmd[cmd.index("--llm-device") + 1], "cuda")
+        self.assertEqual(cmd[cmd.index("--llm-dtype") + 1], "bfloat16")
+        self.assertEqual(cmd[cmd.index("--llm-adapter") + 1], "/tmp/lora.pt")
+        self.assertEqual(cmd[cmd.index("--llm-max-new-tokens") + 1], "160")
+        self.assertNotIn("--llm-reply", cmd)
+        phrases = cmd[cmd.index("--stub-asr-phrases") + 1]
+        self.assertIn("请详细介绍一下杭州", phrases)
+        self.assertTrue(phrases.endswith("|等等，先停一下，我需要补充一下。"))
+        self.assertEqual(cmd[cmd.index("--mode") + 1], "duplex")
+
+    def test_transformers_backchannel_and_latency_modes(self):
+        args = self._args(llm="transformers", llm_model="/models/Qwen3-4B")
+        back = server_args("sim_backchannel", 8000, Path("/tmp/s"), args)
+        phrases = back[back.index("--stub-asr-phrases") + 1]
+        self.assertTrue(phrases.endswith("|嗯嗯"))
+        self.assertIn("--aec-check", back)
+        lat = server_args("sim_latency", 8000, Path("/tmp/s"), args)
+        self.assertEqual(lat[lat.index("--mode") + 1], "ptt")
+        self.assertIn("--stub-asr-phrase", lat)
+        self.assertNotIn("--llm-reply", lat)
 
 
 if __name__ == "__main__":

@@ -46,7 +46,8 @@ BLOCKERS = [
     "P7.1 人工/设备验收（桌面 Chrome 真实麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）未完成。",
     "P7.2 真实设备正式门禁与更多样本未完成（不得用 stub/模拟数字代替）。",
     "真实网络抖动/丢包测量与 WebRTC/Opus 评估延后（需真实设备与网络样本）。",
-    "4090 真实 Qwen3-4B 的并发/性能/延迟门禁与 P5 LoRA 服务端 smoke 未测（需用户租卡）。",
+    "4090 真实 Qwen3-4B 的并发/性能/延迟门禁尚未取数（可用 scripts/run_p8_p9_gpu_auto.sh 自动补测）；"
+    "P5 LoRA 服务端 smoke 已于 2027-01-01 通过。",
     "公网部署/隐私合规人工评审未做（本审核仅仓库级自动检查）。",
 ]
 LIMITATIONS = [
@@ -59,6 +60,19 @@ LIMITATIONS = [
 def _http_json(port: int, path: str) -> dict[str, Any]:
     with urllib.request.urlopen("http://127.0.0.1:%d%s" % (port, path), timeout=10) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _nvidia_smi_memory() -> list[str] | None:
+    """可选：采样 GPU 显存（仅 nvidia-smi 可用时有值；失败返回 None）。"""
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=name,memory.used,memory.total", "--format=csv,noheader,nounits"],
+            text=True, timeout=5,
+        ).strip()
+    except Exception:
+        return None
+    rows = [r.strip() for r in out.splitlines() if r.strip()]
+    return rows or None
 
 
 async def run_ptt_client(port: int, session_id: str, turns: int,
@@ -108,19 +122,28 @@ async def run_ptt_client(port: int, session_id: str, turns: int,
             await client.stop()
 
 
-def _start_server(port: int, session_dir: Path, log_path: Path,
+def _start_server(port: int, session_dir: Path, log_path: Path, args: argparse.Namespace,
                   extra_args: list[str] | None = None) -> tuple[subprocess.Popen, Any, dict[str, Any]]:
+    llm_mode = str(getattr(args, "llm", "stub"))
     cmd = [
         sys.executable, "-m", "runtime.audio.server",
         "--host", "127.0.0.1", "--port", str(port),
         "--session-dir", str(session_dir),
-        "--llm", "stub", "--asr", "stub", "--vad", "stub", "--tts", "browser",
+        "--llm", llm_mode, "--asr", "stub", "--vad", "stub", "--tts", "browser",
         "--mode", "ptt", "--policy", "rule",
         "--stub-asr-phrase", "你好，请介绍一下你自己。",
-        "--llm-reply", "好的，我听到了。",
-        "--llm-chunk-delay-ms", "5", "--llm-chunk-chars", "2",
         "--tick-ms", "80",
     ]
+    if llm_mode == "stub":
+        cmd += ["--llm-reply", "好的，我听到了。", "--llm-chunk-delay-ms", "5", "--llm-chunk-chars", "2"]
+    else:
+        cmd += [
+            "--llm-model", str(getattr(args, "llm_model", "")),
+            "--llm-device", str(getattr(args, "llm_device", "cuda")),
+            "--llm-dtype", str(getattr(args, "llm_dtype", "bfloat16")),
+            "--llm-adapter", str(getattr(args, "llm_adapter", "") or ""),
+            "--llm-max-new-tokens", str(int(getattr(args, "llm_max_new_tokens", 64))),
+        ]
     if extra_args:
         cmd += extra_args
     env = dict(os.environ)
@@ -221,7 +244,8 @@ def _analyze_sessions(session_root: Path, session_ids: list[str], turns: int) ->
     return out
 
 
-def _monitoring_checks(metrics: dict[str, Any], health: dict[str, Any], clients: int) -> list[tuple[str, bool]]:
+def _monitoring_checks(metrics: dict[str, Any], health: dict[str, Any], clients: int,
+                       llm: str = "stub") -> list[tuple[str, bool]]:
     required = [
         "ok", "service", "uptime_s", "active_sessions", "max_active_sessions",
         "sessions_started", "sessions_closed", "sessions_rejected", "sessions_degraded",
@@ -232,7 +256,11 @@ def _monitoring_checks(metrics: dict[str, Any], health: dict[str, Any], clients:
     flat_keys = set(metrics.keys())
     no_sensitive = not any(k in flat_keys for k in forbidden)
     health_ok = all(k in health for k in ("ok", "active_sessions", "max_active_sessions", "sessions_started"))
-    config_echo = metrics.get("mode") == "ptt" and metrics.get("policy") == "rule" and metrics.get("llm") == "stub"
+    config_echo = (
+        metrics.get("mode") == "ptt"
+        and metrics.get("policy") == "rule"
+        and metrics.get("llm") == llm
+    )
     return [
         ("metrics_fields_present", all(k in metrics for k in required)),
         ("metrics_no_transcript_audio_fields", no_sensitive),
@@ -250,11 +278,18 @@ def run_gate(args: argparse.Namespace) -> dict[str, Any]:
     session_root.mkdir(parents=True, exist_ok=True)
     clients = max(2, int(args.clients))
     turns = max(1, int(args.turns))
+    llm_mode = str(getattr(args, "llm", "stub"))
+    if llm_mode != "stub":
+        if not (Path(args.llm_model) / "config.json").exists():
+            raise SystemExit("缺少本地模型目录: %s" % args.llm_model)
+        if getattr(args, "llm_adapter", "") and not Path(args.llm_adapter).exists():
+            raise SystemExit("缺少 LoRA adapter: %s" % args.llm_adapter)
+    gpu_memory: dict[str, Any] = {"before": _nvidia_smi_memory(), "with_llm": None, "after": None}
 
     # ---- 并发会话 ----
     port = free_port()
     log_path = session_root / ("server-p9-concurrency-%s.log" % ts)
-    proc, log_fh, _ = _start_server(port, session_root, log_path)
+    proc, log_fh, _ = _start_server(port, session_root, log_path, args)
     conc_errors: dict[str, str] = {}
     results: list[dict[str, Any]] = []
     health: dict[str, Any] = {}
@@ -266,11 +301,13 @@ def run_gate(args: argparse.Namespace) -> dict[str, Any]:
         )
         conc_metrics = _wait_active_zero(port, timeout=10.0)
         health_after = _http_json(port, "/health")
+        gpu_memory["with_llm"] = _nvidia_smi_memory()
     except Exception as exc:
         conc_errors["server"] = repr(exc)
         health_after = {}
     finally:
         _stop_server(proc, log_fh)
+    gpu_memory["after"] = _nvidia_smi_memory()
 
     session_ids = ["p9-conc-%s-c%d" % (ts, i) for i in range(clients)]
     sessions = _analyze_sessions(session_root, session_ids, turns)
@@ -289,13 +326,13 @@ def run_gate(args: argparse.Namespace) -> dict[str, Any]:
         ("no_transport_lost", int(conc_metrics.get("transport_lost", -1)) == 0),
         ("no_rejections_in_normal_run", int(conc_metrics.get("sessions_rejected", -1)) == 0),
     ]
-    monitoring = _monitoring_checks(conc_metrics, health_after if health_after else health, clients)
+    monitoring = _monitoring_checks(conc_metrics, health_after if health_after else health, clients, llm=llm_mode)
 
     # ---- 超限保护（--max-active-sessions 1，2 个并发会话）----
     port2 = free_port()
     log_path2 = session_root / ("server-p9-overload-%s.log" % ts)
     proc2, log_fh2, _ = _start_server(
-        port2, session_root, log_path2, extra_args=["--max-active-sessions", "1"]
+        port2, session_root, log_path2, args, extra_args=["--max-active-sessions", "1"]
     )
     overload: dict[str, Any] = {
         "first_session_completed": False,
@@ -410,6 +447,15 @@ def run_gate(args: argparse.Namespace) -> dict[str, Any]:
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "clients": clients,
         "turns": turns,
+        "llm_config": {
+            "mode": llm_mode,
+            "model": args.llm_model if llm_mode != "stub" else "",
+            "device": args.llm_device if llm_mode != "stub" else "",
+            "dtype": args.llm_dtype if llm_mode != "stub" else "",
+            "adapter": getattr(args, "llm_adapter", "") if llm_mode != "stub" else "",
+            "max_new_tokens": args.llm_max_new_tokens if llm_mode != "stub" else None,
+        },
+        "gpu_memory": gpu_memory,
         "auto_pass": bool(auto_pass),
         "concurrency": {
             "ok": concurrency_pass,
@@ -433,24 +479,39 @@ def run_gate(args: argparse.Namespace) -> dict[str, Any]:
             "checks": privacy.get("checks", []),
             "all_pass": privacy_pass,
         },
-        "latency_stub_baseline": agg,
+        "latency": agg,
         "blockers": BLOCKERS,
         "voice_mvp_exit": "阻塞（不宣称通过；需完成阻塞项）",
-        "limitations": LIMITATIONS,
+        "limitations": (
+            list(LIMITATIONS)
+            if llm_mode == "stub"
+            else [
+                "本报告为**真实本地 Transformers LLM（%s）+ stub VAD/ASR + 浏览器 TTS 协议**的并发自动测量；"
+                "仍不是真实设备或正式门禁（真实设备播放/打断/AEC、网络抖动仍待）。" % llm_mode,
+                *LIMITATIONS,
+            ]
+        ),
         "elapsed_s": round(time.monotonic() - started, 1),
     }
     return metrics
 
 
 def render_report(metrics: dict[str, Any]) -> str:
-    lines = ["# P9 产品化门禁报告（P9.0 本地自动部分）", ""]
+    llm_cfg = metrics.get("llm_config") or {}
+    llm_mode = str(llm_cfg.get("mode") or "stub")
+    title_kind = "P9.0 本地自动部分" if llm_mode == "stub" else (
+        "真实本地 LLM（%s）并发自动；非正式门禁" % llm_mode)
+    scope = "stub VAD/ASR/LLM + 浏览器 TTS 协议" if llm_mode == "stub" else (
+        "真实本地 Transformers LLM（model=%s device=%s dtype=%s）+ stub VAD/ASR + 浏览器 TTS 协议" % (
+            llm_cfg.get("model") or "-", llm_cfg.get("device") or "-", llm_cfg.get("dtype") or "-"))
+    lines = ["# P9 产品化门禁报告（%s）" % title_kind, ""]
     lines.append("> 生成：%s；**自动部分：%s**；**语音 MVP 退出判定：%s**" % (
         metrics.get("created_at"),
         "通过" if metrics.get("auto_pass") else "未通过",
         metrics.get("voice_mvp_exit", "-")))
-    lines.append("> 配置：clients=%d（并发会话）、turns=%d、stub VAD/ASR/LLM + 浏览器 TTS 协议、"
+    lines.append("> 配置：clients=%d（并发会话）、turns=%d、%s、"
                  "本地回环网络；耗时 %.1fs。" % (
-                     int(metrics.get("clients", 0)), int(metrics.get("turns", 0)),
+                     int(metrics.get("clients", 0)), int(metrics.get("turns", 0)), scope,
                      float(metrics.get("elapsed_s", 0.0))))
     lines.append("")
     lines.append("## 限制（务必阅读）")
@@ -504,6 +565,14 @@ def render_report(metrics: dict[str, Any]) -> str:
     lines.append(json.dumps(mon, ensure_ascii=False, indent=2))
     lines.append("```")
     lines.append("")
+    gpu_mem = metrics.get("gpu_memory") or {}
+    if any(gpu_mem.get(k) for k in ("before", "with_llm", "after")):
+        lines.append("## GPU 显存采样（nvidia-smi；仅参考）")
+        lines.append("")
+        lines.append("```json")
+        lines.append(json.dumps(gpu_mem, ensure_ascii=False, indent=2))
+        lines.append("```")
+        lines.append("")
     lines.append("## 隐私/安全审核")
     lines.append("")
     lines.append("| 检查 | 判定 | 说明 |")
@@ -514,9 +583,10 @@ def render_report(metrics: dict[str, Any]) -> str:
             status = "信息项"
         lines.append("| %s | %s | %s |" % (c.get("name"), status, c.get("info", "")))
     lines.append("")
-    lines.append("## 延迟拆账（stub/CPU 基线，非真实设备/4B 门禁）")
+    lines.append("## 延迟拆账（%s；非真实设备/正式门禁）" % (
+        "stub/CPU 基线" if llm_mode == "stub" else "真实本地 LLM 自动基线"))
     lines.append("")
-    rows = metrics.get("latency_stub_baseline", {}).get("metrics", {})
+    rows = (metrics.get("latency") or {}).get("metrics", {})
     if rows:
         lines.append("| 指标 | n | p50 | p95 | max |")
         lines.append("|---|---|---|---|---|")
@@ -551,6 +621,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--metrics", default=None)
     ap.add_argument("--report", default=None)
     ap.add_argument("--timeout", type=float, default=120.0)
+    ap.add_argument("--llm", choices=["stub", "transformers"], default="stub",
+                    help="LLM 适配器：stub（默认，CPU）或 transformers（真实本地模型；需 4090 + 模型目录）")
+    ap.add_argument("--llm-model", default=str(ROOT / ".cache" / "models" / "Qwen3-4B-Instruct-2507"))
+    ap.add_argument("--llm-device", default="cuda")
+    ap.add_argument("--llm-dtype", default="bfloat16")
+    ap.add_argument("--llm-adapter", default="", help="可选 LoRA adapter 路径（仅 transformers）")
+    ap.add_argument("--llm-max-new-tokens", type=int, default=64)
     args = ap.parse_args(argv)
     metrics = run_gate(args)
     text = render_report(metrics)

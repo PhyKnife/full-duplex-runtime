@@ -197,7 +197,7 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 隐私/安全：`audit/privacy_check.py`（只读、不输出凭据值）6 项检查全部通过（无音频/模型二进制入库、无 `.cache`/时间轴入库、无凭据值、默认仅本机、在线语音路径无外部云 API、人工验收记录为信息项）；灰度/回滚见 `docs/P9.md` §4 与 `docs/ROLLBACK.md` P9 行。
 - 结果（`bash scripts/run_p9_gate.sh`，并发 4×2 轮，约 5s）：**自动部分通过**——并发会话/超限保护/监控/隐私全过（4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`sessions_started=closed=4`；`--max-active-sessions 1` 时第 2 会话被拒、第 1 个正常完成）；延迟拆账 stub 基线 TTFT p95 ≈123ms（122–125ms）、接话延迟 p95 ≈431ms（430–438ms）（stub 时序小幅波动，非真实设备/4B 门禁）。报告 `reports/p9_gate_report.md` / `.json`、`reports/p9_privacy_security_audit.md` / `.json`。
 - 单测：新增 `tests/test_p9_gate.py`（8）；全仓 **164 项**通过。
-- **语音 MVP 退出判定：阻塞，不宣称通过**。阻塞：P7.1 人工/设备验收、P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、4090 真实 4B 并发/性能与 P5 LoRA 服务端 smoke、公网部署/隐私合规人工评审。
+- **语音 MVP 退出判定：阻塞，不宣称通过**。阻塞：P7.1 人工/设备验收、P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、4090 真实 4B 并发/性能自动门禁（脚本已备待运行）、公网部署/隐私合规人工评审。**P5 LoRA 服务端 smoke 已于 2027-01-01 在 4090 通过。**
 - 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`（用户本地填写中）。
 
 ### 下一次新会话开场指令（真实设备验收 / 4090 补测 / 下一步推进，可直接粘贴）
@@ -206,7 +206,7 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 先读 AGENTS.md、docs/PLAN.md、docs/P7.md、docs/P8.md、docs/P9.md、docs/TIMELINE_RESUME.md、reports/p8_gate_report.md、reports/p9_gate_report.md、reports/p9_privacy_security_audit.md、reports/p7_audio_report.md §13/§14、docs/P7_1_MANUAL_ACCEPTANCE.md。
 旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入状态。
 P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8.0、P9.0（本地自动部分）均已完成；全仓 164 项单测通过。
-下一步按用户方便程度选择：① P7.1/P8 真实设备人工验收（桌面 Chrome 麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）→ P7.2 真实设备正式门禁（需人工/设备，不得用自动/stub 数字替代）；② 用户租用 4090 后做可选补测（P7_RUNS=10 扩样本、服务端 --llm-adapter 4B+P5 LoRA smoke、真实 4B 并发/性能）；③ 继续打磨可本地自动化的产品化/文档项。
+下一步按用户方便程度选择：① P7.1/P8 真实设备人工验收（桌面 Chrome 麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）→ P7.2 真实设备正式门禁（需人工/设备，不得用自动/stub 数字替代）；② 用户租用 4090 后跑 `bash scripts/run_p8_p9_gpu_auto.sh`（真实 4B 的 P8 模拟用户门禁 + P9 并发/超限/监控自动补测）；③ 继续打磨可本地自动化的产品化/文档项。
 严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可、不把模型/录音/.cache 入库）；依赖装 .cache/vendor；人工验收记录保持用户本地填写状态（不覆盖/不提交）。
 ```
 
@@ -225,3 +225,13 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 修复摘要模板 `%d` 未渲染 bug（`scripts/run_p7_gpu_extra.sh`）并回填 `reports/p7_extra_summary.md` 为“10 份 smoke 报告（10/10 通过）”。
 - 报告：`reports/p7_extra_summary.md`、`p7_extra_smoke_llm_4b_1..10.*`、`p7_extra_latency_4b_report.md/.json`、`p7_extra_smoke_llm_4b_lora.*`、`reports/p7_audio_report.md` §15；docs/PLAN.md §4/§9、docs/P7.md、docs/P7_2_RUNBOOK.md §2.1、README 已同步。
 - 边界不变：仅可选自动补测（stub VAD/ASR + 浏览器 TTS 协议）；**仍不替代 P7.1 人工/设备验收与 P7.2 真实设备正式门禁**；10 会话仅扩样本初值，语义质量与真实设备行为未测；4090 时长/费用待用户记入 `reports/demo_budget.md`；`reports/p7_1_manual_acceptance.md` 仍为用户本地未提交状态。
+
+## 2027-01-02 追加：非人工验收自动补测准备（真实 4B P8/P9 参数化 + 4090 一键脚本）
+
+- 人工验收继续阻塞（不改 `docs/P7_1_MANUAL_ACCEPTANCE.md` 与用户本地 `reports/p7_1_manual_acceptance.md`）；本会话只准备**非人工验收**部分。
+- `tools/p8_sim_user.py`：新增 `--llm transformers` 及 `--llm-model/--llm-device/--llm-dtype/--llm-adapter/--llm-max-new-tokens`；4B 模式下 sim_bargein/sim_backchannel 用长提示（“请详细介绍一下杭州，至少说十句话。”）保证生成长度覆盖打断/附和窗口；报告/指标记录 `llm_config` 并自动标注“真实本地 LLM + stub VAD/ASR，自动非正式门禁”；缺模型目录时启动前报错退出。
+- `tools/p9_product_gate.py`：同样支持 `--llm transformers` 真实 4B 并发/超限/监控门禁；监控配置回显按所选 LLM 校验；新增 `nvidia-smi` 显存采样 `gpu_memory`（不可用则为 null）；报告与指标含 `llm_config`/动态限制；阻塞项更新（P5 LoRA 服务端 smoke 已通过）。
+- 新增 `scripts/run_p8_p9_gpu_auto.sh`（4090 一键，无需人工听感）：main 分支保护 + 拉取 + 核心依赖 + CUDA/模型检查 → A 真实 4B P8 模拟用户门禁（`reports/p8_gate_4b_report.md/.json`）→ B 真实 4B P9 并发/超限/监控门禁（`reports/p9_gate_4b_report.md/.json`）→ `push_results.sh`；支持 `P8_GPU_RUNS/P8_GPU_TURNS/P9_GPU_CLIENTS/P9_GPU_TURNS/P8_P9_LLM_MAX_NEW_TOKENS/P8_P9_SKIP_*/P8_P9_PUSH/P7_LLM_MODEL/P7_LLM_ADAPTER`。
+- 文档：`docs/P8.md` §4.1.1、`docs/P9.md`（§5/§6/§7/§8 与阻塞项）、`docs/P7_2_RUNBOOK.md` §2.2、`docs/HANDOFF.md` 云主机指令、README、`docs/PLAN.md` §9 已更新。
+- 验证：本机 stub 回归通过（临时输出，不覆盖已入库 stub 报告）、新增参数化单测、`bash -n`/内嵌 Python 编译检查通过、全仓单测通过；**4090 上尚未运行**，需用户租卡后执行 `bash scripts/run_p8_p9_gpu_auto.sh`。
+- 边界：即使 4B 自动门禁通过，也只是真实 LLM 下的自动协议结果（stub VAD/ASR + 浏览器 TTS 协议），**不替代**真实设备人工验收与 P7.2 正式门禁。

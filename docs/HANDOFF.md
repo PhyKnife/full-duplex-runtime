@@ -57,6 +57,20 @@
 跑完打印 reports/p7_extra_summary.md；提醒用户把 4090 时长记入 reports/demo_budget.md 并停实例；遇到阻塞先报告错误与你的判断，不要空转。
 ```
 
+## P8/P9 真实 4B 自动补测指令（4090，无需人工听感/设备，可直接粘贴）
+
+```
+你是运行在租用 4090 主机上的开发 agent，工作目录是 /root/full-duplex-runtime。
+先读 AGENTS.md、docs/P7_2_RUNBOOK.md §2.2、docs/P8.md §4.1.1、docs/P9.md、reports/p7_audio_report.md §15、docs/TIMELINE_RESUME.md。
+当前状态：P0–P9 本地自动部分、4090 自动测量/扩样本/语义对照/LoRA smoke 均已完成；P7.1 人工验收由用户另行进行（不要改它的记录/步骤）。
+现在只做 P8/P9 真实 4B 自动补测（无需人工听感；仍不是真实设备正式门禁，不要声明语音 MVP 门禁通过）：
+  cd /root/full-duplex-runtime && git pull --rebase --autostash origin main
+  bash scripts/run_p8_p9_gpu_auto.sh
+脚本会：检查 CUDA/4B 模型 → A 真实 4B P8 模拟用户门禁（reports/p8_gate_4b_*）→ B 真实 4B P9 并发/超限/监控门禁（reports/p9_gate_4b_*）→ push_results.sh。
+若依赖/库 API 报错，先定位并最小修复再重试；不要把模型、adapter、录音、.cache 或任何 API key 写进仓库；不要重跑 P0/P5/P6。
+跑完打印 reports/p8_gate_4b_report.md、reports/p9_gate_4b_report.md 摘要；提醒用户把 4090 时长记入 reports/demo_budget.md 并停实例；遇到阻塞先报告错误与你的判断，不要空转。
+```
+
 ## 在云主机启动 DSH（若尚未装）
 
 ```bash

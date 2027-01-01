@@ -73,35 +73,48 @@ LIMITATIONS = [
 # --------------------------------------------------------------------------- #
 # 服务端与客户端
 # --------------------------------------------------------------------------- #
-def server_args(scenario: str, port: int, session_dir: Path) -> list[str]:
+def server_args(scenario: str, port: int, session_dir: Path, args: argparse.Namespace | None = None) -> list[str]:
+    llm_mode = str(getattr(args, "llm", "stub") if args is not None else "stub")
     cmd = [
         sys.executable, "-m", "runtime.audio.server",
         "--host", "127.0.0.1", "--port", str(port),
         "--session-dir", str(session_dir),
-        "--llm", "stub", "--asr", "stub", "--vad", "stub", "--tts", "browser",
+        "--llm", llm_mode, "--asr", "stub", "--vad", "stub", "--tts", "browser",
         "--policy", "rule",
     ]
-    if scenario == "sim_latency":
+    if llm_mode != "stub":
         cmd += [
-            "--mode", "ptt",
-            "--stub-asr-phrase", "你好，请介绍一下你自己。",
-            "--llm-reply", "好的，我听到了。",
-            "--llm-chunk-delay-ms", "10", "--llm-chunk-chars", "2",
+            "--llm-model", str(getattr(args, "llm_model", "")),
+            "--llm-device", str(getattr(args, "llm_device", "cuda")),
+            "--llm-dtype", str(getattr(args, "llm_dtype", "bfloat16")),
+            "--llm-adapter", str(getattr(args, "llm_adapter", "") or ""),
+            "--llm-max-new-tokens", str(int(getattr(args, "llm_max_new_tokens", 128))),
         ]
+    long_prompt = "请详细介绍一下杭州，至少说十句话。"
+    if scenario == "sim_latency":
+        cmd += ["--mode", "ptt", "--stub-asr-phrase", "你好，请介绍一下你自己。"]
+        if llm_mode == "stub":
+            cmd += [
+                "--llm-reply", "好的，我听到了。",
+                "--llm-chunk-delay-ms", "10", "--llm-chunk-chars", "2",
+            ]
     elif scenario in ("sim_bargein", "sim_backchannel"):
         cmd += ["--mode", "duplex", "--aec-check"]
+        first_phrase = long_prompt if llm_mode != "stub" else "你好，请介绍一下你自己。"
         if scenario == "sim_bargein":
-            cmd += [
-                "--stub-asr-phrases", "你好，请介绍一下你自己。|等等，先停一下，我需要补充一下。",
-                "--llm-reply", "好的，我马上帮你查看明天的安排。这是一段很长的回复，用来测试持续说话让出以及取消路径的完整性。",
-                "--llm-chunk-delay-ms", "40", "--llm-chunk-chars", "1",
-            ]
+            cmd += ["--stub-asr-phrases", first_phrase + "|等等，先停一下，我需要补充一下。"]
+            if llm_mode == "stub":
+                cmd += [
+                    "--llm-reply", "好的，我马上帮你查看明天的安排。这是一段很长的回复，用来测试持续说话让出以及取消路径的完整性。",
+                    "--llm-chunk-delay-ms", "40", "--llm-chunk-chars", "1",
+                ]
         else:
-            cmd += [
-                "--stub-asr-phrases", "你好，请介绍一下你自己。|嗯嗯",
-                "--llm-reply", "好的，我马上帮你查看明天的安排。这是一段很长的回复，用来测试附和场景下代理是否继续说完。",
-                "--llm-chunk-delay-ms", "60", "--llm-chunk-chars", "1",
-            ]
+            cmd += ["--stub-asr-phrases", first_phrase + "|嗯嗯"]
+            if llm_mode == "stub":
+                cmd += [
+                    "--llm-reply", "好的，我马上帮你查看明天的安排。这是一段很长的回复，用来测试附和场景下代理是否继续说完。",
+                    "--llm-chunk-delay-ms", "60", "--llm-chunk-chars", "1",
+                ]
     return cmd
 
 
@@ -323,7 +336,7 @@ def run_scenario(scenario: str, args: argparse.Namespace, ts: str, expected_ids:
     env.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
     log_fh = open(log_path, "w", encoding="utf-8")
     proc = subprocess.Popen(
-        server_args(scenario, port, root), cwd=str(ROOT), env=env,
+        server_args(scenario, port, root, args), cwd=str(ROOT), env=env,
         stdout=log_fh, stderr=subprocess.STDOUT, start_new_session=True,
     )
     health: dict[str, Any] = {}
@@ -644,10 +657,16 @@ def compute_scenario_checks(sessions: list[dict[str, Any]], runs: int, turns: in
 
 
 def render_report(metrics: dict[str, Any]) -> str:
-    lines = ["# P8 模拟用户门禁报告（CPU/stub）", ""]
-    lines.append("> 生成：%s；范围：模拟用户脚本 `tools/p8_sim_user.py`（stub VAD/ASR/LLM + 浏览器 TTS 协议）；"
+    llm_cfg = metrics.get("llm_config") or {}
+    llm_mode = str(llm_cfg.get("mode") or "stub")
+    title_kind = "CPU/stub" if llm_mode == "stub" else "真实本地 LLM（%s）+ stub VAD/ASR；自动，非正式门禁" % llm_mode
+    scope = "stub VAD/ASR/LLM + 浏览器 TTS 协议" if llm_mode == "stub" else (
+        "真实本地 Transformers LLM（model=%s device=%s dtype=%s）+ stub VAD/ASR + 浏览器 TTS 协议" % (
+            llm_cfg.get("model") or "-", llm_cfg.get("device") or "-", llm_cfg.get("dtype") or "-"))
+    lines = ["# P8 模拟用户门禁报告（%s）" % title_kind, ""]
+    lines.append("> 生成：%s；范围：模拟用户脚本 `tools/p8_sim_user.py`（%s）；"
                  "场景：%s；每场景会话数 r=%d，sim_latency 每会话轮数 turns=%d。" % (
-                     metrics.get("created_at"), " / ".join(SCENARIOS), int(metrics.get("runs", 0)),
+                     metrics.get("created_at"), scope, " / ".join(SCENARIOS), int(metrics.get("runs", 0)),
                      int(metrics.get("turns_per_session", 0))))
     lines.append("> **总体：%s**" % ("通过" if metrics.get("all_pass") else "未通过"))
     lines.append("")
@@ -720,14 +739,28 @@ def render_report(metrics: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="P8 模拟用户门禁（CPU/stub）")
+    ap = argparse.ArgumentParser(description="P8 模拟用户门禁（CPU/stub，或 4090 真实 4B 自动）")
     ap.add_argument("--runs", type=int, default=3, help="每个场景的独立会话数（默认 3）")
     ap.add_argument("--turns", type=int, default=3, help="sim_latency 每会话轮数（默认 3）")
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
     ap.add_argument("--metrics", default=None)
     ap.add_argument("--report", default=None)
     ap.add_argument("--timeout", type=float, default=120.0)
+    ap.add_argument("--llm", choices=["stub", "transformers"], default="stub",
+                    help="LLM 适配器：stub（默认，CPU）或 transformers（真实本地模型；需 4090 + 模型目录）")
+    ap.add_argument("--llm-model", default=str(ROOT / ".cache" / "models" / "Qwen3-4B-Instruct-2507"))
+    ap.add_argument("--llm-device", default="cuda")
+    ap.add_argument("--llm-dtype", default="bfloat16")
+    ap.add_argument("--llm-adapter", default="", help="可选 LoRA adapter 路径（仅 transformers）")
+    ap.add_argument("--llm-max-new-tokens", type=int, default=128)
     args = ap.parse_args(argv)
+    if args.llm != "stub":
+        if not (Path(args.llm_model) / "config.json").exists():
+            print("缺少本地模型目录: %s（需 --llm-model 指向含 config.json 的模型目录）" % args.llm_model, file=sys.stderr)
+            return 2
+        if args.llm_adapter and not Path(args.llm_adapter).exists():
+            print("缺少 LoRA adapter: %s" % args.llm_adapter, file=sys.stderr)
+            return 2
     args.run_index = 0
     started = time_monotonic()
     ts = time.strftime("%Y%m%d-%H%M%S")
@@ -758,11 +791,26 @@ def main(argv: list[str] | None = None) -> int:
         }
         for s in sessions if s.get("valid")
     ])
+    limitations = list(LIMITATIONS)
+    if args.llm != "stub":
+        limitations.insert(
+            0,
+            "本报告为**真实本地 Transformers LLM（%s）+ stub VAD/ASR + 浏览器 TTS 协议**的自动模拟；"
+            "仍不是真实设备门禁，也不替代 P7.2 真实设备正式门禁。" % args.llm,
+        )
     metrics = {
         "suite": "p8-sim-gate-v0.1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "runs": int(args.runs),
         "turns_per_session": int(args.turns),
+        "llm_config": {
+            "mode": args.llm,
+            "model": args.llm_model if args.llm != "stub" else "",
+            "device": args.llm_device if args.llm != "stub" else "",
+            "dtype": args.llm_dtype if args.llm != "stub" else "",
+            "adapter": args.llm_adapter if args.llm != "stub" else "",
+            "max_new_tokens": args.llm_max_new_tokens if args.llm != "stub" else None,
+        },
         "thresholds": THRESHOLDS,
         "bargein_min_user_ms": BARGEIN_MIN_USER_MS,
         "gates": gates,
@@ -771,7 +819,7 @@ def main(argv: list[str] | None = None) -> int:
         "sessions": sessions,
         "aggregate": agg,
         "server_health": health,
-        "limitations": LIMITATIONS,
+        "limitations": limitations,
         "elapsed_s": round(time_monotonic() - started, 1),
     }
     text = render_report(metrics)

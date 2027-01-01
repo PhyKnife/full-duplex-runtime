@@ -100,6 +100,19 @@ class TestMonitoringChecks(unittest.TestCase):
         self.assertFalse(checks["metrics_fields_present"])
         self.assertFalse(checks["metrics_sessions_started"])
 
+    def test_config_echo_follows_selected_llm(self):
+        health = {"ok": True, "active_sessions": 0, "max_active_sessions": 0, "sessions_started": 4}
+        metrics = self._metrics()
+        metrics["llm"] = "transformers"
+        checks = dict(_monitoring_checks(metrics, health, clients=4, llm="transformers"))
+        self.assertTrue(checks["metrics_config_echo"])
+        checks_wrong = dict(_monitoring_checks(metrics, health, clients=4, llm="stub"))
+        self.assertFalse(checks_wrong["metrics_config_echo"])
+        # stub 指标 + transformers 期望也不应通过
+        stub_metrics = self._metrics()
+        checks_cross = dict(_monitoring_checks(stub_metrics, health, clients=4, llm="transformers"))
+        self.assertFalse(checks_cross["metrics_config_echo"])
+
 
 if __name__ == "__main__":
     unittest.main()

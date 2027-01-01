@@ -102,6 +102,25 @@ bash scripts/run_p7_gpu_extra.sh
   跑完把 4090 时长记入 `reports/demo_budget.md` 并停实例。本脚本在本机（无 GPU）只做了语法检查，**未在 4090 上验证**。
 - **2027-01-01 实测（4090，批次 20270101-234843）**：A 扩样本 10 会话 × 2 轮全部通过（TTFT p50 70.5 / p95 75.0ms，n=20；首轮 72/75.5，热 62/70；首音频 p50 652.5 / p95 660.3ms；启动 load p50 6766ms + warmup p50 449ms 不计 TTFT）；B 服务端 `--llm-adapter` 4B+P5 LoRA smoke 通过（adapter `e09edc0a…`，2 轮 14 token，8/8 检查，load 7099.3ms + warmup 509.6ms）。结果见 `reports/p7_extra_summary.md`、`reports/p7_audio_report.md` §15；仍**不替代**真实设备门禁。
 
+### 2.2 非人工验收自动补测：真实 4B 下的 P8 模拟用户门禁 + P9 并发/超限/监控
+
+```bash
+cd /root/full-duplex-runtime
+bash scripts/run_p8_p9_gpu_auto.sh
+```
+
+- 作用：确保在 `main` 分支并拉取、安装 P7 核心依赖（`P7_DEPS=minimal`）、检查 CUDA 与 4B 模型；然后
+  **A** 用真实 4B 跑 P8 模拟用户门禁（`tools/p8_sim_user.py --llm transformers ...`：sim_latency/sim_bargein/sim_backchannel，
+  VAD/ASR 仍 stub、浏览器 TTS 协议、模拟客户端瞬时停播）→ `reports/p8_gate_4b_report.md` / `.json`；
+  **B** 用真实 4B 跑 P9 并发/超限/监控门禁（`tools/p9_product_gate.py --llm transformers ...`：4 会话并发 × 2 轮、
+  `--max-active-sessions 1` 拒绝、`/metrics`、GPU 显存采样）→ `reports/p9_gate_4b_report.md` / `.json`；
+  **C** `push_results.sh` 推送 reports。
+- 可选环境变量：`P8_GPU_RUNS=3`、`P8_GPU_TURNS=2`、`P9_GPU_CLIENTS=4`、`P9_GPU_TURNS=2`、
+  `P8_P9_LLM_MAX_NEW_TOKENS=160`、`P8_P9_TIMEOUT=240`、`P8_P9_SKIP_P8=1`、`P8_P9_SKIP_P9=1`、`P8_P9_PUSH=0`、
+  `P7_LLM_MODEL=...`、`P7_LLM_ADAPTER=...`（可选 P5 LoRA；默认基座 4B）。
+- 边界：**无需人工听感/设备**，但仍是自动协议（stub VAD/ASR + 浏览器 TTS 协议），**不替代** P7.1 人工/设备验收与
+  P7.2 真实设备正式门禁；脚本未在本机（无 GPU）运行，本机只做了 stub 回归与语法检查。跑完记 `reports/demo_budget.md` 并停实例。
+
 ## 3. 延迟拆账（P7.2）
 
 基线（本机已生成，CPU/stub）：
