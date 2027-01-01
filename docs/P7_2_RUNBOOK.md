@@ -59,8 +59,13 @@ export PYTHONPATH="$PWD/.cache/vendor:$PWD${PYTHONPATH:+:$PYTHONPATH}"
 python3 tools/p7_smoke.py --scenario llm_local \
   --llm-model /root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507 \
   --llm-device cuda --llm-dtype bfloat16 --llm-max-new-tokens 64 \
+  --llm-turns 2 \
   --metrics reports/p7_smoke_llm_4b.json --report reports/p7_smoke_llm_4b.md
 ```
+
+> 4B 延迟测量用 `--llm-turns 2`（`run_p7_4b_measure.sh` 默认 `P7_LLM_TURNS=2`）：
+> 同会话第 1 轮包含 4B 模型首次加载，第 2 轮是模型已加载后的热 TTFT。
+> 延迟报告的 `ttft_ms_after_first_turn_ms` 是热 TTFT；冷启动加载时间 ≈ 第 1 轮 TTFT − 同会话热 TTFT，P7.2 报告必须分开写。
 
 或在 4090 上跑 `N=3` 次并自动汇总（脚本只在主机执行；本机未在 GPU 上验证，命令都复用已测组件）：
 
@@ -92,6 +97,7 @@ python3 tools/p7_latency_report.py \
 口径说明（详见报告表头）：
 
 - `ttft_ms` = `agent_turn_start → 首 llm_token`（4B 才是有意义的数字；stub 只验协议）。
+- `ttft_ms_after_first_turn_ms` = 同会话第 2 轮起的热 TTFT；4B 冷启动另计（首轮 TTFT 含模型加载）。
 - `first_tts_chunk_ms` / `tts_total_ms` = 服务端 Piper 合成（本机 CPU 可先看；4090 上复测）。
 - `first_audio_after_speech_end_event_ms` = 真实声学说完 → 客户端 playback started（服务端观测）；真机首音频延迟需结合客户端实际播放时间与人工记录。
 - `bargein_after_speech_start_*` / `playback_stop_after_speech_start_detect_ms` 仅在 `bargein.user_speaking=true` 时统计（按钮停止不计入打断响应）。

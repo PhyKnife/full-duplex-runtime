@@ -41,6 +41,7 @@ METRIC_DESCRIPTIONS: dict[str, str] = {
     "speech_end_to_speak_decision_detect_ms": "VAD speech_end 检测 → speak 决策",
     "decision_to_turn_start_ms": "speak 决策 → agent_turn_start",
     "ttft_ms": "agent_turn_start → 首 llm_token",
+    "ttft_ms_after_first_turn_ms": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）",
     "first_tts_text_ms": "agent_turn_start → 首 tts_text",
     "first_tts_chunk_ms": "agent_turn_start → 首服务端 TTS chunk（含合成/重采样）",
     "tts_total_ms": "首 tts_request → 末 tts_done（服务端 TTS 总合成）",
@@ -138,7 +139,7 @@ def analyze_session(path: str | Path) -> dict[str, Any]:
 
     turns = _turns(records)
     session["n_turns"] = len(turns)
-    for turn in turns:
+    for turn_index, turn in enumerate(turns):
         st, end = turn["start"], turn["end"]
         t0 = int(st["t_ms"])
         session["turn_status"][turn["status"]] = session["turn_status"].get(turn["status"], 0) + 1
@@ -167,6 +168,8 @@ def analyze_session(path: str | Path) -> dict[str, Any]:
         if tok is not None:
             tm["ttft_ms"] = int(tok["t_ms"]) - t0
             add("ttft_ms", tm["ttft_ms"])
+            if turn_index >= 1:
+                add("ttft_ms_after_first_turn_ms", tm["ttft_ms"])
         tts_text = _first(records, after=t0, type="tts_text", turn_id=tid)
         if tts_text is not None:
             tm["first_tts_text_ms"] = int(tts_text["t_ms"]) - t0
@@ -311,6 +314,7 @@ def render_report(result: dict[str, Any]) -> str:
     lines.append("- `stub_ptt` / `multi_turn` / `duplex_cancel` 的 LLM/TTS 均为 stub，TTFT/TTS 数值只反映协议与脚本延迟，不代表 4B/Piper 真实性能。")
     lines.append("- `real` 使用 Silero VAD + faster-whisper base(CPU)：`asr_commit_*` 与 `speech_end_to_speak_decision_*` 反映本机 CPU 的 ASR 延迟；GPU 上需用 4B + 模型重测。")
     lines.append("- `llm_local` 使用 `.cache/tiny_qwen3`（随机权重 tiny 模型，仅验证 Transformers 流式适配器/取消/服务端集成；其 TTFT/输出不具语义质量，4B 在 4090 用同一 `llm_local` 场景 + `--llm-device cuda --llm-dtype bfloat16` 复测）。")
+    lines.append("- 4B 测量脚本每个会话跑 2 轮：`ttft_ms` 同时包含第 1 轮（含 4B 模型首次加载）与第 2 轮；**`ttft_ms_after_first_turn_ms` 是模型已加载后的热 TTFT**；模型加载/冷启动时间 = 第 1 轮 TTFT − 同会话热 TTFT，需在 P7.2 报告中单列。")
     lines.append("- `tts_piper` 反映本机 CPU Piper 合成（22.05k→16k 重采样、40ms 分块）；`playback_position` 已验证 0ms 偏差（见对齐报告）。")
     lines.append("- `playback_started`/`first_audio_after_speech_end_event_ms` 的首播时刻由客户端 playback_event 上报；在自动脚本里是立即回执，真实浏览器/扬声器的实际首音频延迟需人工验收时另行测量并在 P7.2 报告中标注。")
     lines.append("- 打断响应（停播）在真实设备上应以客户端播放停止时刻为准；本报告的服务端观测值只作 CPU/协议基线。")

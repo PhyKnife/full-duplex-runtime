@@ -125,6 +125,28 @@ class TestP7Latency(unittest.TestCase):
             self.assertEqual(agg["totals"]["bargein"], 1)
             self.assertEqual(agg["totals"]["guard_yields"], 1)
 
+    def test_warm_ttft_after_first_turn(self):
+        with tempfile.TemporaryDirectory() as td:
+            sid = "smoke-llm_local-20270101-000002"
+            rows = [
+                (0, "session_start", {"session_id": sid, "mode": "ptt", "policy": "rule-fsm-v0.1",
+                                      "vad": "stub", "asr": "stub", "llm": "transformers-tiny", "tts_mode": "browser"}),
+                (100, "decision", {"decision_id": "d1", "action": "speak", "state_before": "ready_to_speak",
+                                   "state_next": "speaking"}),
+                (100, "agent_turn_start", {"turn_id": "s#t1"}),
+                (150, "llm_token", {"turn_id": "s#t1", "token": "a"}),
+                (200, "agent_turn_end", {"turn_id": "s#t1", "status": "completed"}),
+                (300, "decision", {"decision_id": "d2", "action": "speak", "state_before": "ready_to_speak",
+                                   "state_next": "speaking"}),
+                (300, "agent_turn_start", {"turn_id": "s#t2"}),
+                (350, "llm_token", {"turn_id": "s#t2", "token": "b"}),
+                (400, "agent_turn_end", {"turn_id": "s#t2", "status": "completed"}),
+            ]
+            res = analyze_session(_write_session(td, sid, rows))
+            self.assertEqual(res["metrics"]["ttft_ms"], [50.0, 50.0])
+            self.assertEqual(res["metrics"]["ttft_ms_after_first_turn_ms"], [50.0])
+            self.assertEqual(res["n_turns"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -506,38 +506,55 @@ async def run_llm_local(ws: Any, client: WsClient, args: argparse.Namespace) -> 
     stop_ack = asyncio.Event()
     ack_task = asyncio.create_task(_auto_ack_tts(client, stop_ack))
     try:
-        await client.send_audio(tone_frames(320) + silence_frames(240))
-        await client.send_json({"type": "ptt_up"})
-        committed = await client.wait_any(lambda m: m.get("type") == "asr_committed", 20)
-        if committed is None:
-            raise RuntimeError("未收到 asr_committed")
-        decision = await client.wait_any(
-            lambda m: m.get("type") == "decision" and m.get("action") == "speak", 20
-        )
-        if decision is None:
-            raise RuntimeError("未收到 speak 决策")
-        llm_done = await client.wait_any(lambda m: m.get("type") == "llm_done", 180)
-        if llm_done is None:
-            raise RuntimeError("未收到 llm_done（本地 LLM 超时/加载失败）")
-        turn_end = await client.wait_any(lambda m: m.get("type") == "agent_turn_end", 120)
-        if turn_end is None or turn_end.get("status") != "completed":
-            raise RuntimeError("代理回合未正常结束: %r" % (turn_end,))
+        turns = max(1, int(getattr(args, "llm_turns", 1)))
+        turn_results: list[dict[str, Any]] = []
+        first_committed = None
+        first_decision = None
+        last_llm_done = None
+        for i in range(1, turns + 1):
+            await client.send_audio(tone_frames(320) + silence_frames(240))
+            await client.send_json({"type": "ptt_up"})
+            committed = await _wait_count(client, "asr_committed", i, 30)
+            if committed is None:
+                raise RuntimeError("第 %d 轮未收到 asr_committed" % i)
+            decision = await _wait_count(
+                client, "decision", i, 30, action="speak", state_before="ready_to_speak"
+            )
+            if decision is None:
+                raise RuntimeError("第 %d 轮未收到 speak 决策" % i)
+            llm_done = await _wait_count(client, "llm_done", i, 180)
+            if llm_done is None:
+                raise RuntimeError("第 %d 轮未收到 llm_done（本地 LLM 超时/加载失败）" % i)
+            turn_end = await _wait_count(client, "agent_turn_end", i, 120, status="completed")
+            if turn_end is None:
+                raise RuntimeError("第 %d 轮代理回合未正常结束" % i)
+            if i == 1:
+                first_committed = committed
+                first_decision = decision
+            last_llm_done = llm_done
+            turn_results.append({
+                "round": i,
+                "turn_id": turn_end.get("turn_id"),
+                "status": turn_end.get("status"),
+                "llm_done_text": llm_done.get("text"),
+            })
         await client.send_json({"type": "session_end"})
         end = await client.wait_any(lambda m: m.get("type") == "session_end", 10)
         if end is None:
             raise RuntimeError("未收到 session_end")
         tts_texts = [m.get("text") for m in client.messages if m.get("type") == "tts_text"]
         return {
-            "committed_text": committed.get("text"),
+            "committed_text": first_committed.get("text") if first_committed else None,
             "decision": {
-                "decision_id": decision.get("decision_id"),
-                "action": decision.get("action"),
-                "state_before": decision.get("state_before"),
+                "decision_id": first_decision.get("decision_id") if first_decision else None,
+                "action": first_decision.get("action") if first_decision else None,
+                "state_before": first_decision.get("state_before") if first_decision else None,
             },
-            "llm_done_text": llm_done.get("text"),
+            "llm_done_text": last_llm_done.get("text") if last_llm_done else None,
+            "turns": turn_results,
             "n_llm_tokens": sum(1 for m in client.messages if m.get("type") == "llm_token"),
             "tts_texts": tts_texts,
-            "turn_end_status": turn_end.get("status"),
+            "turn_end_status": "completed",
             "log_hash": end.get("log_hash"),
         }
     finally:
@@ -908,6 +925,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llm-device", default="cpu", help="llm_local: auto|cpu|cuda（4090 用 cuda）")
     ap.add_argument("--llm-dtype", default="float32", help="llm_local: auto|float32|bfloat16|float16")
     ap.add_argument("--llm-max-new-tokens", type=int, default=16, help="llm_local 生成上限（tiny 用 16；4B 用 64–128）")
+    ap.add_argument("--llm-turns", type=int, default=1,
+                    help="llm_local 同一会话轮数（4B 测量用 2：第 1 轮含模型加载，第 2 轮为热 TTFT）")
     args = ap.parse_args(argv)
 
     started = time.monotonic()
