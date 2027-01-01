@@ -1,6 +1,6 @@
 {
   "suite": "p6-audit-v0.1",
-  "created_at": "2026-12-31T23:20:56Z",
+  "created_at": "2027-01-01T01:17:45Z",
   "ir_path": "/home/frankli/dsh-workspace/data/derived/interactspeech_val.jsonl",
   "n_episodes": 20,
   "seed": 0,

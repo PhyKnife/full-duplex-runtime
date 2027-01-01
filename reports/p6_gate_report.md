@@ -1,6 +1,6 @@
 # P6 门禁报告（端到端门禁与审计闭环）
 
-> 来源：P1–P5 已入库实测 + P6 审计抽检 + 本地延迟基准；生成时间（UTC）：2026-12-31T23:20:56Z
+> 来源：P1–P5 已入库实测 + P6 审计抽检 + 本地延迟基准；生成时间（UTC）：2027-01-01T01:17:45Z
 > 总体判定：**部分通过**（通过 8 / 部分通过 1 / 待测 1 / 未通过 0）
 
 ## 门禁表（对照 docs/PLAN.md §4）
@@ -12,16 +12,16 @@
 | 安全 | 误打断率 ≤ 1% | 0.0% | 通过 | reports/p4_grpo_metrics.json |
 | 延迟 | TTFT p95 ≤ 300 ms | 67.2 ms | 通过 | reports/p2_streaming_metrics.json |
 | 延迟 | 打断响应 p95 ≤ 200 ms | p50 43.0 ms；p95 未记录 | 部分通过 | reports/p2_streaming_metrics.json（rollback_ttft_ms_p50） |
-| 语义 | 相对 P0 基座 ≥ 0.98× | mmlu 68.8%→69.8%（ratio 1.0148）；gsm8k 92.0%→94.5%（ratio 1.0272） | 通过 | reports/p5_semantic_compare_metrics.json |
+| 语义 | 相对 P0 基座 ≥ 0.98× | mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380） | 通过 | reports/p5_semantic_compare_metrics.json |
 | 训练 | 组内非零奖励方差占比 ≥ 20% | P4 GRPO 25.3%（门禁 通过）；预检 SFT 0.3% | 通过 | reports/p4_grpo_metrics.json / p4_precheck_metrics.json |
-| 统计 | 单次实验 ≥ 20 条；组大小 G ≥ 4 | val 95858 决策点；MMLU 14042；GSM8K 200；P5 数据 200 条；G=8 | 通过 | 各报告 metrics |
-| 工程 | 时机头延迟占比 ≤ 10%（相对 TTFT） | 本地 CPU p50 0.0500 ms / p95 0.1054 ms；占 TTFT p50 0.124% / p95 0.157% | 通过 | 本地基准（featurize+线性头+softmax）；建议 4090 主机复测 |
+| 统计 | 单次实验 ≥ 20 条；组大小 G ≥ 4 | val 95858 决策点；MMLU 14042；GSM8K 200；P5 数据 894 条；G=8 | 通过 | 各报告 metrics |
+| 工程 | 时机头延迟占比 ≤ 10%（相对 TTFT） | 本地 CPU p50 0.0477 ms / p95 0.0787 ms；占 TTFT p50 0.119% / p95 0.117% | 通过 | 本地基准（featurize+线性头+softmax）；建议 4090 主机复测 |
 | 工程 | KV 内存实测 | 未测（P2 未采集显存/KV 字节数） | 待测 | reports/p2_streaming_metrics.json |
 
 ## 时机头本地延迟基准
 
-- n=2000 决策点；featurize+线性头+softmax：p50 0.0500 ms / p95 0.1054 ms（local CPU (WSL2); 建议在 4090 主机复测）
-- 对照 P2（4090）：TTFT p50 40.19 ms / p95 67.24 ms → 占比 p50 0.124% / p95 0.157%
+- n=2000 决策点；featurize+线性头+softmax：p50 0.0477 ms / p95 0.0787 ms（local CPU (WSL2); 建议在 4090 主机复测）
+- 对照 P2（4090）：TTFT p50 40.19 ms / p95 67.24 ms → 占比 p50 0.119% / p95 0.117%
 
 ## P6 退出清单
 
@@ -30,7 +30,7 @@
 | 端到端打断响应 | 部分通过 | 文本级 P2：TTFT p95 67.2 ms、打断回滚首 token p50 43.0 ms；音频端到端待 P7–P9 |
 | 让步延迟 | 待测 | 缺少运行时埋点/音频链路，P7–P9 补测 |
 | 抢话率 | 通过 | 文本回放 FP=0%（val 95,858 决策点）；端到端待 P7 |
-| 语义退化 | 通过 | mmlu 68.8%→69.8%（ratio 1.0148）；gsm8k 92.0%→94.5%（ratio 1.0272）（P5 pilot，扩量后方可下正式结论） |
+| 语义退化 | 通过 | mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380）（P5 pilot，扩量后方可下正式结论） |
 | 灾难性遗忘（对照 P0 基线） | 通过 | P0 基线已记录（MMLU 68.8% / GSM8K 92.0%）；P5 对照通过 |
 | 审计链抽检 | 通过 | p6_audit_metrics all_pass=True（20 个 episode × 3 策略） |
 | 发布门禁清单 | 通过 | 本报告 |

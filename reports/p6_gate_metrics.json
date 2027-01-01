@@ -1,6 +1,6 @@
 {
   "suite": "p6-gate-v0.1",
-  "created_at": "2026-12-31T23:20:56Z",
+  "created_at": "2027-01-01T01:17:45Z",
   "overall_status": "部分通过",
   "gate_counts": {
     "通过": 8,
@@ -52,7 +52,7 @@
       "id": "semantic_vs_p0",
       "dim": "语义",
       "criterion": "相对 P0 基座 ≥ 0.98×",
-      "measured": "mmlu 68.8%→69.8%（ratio 1.0148）；gsm8k 92.0%→94.5%（ratio 1.0272）",
+      "measured": "mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380）",
       "status": "通过",
       "source": "reports/p5_semantic_compare_metrics.json"
     },
@@ -68,7 +68,7 @@
       "id": "statistical_sample_size",
       "dim": "统计",
       "criterion": "单次实验 ≥ 20 条；组大小 G ≥ 4",
-      "measured": "val 95858 决策点；MMLU 14042；GSM8K 200；P5 数据 200 条；G=8",
+      "measured": "val 95858 决策点；MMLU 14042；GSM8K 200；P5 数据 894 条；G=8",
       "status": "通过",
       "source": "各报告 metrics"
     },
@@ -76,7 +76,7 @@
       "id": "engineering_timing_head_latency",
       "dim": "工程",
       "criterion": "时机头延迟占比 ≤ 10%（相对 TTFT）",
-      "measured": "本地 CPU p50 0.0500 ms / p95 0.1054 ms；占 TTFT p50 0.124% / p95 0.157%",
+      "measured": "本地 CPU p50 0.0477 ms / p95 0.0787 ms；占 TTFT p50 0.119% / p95 0.117%",
       "status": "通过",
       "source": "本地基准（featurize+线性头+softmax）；建议 4090 主机复测"
     },
@@ -108,7 +108,7 @@
     {
       "item": "语义退化",
       "status": "通过",
-      "detail": "mmlu 68.8%→69.8%（ratio 1.0148）；gsm8k 92.0%→94.5%（ratio 1.0272）（P5 pilot，扩量后方可下正式结论）"
+      "detail": "mmlu 68.8%→70.0%（ratio 1.0179）；gsm8k 92.0%→95.5%（ratio 1.0380）（P5 pilot，扩量后方可下正式结论）"
     },
     {
       "item": "灾难性遗忘（对照 P0 基线）",
@@ -133,9 +133,9 @@
   ],
   "timing_head_benchmark": {
     "n_decisions": 2000,
-    "latency_ms_p50": 0.05002,
-    "latency_ms_p95": 0.10544734999999998,
-    "latency_ms_mean": 0.060713253500000335,
+    "latency_ms_p50": 0.047747,
+    "latency_ms_p95": 0.07869505,
+    "latency_ms_mean": 0.05174609250000006,
     "platform": "local CPU (WSL2); 建议在 4090 主机复测",
     "weights": "/home/frankli/dsh-workspace/runtime/timing_head/weights_v0.1.json",
     "states": {
@@ -145,8 +145,8 @@
     },
     "ttft_ms_p50": 40.18842428922653,
     "ttft_ms_p95": 67.2399239614608,
-    "ratio_vs_ttft_p50": 0.0012446370039297374,
-    "ratio_vs_ttft_p95": 0.0015682253010940066
+    "ratio_vs_ttft_p50": 0.001188078429160999,
+    "ratio_vs_ttft_p95": 0.001170361971930617
   },
   "sources": {
     "timing": "reports/p4_grpo_metrics.json",

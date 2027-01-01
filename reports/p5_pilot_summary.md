@@ -1,13 +1,13 @@
-# P5 多教师蒸馏 pilot 汇总
+# P5 多教师蒸馏汇总
 
 > 流程：域路由 → 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。
-> pilot 只验证链路；200 条样本不足以对外声称“语义提升”。
+> 当前数据规模：894 条 {"dialogue": 300, "knowledge": 295, "math": 299}；语义门禁通过，但尚无 held-out 语料与对话域语义评判，暂不对外声称“显著语义提升”。
 
 ## 兼容性诊断与动态加权
 
-- 教师：DeepSeek=DeepSeek-V4.1-Flash-1017-Event；Qwen=qwen3.8-max；prompts=900；dataset=894
+- 教师：deepseek 槽=DeepSeek-V4.1-Flash-1017-Event @ https://api.scnet.cn/api/llm/v1；qwen 槽=qwen3.8-max @ https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1；prompts=900；dataset=894
 
-| 域 | n | 一致率 | 冲突率 | 平均相似度 | DS准确率 | Qwen准确率 | 主教师 | 加权 |
+| 域 | n | 一致率 | 冲突率 | 平均相似度 | deepseek(DeepSeek-V4.1-Flash-1017-Event)准确率 | qwen(qwen3.8-max)准确率 | 主教师 | 加权 |
 |---|---|---|---|---|---|---|---|---|
 | dialogue | 300 | 0.121 | 0.879 | 0.206 | - | - | deepseek | 切断(单教师) |
 | knowledge | 295 | 0.978 | 0.022 | 0.428 | 0.946 | 0.928 | qwen | 开 |
@@ -37,7 +37,7 @@
 
 ## 限制与回滚
 
-- 200 条 pilot 仅验证链路；正式结论需扩量并预留 held-out。
-- 对话域一致性是字符 3-gram 相似度代理，不是事实/语义正确性。
+- 当前 894 条训练数据、无 held-out 语料；P5 正式退出结论需补 held-out（以及更大的样本量）。
+- 对话域一致性仍是字符 3-gram 相似度代理（冲突率一直较高 → 单教师回退），不是事实/语义正确性；需改语义相似度/LLM 裁判后再评。
 - adapter 保存在 `.cache/p5/lora_adapter.pt`（不入库）；基座权重未修改，回滚即不加载 adapter。
 - API key 只在主机环境变量；本报告不含 key。

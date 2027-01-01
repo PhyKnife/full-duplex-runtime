@@ -61,7 +61,7 @@ python3 -m replay.cli show --ir data/seed/episodes.jsonl --episode seed-zh-barge
 
 ## P5 多教师蒸馏（pilot 已完成，待扩量）
 
-离线多教师蒸馏：DeepSeek（对话域）+ Qwen（知识/数学域，token-plan 兼容端点 / `qwen3.8-max`）→ 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。pilot 200 条已跑通：语义门禁通过（MMLU 69.8% vs 68.8%、GSM8K 94.5% vs 92.0%），对话域因教师冲突率 94% 触发单教师回退；正式结论需扩量。设计见 [docs/P5.md](docs/P5.md)，结果见 [reports/p5_pilot_summary.md](reports/p5_pilot_summary.md)。
+离线多教师蒸馏：SCNet DeepSeek-V4.1-Flash-1017-Event（对话域）+ Qwen `qwen3.8-max`（知识/数学域）→ 兼容性诊断 → 动态加权 → 语义 decoder LoRA（加权 CE + KL 锚定基座）→ P0 语义对照。扩量 900 条 prompt → 894 样本：语义门禁通过（MMLU 70.0% vs 68.8%、GSM8K 95.5% vs 92.0%）；对话域因教师冲突率仍高触发单教师回退；仍缺 held-out 与对话域语义评判，暂不声称显著提升。设计见 [docs/P5.md](docs/P5.md)，结果见 [reports/p5_pilot_summary.md](reports/p5_pilot_summary.md)。
 
 ## P6 门禁与审计（本地部分已完成）
 

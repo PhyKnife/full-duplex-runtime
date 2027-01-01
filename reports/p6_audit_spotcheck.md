@@ -2,7 +2,7 @@
 
 > 每条决策核对：事件时间/状态、置信度、动作、延迟预算、版本号；`log_hash` 可复算且两次重放一致（H3）。
 
-- 数据：`/home/frankli/dsh-workspace/data/derived/interactspeech_val.jsonl`；随机抽 20 个 episode（seed=0）；时间（UTC）：2026-12-31T23:20:56Z
+- 数据：`/home/frankli/dsh-workspace/data/derived/interactspeech_val.jsonl`；随机抽 20 个 episode（seed=0）；时间（UTC）：2027-01-01T01:17:45Z
 
 | 策略 | episode | 决策点 | IR 有效 | 重放确定 | hash 可复算 | 字段错误 episode | 判定 |
 |---|---|---|---|---|---|---|---|

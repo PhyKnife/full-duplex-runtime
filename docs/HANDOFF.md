@@ -3,9 +3,9 @@
 > 用途：你人在本地，让租用主机上的 DSH/agent 接手跑脚本。当前状态（截至 2026-12-31）：
 > Demo v0.2、P2 流式/KV 打断、消融复测、P4 前置校验、P4 事件级 GRPO（CPU，无增益，默认保留 SFT 头）均已完成。
 > **P0 基座通用能力基线已完成**（MMLU 68.8% / GSM8K 92.0%）。
-> **P5 多教师蒸馏 pilot 已完成**（2027-01-01）：语义门禁通过（MMLU 69.8% / GSM8K 94.5%），对话域冲突率 0.94 触发单教师回退；adapter 在主机 `.cache/p5/lora_adapter.pt`（不入库）。
-> P6 本地门禁/审计也已完成（审计 20 episode × 3 策略通过；门禁 8 通过/1 部分/1 待测；`bash scripts/run_p6_local.sh`；回滚 SOP `docs/ROLLBACK.md`）。
-> 下一步：P5 扩量（API+GPU）、P6 待补测（打断响应 p95、KV 内存、4090 复测）、P7–P9 语音端到端；等用户决定。
+> **P5 多教师蒸馏已扩量跑通**（2027-01-01）：SCNet DeepSeek-V4.1-Flash-1017-Event + Qwen qwen3.8-max；900 prompt → 894 样本；语义门禁通过（MMLU 70.0% / GSM8K 95.5%），对话域冲突率 0.879 仍触发单教师回退；adapter sha256 42a1d084…（主机 `.cache`，不入库）。
+> P6 本地门禁/审计已完成（审计 20 episode × 3 策略通过；门禁已用扩量 P5 数据重跑：8 通过/1 部分/1 待测；`bash scripts/run_p6_local.sh`；回滚 SOP `docs/ROLLBACK.md`）。
+> 下一步：P5 held-out + 对话域语义评判（P5 正式退出结论）、P6 待补测（打断响应 p95、KV 内存、4090 复测）、P7–P9 语音端到端；等用户决定。
 
 ## 可直接粘贴给云主机 AI 的开场指令
 
