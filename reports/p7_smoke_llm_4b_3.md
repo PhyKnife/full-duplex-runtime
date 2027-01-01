@@ -1,7 +1,7 @@
 # P7.0 冒烟结果（llm_local）
 
-- 判定：**通过**；耗时 9.1s
-- 会话：`smoke-llm_local-20270101-223043-3`；时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223043-3/timeline.jsonl`（50 条记录）
+- 判定：**通过**；耗时 10.1s
+- 会话：`smoke-llm_local-20270101-223410-3`；时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/timeline.jsonl`（93 条记录）
 - 时间轴完整性：通过（ok）
 
 ## 检查项
@@ -19,19 +19,19 @@
 
 ## 接收/记录类型计数
 
-- 服务端→客户端消息类型：`{"agent_turn_end": 1, "agent_turn_start": 1, "asr_committed": 1, "asr_partial": 1, "decision": 12, "hello": 1, "llm_done": 1, "llm_token": 7, "session_end": 1, "session_ready": 1, "tts_text": 1, "vad": 2}`
-- 时间轴记录类型：`{"session_start": 1, "frame": 14, "decision": 12, "vad": 2, "asr_partial": 1, "state_update": 3, "asr_committed": 1, "client_event": 1, "agent_turn_start": 1, "llm_token": 7, "tts_text": 1, "llm_done": 1, "playback_event": 2, "agent_turn_end": 1, "session_close": 1, "session_end": 1}`
+- 服务端→客户端消息类型：`{"agent_turn_end": 2, "agent_turn_start": 2, "asr_committed": 2, "asr_partial": 2, "decision": 20, "hello": 1, "llm_done": 2, "llm_token": 14, "session_end": 1, "session_ready": 1, "tts_text": 2, "vad": 4}`
+- 时间轴记录类型：`{"session_start": 1, "frame": 28, "decision": 20, "vad": 4, "asr_partial": 2, "state_update": 6, "asr_committed": 2, "client_event": 2, "agent_turn_start": 2, "llm_token": 14, "tts_text": 2, "llm_done": 2, "playback_event": 4, "agent_turn_end": 2, "session_close": 1, "session_end": 1}`
 
 ## 时间轴对齐核对
 
-> 时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223043-3/timeline.jsonl`；记录数：50；总体：**通过（含不适用项）**
+> 时间轴：`/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/timeline.jsonl`；记录数：93；总体：**通过（含不适用项）**
 
 | 检查项 | 结果 | 说明 |
 |---|---|---|
 | timeline_integrity | 通过 | ok |
-| vad_asr_end | 通过 | n=1，最大偏差 0ms，阈值 150ms |
-| decision_audio_lag | 通过 | n=1，最大 tick 延迟 42ms，阈值 150ms |
-| playback_order | 通过 | tts_text=1，配到 playback=1，违规=0 |
+| vad_asr_end | 通过 | n=2，最大偏差 0ms，阈值 150ms |
+| decision_audio_lag | 通过 | n=2，最大 tick 延迟 42ms，阈值 150ms |
+| playback_order | 通过 | tts_text=2，配到 playback=2，违规=0 |
 | playback_position | 不适用 | 无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校） |
 
 ## 口径
@@ -48,17 +48,32 @@
 {
   "committed_text": "What is the capital of France?",
   "decision": {
-    "decision_id": "smoke-llm_local-20270101-223043-3-d00005",
+    "decision_id": "smoke-llm_local-20270101-223410-3-d00005",
     "action": "speak",
     "state_before": "ready_to_speak"
   },
   "llm_done_text": "The capital of France is Paris.",
-  "n_llm_tokens": 7,
+  "turns": [
+    {
+      "round": 1,
+      "turn_id": "smoke-llm_local-20270101-223410-3#t1",
+      "status": "completed",
+      "llm_done_text": "The capital of France is Paris."
+    },
+    {
+      "round": 2,
+      "turn_id": "smoke-llm_local-20270101-223410-3#t2",
+      "status": "completed",
+      "llm_done_text": "The capital of France is Paris."
+    }
+  ],
+  "n_llm_tokens": 14,
   "tts_texts": [
+    "The capital of France is Paris.",
     "The capital of France is Paris."
   ],
   "turn_end_status": "completed",
-  "log_hash": "18d6fc4c5763bce0cfddf23d41e52ee9ce320adc1473fc00233675974c48da60",
+  "log_hash": "1c733e8ffe1f241e7a500f44b6fefeaa111b97c38cee002f9b0a0ad110646b50",
   "n_binary_messages": 0
 }
 ```

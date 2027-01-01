@@ -35,66 +35,66 @@
       "ok": true
     }
   ],
-  "session_id": "smoke-llm_local-20270101-223043-3",
-  "session_dir": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223043-3",
-  "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223043-3/timeline.jsonl",
-  "n_records": 50,
+  "session_id": "smoke-llm_local-20270101-223410-3",
+  "session_dir": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3",
+  "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/timeline.jsonl",
+  "n_records": 93,
   "counts": {
     "session_start": 1,
-    "frame": 14,
-    "decision": 12,
-    "vad": 2,
-    "asr_partial": 1,
-    "state_update": 3,
-    "asr_committed": 1,
-    "client_event": 1,
-    "agent_turn_start": 1,
-    "llm_token": 7,
-    "tts_text": 1,
-    "llm_done": 1,
-    "playback_event": 2,
-    "agent_turn_end": 1,
+    "frame": 28,
+    "decision": 20,
+    "vad": 4,
+    "asr_partial": 2,
+    "state_update": 6,
+    "asr_committed": 2,
+    "client_event": 2,
+    "agent_turn_start": 2,
+    "llm_token": 14,
+    "tts_text": 2,
+    "llm_done": 2,
+    "playback_event": 4,
+    "agent_turn_end": 2,
     "session_close": 1,
     "session_end": 1
   },
   "timeline_verified": true,
   "timeline_verify_message": "ok",
   "align": {
-    "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223043-3/timeline.jsonl",
-    "n_records": 50,
+    "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/timeline.jsonl",
+    "n_records": 93,
     "status": "通过（含不适用项）",
     "checks": [
       {
         "name": "timeline_integrity",
         "status": "通过",
         "detail": "ok",
-        "n_decisions": 12,
+        "n_decisions": 20,
         "field_errors": []
       },
       {
         "name": "vad_asr_end",
         "status": "通过",
-        "detail": "n=1，最大偏差 0ms，阈值 150ms",
+        "detail": "n=2，最大偏差 0ms，阈值 150ms",
         "threshold_ms": 150,
-        "n_pairs": 1,
+        "n_pairs": 2,
         "max_deviation_ms": 0.0,
         "violations": []
       },
       {
         "name": "decision_audio_lag",
         "status": "通过",
-        "detail": "n=1，最大 tick 延迟 42ms，阈值 150ms",
+        "detail": "n=2，最大 tick 延迟 42ms，阈值 150ms",
         "threshold_ms": 150,
-        "n_decisions": 1,
+        "n_decisions": 2,
         "max_lag_ms": 42.0,
         "violations": []
       },
       {
         "name": "playback_order",
         "status": "通过",
-        "detail": "tts_text=1，配到 playback=1，违规=0",
-        "n_tts": 1,
-        "n_matched": 1,
+        "detail": "tts_text=2，配到 playback=2，违规=0",
+        "n_tts": 2,
+        "n_matched": 2,
         "violations": []
       },
       {
@@ -113,17 +113,32 @@
   "result": {
     "committed_text": "What is the capital of France?",
     "decision": {
-      "decision_id": "smoke-llm_local-20270101-223043-3-d00005",
+      "decision_id": "smoke-llm_local-20270101-223410-3-d00005",
       "action": "speak",
       "state_before": "ready_to_speak"
     },
     "llm_done_text": "The capital of France is Paris.",
-    "n_llm_tokens": 7,
+    "turns": [
+      {
+        "round": 1,
+        "turn_id": "smoke-llm_local-20270101-223410-3#t1",
+        "status": "completed",
+        "llm_done_text": "The capital of France is Paris."
+      },
+      {
+        "round": 2,
+        "turn_id": "smoke-llm_local-20270101-223410-3#t2",
+        "status": "completed",
+        "llm_done_text": "The capital of France is Paris."
+      }
+    ],
+    "n_llm_tokens": 14,
     "tts_texts": [
+      "The capital of France is Paris.",
       "The capital of France is Paris."
     ],
     "turn_end_status": "completed",
-    "log_hash": "18d6fc4c5763bce0cfddf23d41e52ee9ce320adc1473fc00233675974c48da60",
+    "log_hash": "1c733e8ffe1f241e7a500f44b6fefeaa111b97c38cee002f9b0a0ad110646b50",
     "n_binary_messages": 0
   },
   "received_types": [
@@ -143,6 +158,29 @@
     "decision",
     "decision",
     "decision",
+    "llm_token",
+    "llm_token",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "llm_token",
+    "decision",
+    "llm_token",
+    "llm_token",
+    "tts_text",
+    "llm_done",
+    "decision",
+    "agent_turn_end",
+    "decision",
+    "vad",
+    "asr_partial",
+    "decision",
+    "decision",
+    "decision",
+    "vad",
+    "asr_committed",
+    "decision",
+    "agent_turn_start",
     "decision",
     "llm_token",
     "llm_token",
@@ -158,6 +196,6 @@
     "agent_turn_end",
     "session_end"
   ],
-  "elapsed_s": 9.05,
-  "server_log": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223043-3/server.log"
+  "elapsed_s": 10.06,
+  "server_log": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/server.log"
 }

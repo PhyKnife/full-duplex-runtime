@@ -1,5 +1,5 @@
 {
-  "created_at": "2027-01-01T14:30:53Z",
+  "created_at": "2027-01-01T14:34:20Z",
   "root": "/root/full-duplex-runtime/.cache/p7/sessions",
   "include": "smoke-llm_local-*",
   "latest_per_scenario": false,
@@ -213,13 +213,298 @@
           "turn_duration_ms": 7495
         }
       ]
+    },
+    {
+      "session_id": "smoke-llm_local-20270101-223349-1",
+      "scenario": "smoke-llm_local",
+      "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223349-1/timeline.jsonl",
+      "mode": "ptt",
+      "policy": "rule-fsm-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "transformers-Qwen3-4B-Instruct-2507",
+      "tts_mode": "browser",
+      "n_records": 93,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "6d51e6f6e5c06cd5a7eaaf44e74d51759c87635d3705ffb6b69d6b7e6876856f",
+      "n_decisions": 20,
+      "n_turns": 2,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 2,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 2
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          245.0,
+          246.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0,
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          287.0,
+          287.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          42.0,
+          41.0
+        ],
+        "ttft_ms": [
+          7140.0,
+          57.0
+        ],
+        "first_tts_text_ms": [
+          7448.0,
+          341.0
+        ],
+        "playback_started_ms": [
+          7459.0,
+          346.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          7746.0,
+          633.0
+        ],
+        "turn_duration_ms": [
+          7459.0,
+          347.0
+        ],
+        "ttft_ms_after_first_turn_ms": [
+          57.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-llm_local-20270101-223349-1#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 287,
+          "speech_end_to_speak_decision_detect_ms": 42,
+          "ttft_ms": 7140,
+          "first_tts_text_ms": 7448,
+          "playback_started_ms": 7459,
+          "first_audio_after_speech_end_event_ms": 7746,
+          "turn_duration_ms": 7459
+        },
+        {
+          "turn_id": "smoke-llm_local-20270101-223349-1#t2",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 287,
+          "speech_end_to_speak_decision_detect_ms": 41,
+          "ttft_ms": 57,
+          "first_tts_text_ms": 341,
+          "playback_started_ms": 346,
+          "first_audio_after_speech_end_event_ms": 633,
+          "turn_duration_ms": 347
+        }
+      ]
+    },
+    {
+      "session_id": "smoke-llm_local-20270101-223400-2",
+      "scenario": "smoke-llm_local",
+      "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223400-2/timeline.jsonl",
+      "mode": "ptt",
+      "policy": "rule-fsm-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "transformers-Qwen3-4B-Instruct-2507",
+      "tts_mode": "browser",
+      "n_records": 93,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "9707b4ed32ffcef2489b325c17c2a40fddd3c7e2db469e5f13721dd9ebaafb1c",
+      "n_decisions": 20,
+      "n_turns": 2,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 2,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 2
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          244.0,
+          244.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0,
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          287.0,
+          286.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          43.0,
+          42.0
+        ],
+        "ttft_ms": [
+          7259.0,
+          61.0
+        ],
+        "first_tts_text_ms": [
+          7557.0,
+          352.0
+        ],
+        "playback_started_ms": [
+          7569.0,
+          362.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          7856.0,
+          648.0
+        ],
+        "turn_duration_ms": [
+          7569.0,
+          362.0
+        ],
+        "ttft_ms_after_first_turn_ms": [
+          61.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-llm_local-20270101-223400-2#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 287,
+          "speech_end_to_speak_decision_detect_ms": 43,
+          "ttft_ms": 7259,
+          "first_tts_text_ms": 7557,
+          "playback_started_ms": 7569,
+          "first_audio_after_speech_end_event_ms": 7856,
+          "turn_duration_ms": 7569
+        },
+        {
+          "turn_id": "smoke-llm_local-20270101-223400-2#t2",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 286,
+          "speech_end_to_speak_decision_detect_ms": 42,
+          "ttft_ms": 61,
+          "first_tts_text_ms": 352,
+          "playback_started_ms": 362,
+          "first_audio_after_speech_end_event_ms": 648,
+          "turn_duration_ms": 362
+        }
+      ]
+    },
+    {
+      "session_id": "smoke-llm_local-20270101-223410-3",
+      "scenario": "smoke-llm_local",
+      "timeline": "/root/full-duplex-runtime/.cache/p7/sessions/smoke-llm_local-20270101-223410-3/timeline.jsonl",
+      "mode": "ptt",
+      "policy": "rule-fsm-v0.1",
+      "vad": "stub-vad-v0.1",
+      "asr": "stub-asr-v0.1",
+      "llm": "transformers-Qwen3-4B-Instruct-2507",
+      "tts_mode": "browser",
+      "n_records": 93,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "1c733e8ffe1f241e7a500f44b6fefeaa111b97c38cee002f9b0a0ad110646b50",
+      "n_decisions": 20,
+      "n_turns": 2,
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 2,
+      "bargein_sources": {},
+      "turn_status": {
+        "completed": 2
+      },
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          245.0,
+          243.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0,
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          287.0,
+          284.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          42.0,
+          41.0
+        ],
+        "ttft_ms": [
+          7203.0,
+          61.0
+        ],
+        "first_tts_text_ms": [
+          7497.0,
+          342.0
+        ],
+        "playback_started_ms": [
+          7504.0,
+          350.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          7791.0,
+          634.0
+        ],
+        "turn_duration_ms": [
+          7504.0,
+          350.0
+        ],
+        "ttft_ms_after_first_turn_ms": [
+          61.0
+        ]
+      },
+      "turns": [
+        {
+          "turn_id": "smoke-llm_local-20270101-223410-3#t1",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 287,
+          "speech_end_to_speak_decision_detect_ms": 42,
+          "ttft_ms": 7203,
+          "first_tts_text_ms": 7497,
+          "playback_started_ms": 7504,
+          "first_audio_after_speech_end_event_ms": 7791,
+          "turn_duration_ms": 7504
+        },
+        {
+          "turn_id": "smoke-llm_local-20270101-223410-3#t2",
+          "status": "completed",
+          "decision_to_turn_start_ms": 0,
+          "speech_end_to_speak_decision_event_ms": 284,
+          "speech_end_to_speak_decision_detect_ms": 41,
+          "ttft_ms": 61,
+          "first_tts_text_ms": 342,
+          "playback_started_ms": 350,
+          "first_audio_after_speech_end_event_ms": 634,
+          "turn_duration_ms": 350
+        }
+      ]
     }
   ],
   "aggregate": {
-    "n_sessions": 3,
+    "n_sessions": 6,
     "metrics": {
       "asr_commit_after_speech_end_detect_ms": {
-        "n": 3,
+        "n": 9,
         "p50": 0.0,
         "p95": 0.0,
         "min": 0.0,
@@ -228,34 +513,34 @@
         "description": "VAD speech_end 检测 → ASR committed 投递（含 ASR 转写/排队）"
       },
       "asr_commit_after_speech_end_event_ms": {
-        "n": 3,
+        "n": 9,
         "p50": 244.0,
-        "p95": 244.9,
-        "min": 244.0,
-        "max": 245.0,
-        "mean": 244.3,
+        "p95": 245.6,
+        "min": 243.0,
+        "max": 246.0,
+        "mean": 244.4,
         "description": "真实声学说完（event_t_ms）→ ASR committed 投递"
       },
       "speech_end_to_speak_decision_event_ms": {
-        "n": 3,
+        "n": 9,
         "p50": 286.0,
-        "p95": 286.0,
-        "min": 286.0,
-        "max": 286.0,
-        "mean": 286.0,
+        "p95": 287.0,
+        "min": 284.0,
+        "max": 287.0,
+        "mean": 286.2,
         "description": "真实声学说完（event_t_ms）→ speak 决策"
       },
       "speech_end_to_speak_decision_detect_ms": {
-        "n": 3,
+        "n": 9,
         "p50": 42.0,
-        "p95": 42.0,
+        "p95": 42.6,
         "min": 41.0,
-        "max": 42.0,
-        "mean": 41.7,
+        "max": 43.0,
+        "mean": 41.8,
         "description": "VAD speech_end 检测 → speak 决策"
       },
       "decision_to_turn_start_ms": {
-        "n": 3,
+        "n": 9,
         "p50": 0.0,
         "p95": 0.0,
         "min": 0.0,
@@ -264,56 +549,65 @@
         "description": "speak 决策 → agent_turn_start"
       },
       "ttft_ms": {
-        "n": 3,
-        "p50": 7347.0,
-        "p95": 8591.7,
-        "min": 7194.0,
+        "n": 9,
+        "p50": 7194.0,
+        "p95": 8176.8,
+        "min": 57.0,
         "max": 8730.0,
-        "mean": 7757.0,
+        "mean": 5005.8,
         "description": "agent_turn_start → 首 llm_token"
       },
-      "first_tts_text_ms": {
+      "ttft_ms_after_first_turn_ms": {
         "n": 3,
-        "p50": 7643.0,
-        "p95": 8894.9,
-        "min": 7492.0,
+        "p50": 61.0,
+        "p95": 61.0,
+        "min": 57.0,
+        "max": 61.0,
+        "mean": 59.7,
+        "description": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）"
+      },
+      "first_tts_text_ms": {
+        "n": 9,
+        "p50": 7492.0,
+        "p95": 8477.6,
+        "min": 341.0,
         "max": 9034.0,
-        "mean": 8056.3,
+        "mean": 5300.7,
         "description": "agent_turn_start → 首 tts_text"
       },
       "playback_started_ms": {
-        "n": 3,
-        "p50": 7648.0,
-        "p95": 8905.3,
-        "min": 7495.0,
+        "n": 9,
+        "p50": 7495.0,
+        "p95": 8486.2,
+        "min": 346.0,
         "max": 9045.0,
-        "mean": 8062.7,
+        "mean": 5308.7,
         "description": "agent_turn_start → 首 playback_event started（服务端观测）"
       },
       "first_audio_after_speech_end_event_ms": {
-        "n": 3,
-        "p50": 7934.0,
-        "p95": 9191.3,
-        "min": 7781.0,
+        "n": 9,
+        "p50": 7781.0,
+        "p95": 8772.2,
+        "min": 633.0,
         "max": 9331.0,
-        "mean": 8348.7,
+        "mean": 5594.9,
         "description": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）"
       },
       "turn_duration_ms": {
-        "n": 3,
-        "p50": 7649.0,
-        "p95": 8905.4,
-        "min": 7495.0,
+        "n": 9,
+        "p50": 7495.0,
+        "p95": 8486.6,
+        "min": 347.0,
         "max": 9045.0,
-        "mean": 8063.0,
+        "mean": 5308.9,
         "description": "agent_turn_start → agent_turn_end"
       }
     },
     "totals": {
-      "turns": 3,
+      "turns": 9,
       "bargein": 0,
       "guard_yields": 0,
-      "user_speech_starts": 3
+      "user_speech_starts": 9
     }
   }
 }
