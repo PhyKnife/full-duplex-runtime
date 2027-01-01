@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>full-duplex-runtime · P7.0 语音闭环</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 16px; font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+      background: #0f1419; color: #e6edf3; line-height: 1.45;
+    }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .sub { color: #8b949e; font-size: 12px; margin-bottom: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    button {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid #30363d; background: #21262d;
+      color: #e6edf3; font-size: 14px; cursor: pointer; touch-action: none; user-select: none;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: #1f6feb; border-color: #1f6feb; }
+    button.danger { background: #8b2c2c; border-color: #8b2c2c; }
+    button.talk { background: #238636; border-color: #238636; min-width: 170px; }
+    button.talk.active { background: #2ea043; box-shadow: 0 0 0 3px rgba(46,160,67,0.35); }
+    .pill { padding: 3px 9px; border-radius: 999px; background: #21262d; border: 1px solid #30363d; font-size: 12px; }
+    .pill.on { border-color: #2ea043; color: #7ee787; }
+    .pill.off { border-color: #6e7681; color: #8b949e; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .panel { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+    .panel h2 { font-size: 13px; margin: 0 0 8px; color: #8b949e; font-weight: 600; letter-spacing: .02em; }
+    #partial { min-height: 28px; font-size: 16px; color: #d2a8ff; }
+    .transcript-item { padding: 6px 0; border-bottom: 1px dashed #30363d; }
+    .transcript-item:last-child { border-bottom: none; }
+    .words { font-size: 12px; color: #8b949e; margin-top: 3px; word-break: break-all; }
+    .words span { white-space: nowrap; margin-right: 6px; }
+    #assistant { min-height: 24px; font-size: 15px; color: #7ee787; white-space: pre-wrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #21262d; }
+    th { color: #8b949e; font-weight: 600; position: sticky; top: 0; background: #161b22; }
+    .scroll { max-height: 260px; overflow: auto; }
+    .action-speak { color: #7ee787; }
+    .action-hold { color: #f0883e; }
+    .action-continue_listen { color: #79c0ff; }
+    .action-backchannel { color: #d2a8ff; }
+    .action-interrupt { color: #ff7b72; }
+    #log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #8b949e; max-height: 200px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+    .hint { color: #8b949e; font-size: 12px; }
+    .err { color: #ff7b72; }
+    select { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 6px; }
+  </style>
+</head>
+<body>
+  <h1>full-duplex-runtime · P7.0 语音闭环</h1>
+  <div class="sub">浏览器采集 → WebSocket → 服务端 VAD/ASR → 事件 IR/状态机/时机头 → 浏览器 SpeechSynthesis；统一时间轴落盘。无 GPU 路径（stub LLM）。</div>
+
+  <div class="row">
+    <button id="btnConnect" class="primary">连接并开始</button>
+    <button id="btnTalk" class="talk" disabled>按住说话（或按住空格）</button>
+    <button id="btnStop" class="danger" disabled>停止播放 / 打断</button>
+    <button id="btnEnd" disabled>结束会话</button>
+    <span id="pillConn" class="pill off">未连接</span>
+    <span id="pillMode" class="pill off">模式 -</span>
+    <span id="pillPolicy" class="pill off">策略 -</span>
+    <span id="pillAec" class="pill off">AEC -</span>
+    <span id="pillVad" class="pill off">VAD -</span>
+  </div>
+  <div class="row hint" id="hint">
+    桌面 Chrome 优先；点击“连接并开始”后授权麦克风。采样率 16kHz、单声道、40ms/帧；push-to-talk 模式下按住按钮/空格才上传音频。
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <h2>用户输入（partial → committed，词时间戳）</h2>
+        <div id="partial"></div>
+        <div id="transcript"></div>
+      </div>
+      <div class="panel">
+        <h2>助手回复（流式文本；浏览器 SpeechSynthesis 播放，可取消）</h2>
+        <div id="assistant"></div>
+        <div id="playbackStatus" class="hint">播放状态：空闲</div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>决策日志（事件/置信度/动作/延迟预算/版本号）</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>t_ms</th><th>state</th><th>action</th><th>conf</th><th>policy/回退</th><th>备注</th></tr>
+            </thead>
+            <tbody id="decisions"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>事件与时间轴</h2>
+        <div id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/p7/playback.js"></script>
+  <script src="/p7/app.js"></script>
+</body>
+</html>

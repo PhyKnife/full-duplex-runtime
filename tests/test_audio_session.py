@@ -1,0 +1,261 @@
+import asyncio
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from runtime.audio.adapters import (  # noqa: E402
+    RecordingTransport,
+    StubASR,
+    StubLLM,
+    StubVAD,
+)
+from runtime.audio.online_ir import online_decision_field_errors  # noqa: E402
+from runtime.audio.session import SessionConfig, SessionOrchestrator, build_policy  # noqa: E402
+from runtime.audio.timeline import verify_timeline  # noqa: E402
+from tools.align_audio_timeline import check_timeline, overall  # noqa: E402
+from tools.p7_smoke import silence_frames, tone_frames  # noqa: E402
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0
+
+    def __call__(self) -> int:
+        return self.now
+
+
+class HoldOnUserSpeechPolicy:
+    """测试用策略：用户在代理说话期间开口 → hold（让出话轮）。"""
+
+    name = "test-hold-policy"
+
+    def decide(self, *, state, semantic_state, t_ms, history):
+        if state == "speaking" and semantic_state.get("user_speaking"):
+            return "hold", 0.99
+        if state == "ready_to_speak" and semantic_state.get("requires_response"):
+            return "speak", 0.99
+        return "continue_listen", 0.9
+
+
+class AudioSessionTestBase(unittest.IsolatedAsyncioTestCase):
+    async def make_session(self, td: str, *, session_id: str = "sess", mode: str = "ptt",
+                           aec_ok: bool = False, policy: str = "rule",
+                           phrase: str = "你好，请介绍一下你自己。",
+                           llm: StubLLM | None = None, tts_mode: str = "browser",
+                           vad: StubVAD | None = None):
+        clock = FakeClock()
+        transport = RecordingTransport()
+        s = SessionOrchestrator(
+            SessionConfig(
+                session_id=session_id,
+                mode=mode,
+                policy=policy,
+                vad=vad or StubVAD(),
+                asr=StubASR(phrase=phrase),
+                llm=llm or StubLLM(reply="好的。", first_delay_ms=0, chunk_delay_ms=0),
+                tts_mode=tts_mode,
+                transport=transport,
+                session_dir=Path(td) / session_id,
+                aec_ok=aec_ok,
+                clock=clock,
+            )
+        )
+        await s.start(t_ms=0)
+        return s, clock, transport
+
+    async def feed(self, s, clock, frames, t):
+        for f in frames:
+            t += 40
+            clock.now = t
+            await s.push_audio(f, t)
+        return t
+
+    async def user_turn(self, s, clock, t, speech_ms: int = 320, silence_ms: int = 240,
+                        release: bool = True):
+        t = await self.feed(s, clock, tone_frames(speech_ms), t)
+        t = await self.feed(s, clock, silence_frames(silence_ms), t)
+        if release:
+            t += 40
+            clock.now = t
+            await s.on_audio_end(t)
+        return t
+
+    async def ack_playback(self, s, clock, transport, t, only_first: bool = False):
+        tts = [m for m in transport.json_messages if m.get("type") == "tts_text"]
+        if only_first:
+            tts = tts[:1]
+        for m in tts:
+            t += 20
+            clock.now = t
+            await s.on_playback_event(
+                {"event": "started", "text": m["text"], "turn_id": m["turn_id"]}, t
+            )
+            t += 20
+            clock.now = t
+            await s.on_playback_event(
+                {"event": "ended", "text": m["text"], "turn_id": m["turn_id"]}, t
+            )
+        return t
+
+
+class TestPttTurn(AudioSessionTestBase):
+    async def test_ptt_turn_pipeline(self):
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport = await self.make_session(td, session_id="ptt1", policy="rule")
+            try:
+                t = await self.user_turn(s, clock, 0)
+                await asyncio.sleep(0.02)
+                self.assertTrue(s.agent_speaking)
+                tts = [m for m in transport.json_messages if m.get("type") == "tts_text"]
+                self.assertTrue(tts, "LLM 未产出 tts_text")
+                self.assertEqual(tts[0]["text"], "好的。")
+                t = await self.ack_playback(s, clock, transport, t)
+                self.assertFalse(s.agent_speaking)
+                decisions = s.decision_records()
+                self.assertTrue(any(d["action"] == "speak" for d in decisions))
+                self.assertEqual(decisions[-1]["action"], "speak")
+                self.assertEqual(decisions[-1]["state_before"], "ready_to_speak")
+                self.assertEqual(decisions[-1]["state_next"], "speaking")
+                for d in decisions:
+                    self.assertEqual(online_decision_field_errors(d), [])
+                summary = await s.close(t + 100)
+                self.assertEqual(summary["log_hash"], s.log_hash())
+                records = s.recorder.records
+                ok, msg = verify_timeline(records)
+                self.assertTrue(ok, msg)
+                align = check_timeline(records)
+                self.assertNotEqual(overall(align), "未通过")
+                types = [r["type"] for r in records]
+                for need in ("session_start", "frame", "vad", "asr_partial", "asr_committed",
+                             "decision", "llm_token", "tts_text", "playback_event",
+                             "agent_turn_start", "agent_turn_end", "session_end"):
+                    self.assertIn(need, types)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestBargeinAndAecGate(AudioSessionTestBase):
+    async def _run_bargein(self, td, aec_ok: bool, session_id: str):
+        long_reply = "这是一段很长的回复，用来测试打断取消路径是否能够停止生成并且记录丢弃的文本内容。"
+        s, clock, transport = await self.make_session(
+            td, session_id=session_id, mode="duplex", aec_ok=aec_ok, policy="rule",
+            llm=StubLLM(reply=long_reply, first_delay_ms=0, chunk_delay_ms=5, chunk_chars=1),
+        )
+        s.policy = HoldOnUserSpeechPolicy()
+        s.policy_label = s.policy.name
+        s.fallback = None
+        t = await self.user_turn(s, clock, 0)
+        await asyncio.sleep(0.02)
+        self.assertTrue(s.agent_speaking)
+        # 代理说话期间用户开口（每 ~120ms 的 ticker 在真实服务端运行；这里喂 200ms 后 tick）
+        t = await self.feed(s, clock, tone_frames(200), t)
+        clock.now = t
+        await s.tick(t)
+        return s, clock, transport, t
+
+    async def test_aec_gate_suppresses_bargein(self):
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport, t = await self._run_bargein(td, aec_ok=False, session_id="gate")
+            try:
+                self.assertTrue(s.agent_speaking, "AEC 未通过时不应取消代理")
+                records = s.recorder.records
+                self.assertFalse(any(r["type"] == "bargein" for r in records))
+                last_dec = s.decision_records()[-1]
+                self.assertEqual(last_dec["action"], "speak")
+                self.assertEqual(last_dec["suppressed_action"], "hold")
+                self.assertEqual(last_dec["aec_gate"], "bargein_suppressed")
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+    async def test_bargein_cancels_and_clears_playback(self):
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport, t = await self._run_bargein(td, aec_ok=True, session_id="barge")
+            try:
+                self.assertFalse(s.agent_speaking)
+                records = s.recorder.records
+                types = [r["type"] for r in records]
+                self.assertIn("bargein", types)
+                self.assertIn("llm_cancel", types)
+                cancel = next(r for r in records if r["type"] == "agent_turn_end" and r["status"] == "cancelled")
+                self.assertEqual(cancel["reason"], "bargein")
+                self.assertEqual(s.state, "interrupted")
+                bargein_msg = [m for m in transport.json_messages if m.get("type") == "bargein"]
+                self.assertTrue(bargein_msg)
+                self.assertIn("tts_cancel", transport.types())
+                # interrupted → yielding → listening（同一次 tick 内 normalize 最多收敛 3 步）
+                clock.now = t + 40
+                await s.tick(clock.now)
+                self.assertEqual(s.state, "listening")
+                norm_updates = [
+                    r for r in s.recorder.records
+                    if r["type"] == "state_update" and r.get("reason") == "normalize"
+                ]
+                self.assertTrue(any(r["state_next"] == "yielding" for r in norm_updates))
+                self.assertTrue(any(r["state_next"] == "listening" for r in norm_updates))
+                for d in s.decision_records():
+                    self.assertEqual(online_decision_field_errors(d), [])
+                await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+                self.assertNotEqual(overall(check_timeline(s.recorder.records)), "未通过")
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestClientStop(AudioSessionTestBase):
+    async def test_client_stop_cancels_generation_and_does_not_respeak(self):
+        with tempfile.TemporaryDirectory() as td:
+            long_reply = "这是一段很长的回复，用来测试客户端停止播放按钮是否能够取消生成。"
+            s, clock, transport = await self.make_session(
+                td, session_id="stop", mode="ptt", policy="rule",
+                llm=StubLLM(reply=long_reply, first_delay_ms=0, chunk_delay_ms=5, chunk_chars=1),
+            )
+            try:
+                t = await self.user_turn(s, clock, 0)
+                await asyncio.sleep(0.02)
+                self.assertTrue(s.agent_speaking)
+                clock.now = t + 20
+                await s.on_client_bargein(clock.now, reason="client_stop")
+                self.assertFalse(s.agent_speaking)
+                records = s.recorder.records
+                barge = next(r for r in records if r["type"] == "bargein")
+                self.assertEqual(barge["source"], "client")
+                self.assertEqual(barge["reason"], "client_stop")
+                self.assertIn("tts_cancel", transport.types())
+                n_speak_turns = sum(1 for r in records if r["type"] == "agent_turn_start")
+                # 同一用户话轮不重复抢话
+                for dt in (80, 160, 320):
+                    clock.now = t + dt
+                    await s.tick(clock.now)
+                self.assertEqual(sum(1 for r in s.recorder.records if r["type"] == "agent_turn_start"), n_speak_turns)
+                await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestPolicyFactory(unittest.TestCase):
+    def test_build_policy(self):
+        primary, fallback, label = build_policy("rule")
+        self.assertEqual(label, "rule-fsm-v0.1")
+        self.assertIsNone(fallback)
+        primary, fallback, label = build_policy("sft")
+        self.assertIn("timing-head", label)
+        self.assertIsNotNone(fallback)
+        with self.assertRaises(ValueError):
+            build_policy("grpo")
+
+
+if __name__ == "__main__":
+    unittest.main()

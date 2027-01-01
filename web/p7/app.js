@@ -1,0 +1,349 @@
+// P7.0 浏览器客户端（纯 JS，无构建）：
+// - 采集：getUserMedia({echoCancellation,noiseSuppression,autoGainControl}) → AudioWorklet → 16k PCM16 40ms 帧
+// - 传输：WebSocket 二进制帧 + JSON 控制/事件
+// - 全双工：ptt 模式按键期间上传；duplex 模式连续上传（是否允许打断由服务端 AEC 门控决定）
+// - 播放：浏览器 SpeechSynthesis 适配器（playback.js），可立即取消；上报 playback_event
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const ui = {
+    conn: $('pillConn'), mode: $('pillMode'), policy: $('pillPolicy'), aec: $('pillAec'), vad: $('pillVad'),
+    partial: $('partial'), transcript: $('transcript'), assistant: $('assistant'),
+    playbackStatus: $('playbackStatus'), decisions: $('decisions'), log: $('log'), hint: $('hint'),
+    btnConnect: $('btnConnect'), btnTalk: $('btnTalk'), btnStop: $('btnStop'), btnEnd: $('btnEnd'),
+  };
+  const st = {
+    ws: null, ready: false, connected: false, sessionId: null, mode: 'ptt', policy: 'sft',
+    aecOk: false, sessionStartPerf: 0, pttDown: false, muted: false, audio: null,
+    assistantText: '', decisions: 0,
+  };
+  let logLines = [];
+
+  function nowMs() {
+    return st.sessionStartPerf ? Math.round(performance.now() - st.sessionStartPerf) : 0;
+  }
+  function setHint(text, isError) {
+    ui.hint.textContent = text;
+    ui.hint.className = 'row hint' + (isError ? ' err' : '');
+  }
+  function log(msg) {
+    const line = '[' + String(nowMs()).padStart(6, ' ') + 'ms] ' + msg;
+    logLines.push(line);
+    if (logLines.length > 300) logLines = logLines.slice(-300);
+    ui.log.textContent = logLines.join('\n');
+    ui.log.scrollTop = ui.log.scrollHeight;
+  }
+  function sendJson(obj) {
+    if (st.ws && st.ws.readyState === WebSocket.OPEN) {
+      st.ws.send(JSON.stringify(obj));
+    }
+  }
+  function updatePills() {
+    ui.conn.textContent = st.ready ? '已连接 ' + (st.sessionId || '') : '未连接';
+    ui.conn.className = 'pill ' + (st.ready ? 'on' : 'off');
+    ui.mode.textContent = '模式 ' + st.mode;
+    ui.mode.className = 'pill ' + (st.mode === 'duplex' ? 'on' : 'off');
+    ui.policy.textContent = '策略 ' + st.policy;
+    ui.policy.className = 'pill on';
+    ui.aec.textContent = 'AEC ' + (st.aecOk ? '通过' : '未通过');
+    ui.aec.className = 'pill ' + (st.aecOk ? 'on' : 'off');
+  }
+
+  // ---------------- 播放（浏览器 TTS 适配器） ----------------
+  const player = new BrowserTTSPlayer((ev) => {
+    sendJson(Object.assign({ type: 'playback_event', t_ms: nowMs() }, ev));
+    if (ev.event === 'started') ui.playbackStatus.textContent = '播放状态：播放中';
+    else if (ev.event === 'ended' || ev.event === 'stopped') ui.playbackStatus.textContent = '播放状态：空闲';
+  });
+
+  function shouldSend() {
+    if (!st.ready || !st.ws || st.ws.readyState !== WebSocket.OPEN) return false;
+    if (st.mode === 'duplex') return !st.muted;
+    return st.pttDown;
+  }
+
+  // ---------------- 采集 ----------------
+  async function setupAudio() {
+    if (st.audio) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('浏览器不支持 getUserMedia（需 localhost 或 HTTPS）');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+    let ctx;
+    try {
+      ctx = new AudioContext({ sampleRate: 16000 });
+    } catch (e) {
+      ctx = new AudioContext();
+    }
+    await ctx.audioWorklet.addModule('/p7/capture-worklet.js');
+    const source = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, 'p7-capture');
+    node.port.onmessage = (ev) => {
+      if (shouldSend()) st.ws.send(ev.data);
+    };
+    const silent = ctx.createGain();
+    silent.gain.value = 0;
+    source.connect(node);
+    node.connect(silent);
+    silent.connect(ctx.destination);
+    if (ctx.state === 'suspended') await ctx.resume();
+    st.audio = { stream, ctx, source, node };
+    log('音频采集已启动（AudioContext sampleRate=' + ctx.sampleRate + '，AEC/NS/AGC 请求已开启）');
+  }
+
+  function teardownAudio() {
+    try {
+      if (st.audio) {
+        st.audio.source.disconnect();
+        st.audio.node.disconnect();
+        st.audio.stream.getTracks().forEach((t) => t.stop());
+        st.audio.ctx.close();
+      }
+    } catch (e) { /* ignore */ }
+    st.audio = null;
+  }
+
+  // ---------------- 连接 ----------------
+  async function connect() {
+    if (st.connected) return;
+    ui.btnConnect.disabled = true;
+    setHint('正在请求麦克风并连接服务端…');
+    try {
+      await setupAudio();
+      const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const ws = new WebSocket(proto + location.host + '/ws');
+      ws.binaryType = 'arraybuffer';
+      st.ws = ws;
+      st.connected = true;
+      ws.onopen = () => {
+        sendJson({ type: 'session_start', session_id: null, client: { ua: navigator.userAgent } });
+        log('WebSocket 已连接，发送 session_start');
+      };
+      ws.onmessage = (ev) => {
+        if (typeof ev.data !== 'string') return;
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { log('非法消息: ' + ev.data); return; }
+        handleJson(msg);
+      };
+      ws.onclose = () => {
+        log('WebSocket 已关闭');
+        st.connected = false;
+        st.ready = false;
+        ui.btnTalk.disabled = true;
+        ui.btnStop.disabled = true;
+        ui.btnEnd.disabled = true;
+        ui.btnConnect.disabled = false;
+        updatePills();
+        teardownAudio();
+        player.cancel('ws_closed');
+      };
+      ws.onerror = () => { log('WebSocket 错误'); setHint('WebSocket 连接失败', true); };
+    } catch (err) {
+      log('连接失败: ' + err);
+      setHint('失败：' + (err && err.message ? err.message : err), true);
+      ui.btnConnect.disabled = false;
+      teardownAudio();
+    }
+  }
+
+  function handleJson(msg) {
+    switch (msg.type) {
+      case 'hello':
+        st.mode = msg.mode || st.mode;
+        st.policy = msg.policy || st.policy;
+        st.aecOk = !!msg.aec_ok;
+        updatePills();
+        log('hello：mode=' + msg.mode + ' policy=' + msg.policy + ' vad=' + msg.vad + ' asr=' +
+          msg.asr + (msg.asr_model ? ':' + msg.asr_model : '') + ' tts=' + msg.tts_mode);
+        break;
+      case 'session_ready':
+        st.sessionId = msg.session_id;
+        st.mode = msg.mode || st.mode;
+        st.policy = msg.policy || st.policy;
+        st.aecOk = !!msg.aec_ok;
+        st.ready = true;
+        st.sessionStartPerf = performance.now();
+        ui.btnConnect.disabled = true;
+        ui.btnTalk.disabled = st.mode !== 'ptt';
+        ui.btnStop.disabled = false;
+        ui.btnEnd.disabled = false;
+        updatePills();
+        log('session_ready：session=' + msg.session_id + ' tts=' + msg.tts_mode +
+          ' bargein_allowed=' + msg.bargein_allowed);
+        if (st.mode === 'duplex' && !st.aecOk) {
+          log('警告：AEC 回环检查未通过 → 禁用打断判定，仅连续采集');
+          setHint('duplex 未通过 AEC 检查：不自动打断，仅连续采集（避免把系统自己的声音当用户）。', false);
+        } else if (st.mode === 'duplex') {
+          setHint('duplex 模式：连续采集，说话即可尝试打断（AEC 已通过）。', false);
+        } else {
+          setHint('ptt 模式：按住“按住说话”或空格上传音频，松开后停留等待识别/决策/播放。', false);
+        }
+        break;
+      case 'vad':
+        ui.vad.textContent = 'VAD ' + (msg.event === 'speech_start' ? 'speech_start' : 'speech_end') +
+          ' @' + msg.t_ms + 'ms';
+        ui.vad.className = 'pill ' + (msg.event === 'speech_start' ? 'on' : 'off');
+        log('vad：' + msg.event + ' t=' + msg.t_ms + 'ms prob=' + msg.prob);
+        break;
+      case 'asr_partial':
+        ui.partial.textContent = msg.text || '';
+        log('asr_partial：' + (msg.text || ''));
+        break;
+      case 'asr_committed': {
+        ui.partial.textContent = '';
+        const item = document.createElement('div');
+        item.className = 'transcript-item';
+        const txt = document.createElement('div');
+        txt.textContent = msg.text || '(空)';
+        item.appendChild(txt);
+        if (Array.isArray(msg.words) && msg.words.length) {
+          const words = document.createElement('div');
+          words.className = 'words';
+          for (const w of msg.words) {
+            const s = document.createElement('span');
+            s.textContent = w.text + ' [' + w.start_ms + '–' + w.end_ms + 'ms]';
+            words.appendChild(s);
+          }
+          item.appendChild(words);
+        }
+        ui.transcript.appendChild(item);
+        while (ui.transcript.children.length > 50) ui.transcript.removeChild(ui.transcript.firstChild);
+        log('asr_committed：' + (msg.text || '') + '（词数 ' + ((msg.words || []).length) + '）');
+        break;
+      }
+      case 'decision': {
+        st.decisions += 1;
+        const tr = document.createElement('tr');
+        const cells = [
+          String(msg.t_ms),
+          (msg.state_before || '') + '→' + (msg.state_next || ''),
+          msg.action || '',
+          Number(msg.confidence || 0).toFixed(3),
+          msg.policy || '',
+        ];
+        cells.forEach((c, i) => {
+          const td = document.createElement('td');
+          td.textContent = c;
+          if (i === 2) td.className = 'action-' + (msg.action || '');
+          tr.appendChild(td);
+        });
+        const note = document.createElement('td');
+        const notes = [];
+        if (msg.fallback_used) notes.push('回退:' + (msg.fallback_reason || ''));
+        if (msg.suppressed_action) notes.push('AEC抑制:' + msg.suppressed_action);
+        if (msg.policy_used && msg.policy_used !== msg.policy) notes.push('used:' + msg.policy_used);
+        note.textContent = notes.join(' ');
+        tr.appendChild(note);
+        ui.decisions.appendChild(tr);
+        while (ui.decisions.children.length > 300) ui.decisions.removeChild(ui.decisions.firstChild);
+        break;
+      }
+      case 'llm_token':
+        st.assistantText += msg.token || '';
+        ui.assistant.textContent = st.assistantText;
+        break;
+      case 'agent_turn_start':
+        st.assistantText = '';
+        ui.assistant.textContent = '';
+        log('agent_turn_start：' + msg.turn_id + ' kind=' + msg.kind);
+        break;
+      case 'agent_turn_end':
+        log('agent_turn_end：' + msg.turn_id + ' status=' + msg.status);
+        if (msg.status === 'cancelled') ui.playbackStatus.textContent = '播放状态：已取消';
+        break;
+      case 'tts_text':
+        log('tts_text：' + msg.text);
+        player.enqueue(msg.text, msg.turn_id);
+        break;
+      case 'bargein':
+        log('bargein：' + (msg.reason || '') + ' source=' + (msg.source || ''));
+        player.cancel(msg.reason || 'bargein');
+        break;
+      case 'tts_cancel':
+        log('tts_cancel：' + (msg.reason || ''));
+        player.cancel(msg.reason || 'tts_cancel');
+        break;
+      case 'session_end':
+        log('session_end：log_hash=' + msg.log_hash + ' n_records=' + msg.n_records);
+        setHint('会话结束：log_hash=' + String(msg.log_hash || '').slice(0, 16) +
+          '…（完整时间轴在服务端 .cache/p7/sessions/）', false);
+        st.ready = false;
+        updatePills();
+        break;
+      case 'error':
+        log('错误：' + msg.message);
+        setHint('服务端错误：' + msg.message, true);
+        break;
+      case 'pong':
+        break;
+      default:
+        log('未知消息：' + msg.type);
+    }
+  }
+
+  // ---------------- PTT / 打断 / 结束 ----------------
+  function talkDown() {
+    if (!st.ready || st.mode !== 'ptt' || st.pttDown) return;
+    st.pttDown = true;
+    ui.btnTalk.classList.add('active');
+    ui.btnTalk.textContent = '松开发送…';
+    log('按住说话：开始上传音频');
+  }
+  function talkUp() {
+    if (!st.pttDown) return;
+    st.pttDown = false;
+    ui.btnTalk.classList.remove('active');
+    ui.btnTalk.textContent = '按住说话（或按住空格）';
+    sendJson({ type: 'ptt_up' });
+    log('松开：audio_end');
+  }
+  function onPointerDown(e) {
+    if (e.cancelable) e.preventDefault();
+    talkDown();
+  }
+  function onPointerUp(e) {
+    if (e.cancelable) e.preventDefault();
+    talkUp();
+  }
+  ui.btnTalk.addEventListener('pointerdown', onPointerDown);
+  ui.btnTalk.addEventListener('pointerup', onPointerUp);
+  ui.btnTalk.addEventListener('pointercancel', onPointerUp);
+  ui.btnTalk.addEventListener('pointerleave', () => { if (st.pttDown) talkUp(); });
+  ui.btnTalk.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || e.repeat) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    talkDown();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space') return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    talkUp();
+  });
+
+  ui.btnStop.addEventListener('click', () => {
+    log('点击：停止播放/打断');
+    player.cancel('client_stop');
+    sendJson({ type: 'bargein', reason: 'client_stop' });
+  });
+
+  ui.btnEnd.addEventListener('click', () => {
+    log('点击：结束会话');
+    player.cancel('session_end');
+    sendJson({ type: 'session_end' });
+    ui.btnTalk.disabled = true;
+    ui.btnStop.disabled = true;
+    ui.btnEnd.disabled = true;
+  });
+
+  ui.btnConnect.addEventListener('click', connect);
+  updatePills();
+})();

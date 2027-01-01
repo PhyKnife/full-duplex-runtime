@@ -1,0 +1,177 @@
+import asyncio
+import math
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from runtime.audio.adapters import (  # noqa: E402
+    SAMPLE_RATE,
+    AsrEvent,
+    SileroVAD,
+    StubASR,
+    StubLLM,
+    StubTTS,
+    StubVAD,
+    create_asr,
+    create_llm,
+    create_tts,
+    create_vad,
+    frame_duration_ms,
+    pcm16_rms,
+)
+
+
+def tone_frame(ms: int = 40, amp: float = 0.3, freq: float = 440.0, phase_ms: int = 0) -> bytes:
+    n = int(SAMPLE_RATE * ms / 1000)
+    samples = []
+    for i in range(n):
+        v = amp * math.sin(2.0 * math.pi * freq * (phase_ms + i) / SAMPLE_RATE)
+        samples.append(int(max(-1.0, min(1.0, v)) * 32767))
+    return struct.pack("<" + "h" * n, *samples)
+
+
+def silence(ms: int = 40) -> bytes:
+    n = int(SAMPLE_RATE * ms / 1000)
+    return b"\x00\x00" * n
+
+
+class TestStubVAD(unittest.TestCase):
+    def test_energy(self):
+        self.assertAlmostEqual(pcm16_rms(silence(40)), 0.0, places=6)
+        self.assertGreater(pcm16_rms(tone_frame(40)), 0.1)
+        self.assertEqual(frame_duration_ms(tone_frame(40)), 40)
+
+    def test_speech_start_end(self):
+        vad = StubVAD(min_speech_ms=160, min_silence_ms=240)
+        events = []
+        t = 0
+        for _ in range(5):  # 200ms speech
+            t += 40
+            events += vad.push(tone_frame(40), t)
+        self.assertEqual([e.kind for e in events], ["speech_start"])
+        self.assertLessEqual(events[0].t_ms, 40)  # 实际语音起点（帧级）
+        for _ in range(6):  # 240ms silence → end
+            t += 40
+            events += vad.push(silence(40), t)
+        self.assertEqual([e.kind for e in events], ["speech_start", "speech_end"])
+        self.assertEqual(events[1].t_ms, 200)  # 最后语音帧结束（真实声学边界）
+        self.assertEqual(events[1].detect_t_ms, t)
+
+    def test_flush_short_utterance(self):
+        vad = StubVAD(min_speech_ms=160, min_silence_ms=240)
+        events = []
+        for i in range(2):  # 80ms < min_speech
+            events += vad.push(tone_frame(40), 40 * (i + 1))
+        self.assertEqual(events, [])
+        events = vad.flush(100)
+        self.assertEqual([e.kind for e in events], ["speech_start", "speech_end"])
+        self.assertEqual(events[1].t_ms, 80)
+        self.assertEqual(events[1].detect_t_ms, 100)
+
+
+class TestStubASR(unittest.TestCase):
+    def test_partial_and_committed_words(self):
+        asr = StubASR(phrase="你好，世界。", word_ms=100, partial_step_ms=100)
+        events = []
+        t = 0
+        for i in range(6):  # 240ms speech
+            t += 40
+            events += asr.push(tone_frame(40), t, speech=True)
+        for i in range(2):  # 80ms silence
+            t += 40
+            events += asr.push(silence(40), t, speech=False)
+        events += asr.flush(t)
+        kinds = [e.kind for e in events]
+        self.assertIn("partial", kinds)
+        self.assertEqual(kinds[-1], "committed")
+        committed = events[-1]
+        self.assertEqual(committed.text, "你好，世界。")
+        self.assertTrue(committed.words)
+        last_end = committed.words[-1].end_ms
+        self.assertEqual(last_end, 240)  # 最后语音帧结束
+        self.assertGreaterEqual(committed.words[0].start_ms, 0)
+
+    def test_reset(self):
+        asr = StubASR(phrase="abc def")
+        asr.push(tone_frame(40), 40, speech=True)
+        asr.reset()
+        self.assertEqual(asr.flush(80), [])
+
+
+class TestStubLLMTTS(unittest.IsolatedAsyncioTestCase):
+    async def test_stub_llm_stream(self):
+        llm = StubLLM(reply="abcdef", first_delay_ms=0, chunk_delay_ms=0, chunk_chars=2)
+        chunks = [c async for c in llm.stream("t1", [{"role": "user", "content": "hi"}])]
+        self.assertEqual("".join(chunks), "abcdef")
+
+    async def test_stub_llm_cancel(self):
+        llm = StubLLM(reply="abcdefgh", first_delay_ms=0, chunk_delay_ms=20, chunk_chars=1)
+        got = []
+        async for c in llm.stream("t2", [{"role": "user", "content": "hi"}]):
+            got.append(c)
+            llm.cancel("t2")
+        self.assertLess(len(got), 8)
+
+    async def test_stub_tts_duration_and_cancel(self):
+        tts = StubTTS(ms_per_char=20, min_ms=80, chunk_ms=40, chunk_delay_ms=0)
+        data = b"".join([c async for c in tts.stream("t1", "abc")])
+        self.assertEqual(len(data), int(80 * SAMPLE_RATE / 1000) * 2)  # 80ms
+        tts2 = StubTTS(ms_per_char=40, min_ms=80, chunk_ms=40, chunk_delay_ms=10)
+        got = []
+        async for c in tts2.stream("t2", "abcdef"):
+            got.append(c)
+            tts2.cancel("t2")
+        self.assertLess(len(got), 5)
+
+
+class TestFactories(unittest.TestCase):
+    def test_factories(self):
+        self.assertIsInstance(create_vad("stub"), StubVAD)
+        self.assertIsInstance(create_asr("stub"), StubASR)
+        self.assertIsInstance(create_llm("stub"), StubLLM)
+        self.assertIsNone(create_tts("browser"))
+        self.assertIsInstance(create_tts("stub"), StubTTS)
+        with self.assertRaises(NotImplementedError):
+            create_llm("qwen3-4b")
+        with self.assertRaises(ValueError):
+            create_vad("nope")
+
+
+class _FakeSileroModel:
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, x, sr):
+        self.calls += 1
+        return 0.9 if self.calls <= 12 else 0.05
+
+    def reset_states(self):
+        pass
+
+
+class TestSileroVADStateMachine(unittest.TestCase):
+    def test_state_machine_with_fake_model(self):
+        vad = SileroVAD(threshold=0.5, min_speech_ms=200, min_silence_ms=300, model=_FakeSileroModel())
+        events = []
+        t = 0
+        for _ in range(30):  # 1.2s
+            t += 40
+            events += vad.push(silence(40), t)
+        kinds = [e.kind for e in events]
+        self.assertIn("speech_start", kinds)
+        self.assertIn("speech_end", kinds)
+        start = next(e for e in events if e.kind == "speech_start")
+        end = next(e for e in events if e.kind == "speech_end")
+        self.assertGreaterEqual(start.t_ms, 0)
+        self.assertGreater(end.t_ms, start.t_ms)
+        self.assertGreaterEqual(end.detect_t_ms, end.t_ms)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,347 @@
+"""P7.0 语音 I/O 服务端：FastAPI + WebSocket + 静态页 web/p7。
+
+协议（JSON 控制 + 二进制 PCM16 音频帧）：
+  客户端 → 服务端：
+    {"type":"session_start","session_id"?,"client"?}   握手（第一条消息）
+    二进制帧：16kHz mono PCM16（40ms）
+    {"type":"audio_end"} / {"type":"ptt_up"}            按键抬起/音频流结束
+    {"type":"playback_event","event":"started|ended|stopped","text"?,"t_ms"?}
+    {"type":"bargein","reason"?} / {"type":"stop"}      客户端打断（清播放队列）
+    {"type":"session_end"} / {"type":"ping"}
+  服务端 → 客户端：
+    {"type":"hello"} → {"type":"session_ready"} → {"type":"vad|asr_partial|asr_committed|decision|llm_token|tts_text|bargein|tts_cancel|agent_turn_start|agent_turn_end|session_end|error|pong"}
+    二进制帧：服务端 TTS（--tts stub/local 时）
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import secrets
+import sys
+import time
+import traceback
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from runtime.audio.adapters import (
+    ASRAdapter,
+    FasterWhisperASR,
+    Transport,
+    create_asr,
+    create_llm,
+    create_tts,
+    create_vad,
+)
+from runtime.audio.session import SessionConfig, SessionOrchestrator
+from runtime.audio.timeline import SessionClock
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB_DIR = ROOT / "web" / "p7"
+
+
+class WSTransport(Transport):
+    def __init__(self, ws: WebSocket):
+        self.ws = ws
+        self._lock = asyncio.Lock()
+
+    async def send_json(self, obj: dict[str, Any]) -> None:
+        async with self._lock:
+            await self.ws.send_json(obj)
+
+    async def send_binary(self, data: bytes) -> None:
+        async with self._lock:
+            await self.ws.send_bytes(data)
+
+
+def _safe_session_id(raw: str | None) -> str:
+    if raw:
+        cleaned = "".join(ch for ch in str(raw) if ch.isalnum() or ch in "-_.")
+        cleaned = cleaned.strip("._-")
+        if cleaned:
+            return cleaned[:80]
+    return "p7-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3))
+
+
+class ServerState:
+    def __init__(self, args: argparse.Namespace):
+        self.args = args
+        self.session_root = Path(args.session_dir)
+        self.session_root.mkdir(parents=True, exist_ok=True)
+        self.shared_whisper: Any | None = None
+        self.active: dict[str, SessionOrchestrator] = {}
+
+    def preload(self) -> None:
+        """预加载真实组件（避免首个请求阻塞事件循环太久）。"""
+        if self.args.asr in ("faster-whisper", "whisper", "faster_whisper"):
+            proto = FasterWhisperASR(
+                model_size=self.args.asr_model,
+                device="cpu",
+                compute_type=self.args.asr_compute_type,
+                language=self.args.asr_language or None,
+                partial_interval_ms=self.args.asr_partial_ms,
+                download_root=str(ROOT / ".cache" / "models" / "faster-whisper"),
+            )
+            proto._load()
+            self.shared_whisper = proto._model
+
+    def make_session(self, session_id: str, transport: Transport, clock: SessionClock) -> SessionOrchestrator:
+        args = self.args
+        asr_kwargs: dict[str, Any] = {}
+        if args.asr in ("faster-whisper", "whisper", "faster_whisper"):
+            asr_kwargs = {
+                "model_size": args.asr_model,
+                "device": "cpu",
+                "compute_type": args.asr_compute_type,
+                "language": args.asr_language or None,
+                "partial_interval_ms": args.asr_partial_ms,
+                "model": self.shared_whisper,
+                "download_root": str(ROOT / ".cache" / "models" / "faster-whisper"),
+            }
+        vad_kwargs: dict[str, Any] = {}
+        if args.vad in ("silero", "silero-vad"):
+            vad_kwargs = {"threshold": args.vad_threshold, "min_silence_ms": args.vad_min_silence_ms}
+        asr_factory_kwargs: dict[str, Any] = dict(asr_kwargs)
+        if args.asr in ("stub", "fake"):
+            asr_factory_kwargs = {"phrase": args.stub_asr_phrase}
+        llm_kwargs: dict[str, Any] = {}
+        if args.llm in ("stub", "fake"):
+            llm_kwargs = {
+                "reply": args.llm_reply or None,
+                "chunk_delay_ms": args.llm_chunk_delay_ms,
+                "chunk_chars": args.llm_chunk_chars,
+            }
+        cfg = SessionConfig(
+            session_id=session_id,
+            mode=args.mode,
+            policy=args.policy,
+            weights_path=str(ROOT / "runtime" / "timing_head" / "weights_v0.1.json"),
+            vad=create_vad(args.vad, **vad_kwargs),
+            asr=create_asr(args.asr, **asr_factory_kwargs),
+            llm=create_llm(args.llm, **llm_kwargs),
+            tts=create_tts(args.tts),
+            tts_mode=args.tts,
+            transport=transport,
+            session_dir=Path(args.session_dir) / session_id,
+            aec_ok=bool(args.aec_ok),
+            tick_ms=int(args.tick_ms),
+            ready_window_ms=int(args.ready_window_ms),
+            clock=clock.now_ms,
+            asr_async=args.asr in ("faster-whisper", "whisper", "faster_whisper"),
+        )
+        return SessionOrchestrator(cfg)
+
+
+def create_app(args: argparse.Namespace) -> FastAPI:
+    state = ServerState(args)
+    state.preload()
+    app = FastAPI(title="full-duplex-runtime P7.0", docs_url=None, redoc_url=None)
+    app.state.server = state
+
+    if WEB_DIR.exists():
+        app.mount("/p7", StaticFiles(directory=str(WEB_DIR)), name="p7")
+
+    @app.get("/health")
+    async def health() -> JSONResponse:
+        return JSONResponse(
+            {
+                "ok": True,
+                "service": "full-duplex-p7",
+                "mode": args.mode,
+                "policy": args.policy,
+                "llm": args.llm,
+                "asr": args.asr,
+                "asr_model": args.asr_model,
+                "vad": args.vad,
+                "tts": args.tts,
+                "aec_ok": bool(args.aec_ok),
+                "active_sessions": len(state.active),
+                "web_dir": str(WEB_DIR),
+            }
+        )
+
+    @app.get("/")
+    async def index() -> Any:
+        index_path = WEB_DIR / "index.html"
+        if not index_path.exists():
+            return JSONResponse({"error": "web/p7/index.html 不存在"}, status_code=404)
+        return FileResponse(str(index_path))
+
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket) -> None:
+        await ws.accept()
+        clock = SessionClock()
+        transport = WSTransport(ws)
+        session: SessionOrchestrator | None = None
+        ticker: asyncio.Task | None = None
+        try:
+            await ws.send_json(
+                {
+                    "type": "hello",
+                    "protocol": "p7-audio-v0.1",
+                    "mode": args.mode,
+                    "sample_rate": 16000,
+                    "frame_ms": 40,
+                    "tts_mode": args.tts,
+                    "vad": args.vad,
+                    "asr": args.asr,
+                    "asr_model": args.asr_model,
+                    "policy": args.policy,
+                    "aec_ok": bool(args.aec_ok),
+                }
+            )
+            # 握手：等待 session_start（允许直接发二进制时的兼容）
+            first = await asyncio.wait_for(ws.receive(), timeout=20)
+            session_id = None
+            client_meta: dict[str, Any] = {}
+            pending_binary: bytes | None = None
+            if first.get("bytes") is not None:
+                pending_binary = first["bytes"]
+            elif first.get("text") is not None:
+                try:
+                    msg = json.loads(first["text"])
+                except json.JSONDecodeError:
+                    msg = {}
+                if msg.get("type") == "session_start":
+                    session_id = msg.get("session_id")
+                    client_meta = msg.get("client") or {}
+                else:
+                    client_meta = {"first_message": msg}
+            session_id = _safe_session_id(session_id)
+            base_id = session_id
+            n = 1
+            while session_id in state.active:
+                n += 1
+                session_id = "%s-%d" % (base_id, n)
+            session = state.make_session(session_id, transport, clock)
+            state.active[session_id] = session
+            await session.start(t_ms=clock.now_ms(), client_meta=client_meta)
+            ticker = asyncio.create_task(_ticker(session, clock, int(args.tick_ms)))
+            if pending_binary:
+                await session.push_audio(pending_binary, clock.now_ms())
+            while True:
+                raw = await ws.receive()
+                if raw.get("type") == "websocket.disconnect":
+                    break
+                t = clock.now_ms()
+                if raw.get("bytes") is not None:
+                    await session.push_audio(raw["bytes"], t)
+                    continue
+                text = raw.get("text")
+                if text is None:
+                    continue
+                try:
+                    msg = json.loads(text)
+                except json.JSONDecodeError:
+                    await session._send({"type": "error", "message": "非法 JSON"})
+                    continue
+                typ = msg.get("type")
+                if typ in ("audio_end", "ptt_up"):
+                    await session.on_audio_end(t, source=str(typ))
+                elif typ == "playback_event":
+                    await session.on_playback_event(msg, t)
+                elif typ in ("bargein", "stop"):
+                    await session.on_client_bargein(t, reason=str(msg.get("reason") or typ))
+                elif typ == "ping":
+                    await session._send({"type": "pong", "t_ms": t})
+                elif typ == "session_end":
+                    await session.close(t)
+                    break
+                elif typ == "session_start":
+                    await session._send({"type": "error", "message": "会话已开始"})
+                else:
+                    await session._send({"type": "error", "message": "未知消息类型: " + str(typ)})
+        except (WebSocketDisconnect, asyncio.TimeoutError) as exc:
+            if isinstance(exc, asyncio.TimeoutError):
+                pass
+        except Exception as exc:  # pragma: no cover - 运行时保护
+            traceback.print_exc()
+            try:
+                await ws.send_json({"type": "error", "message": repr(exc)})
+            except Exception:
+                pass
+        finally:
+            if ticker is not None and not ticker.done():
+                ticker.cancel()
+                try:
+                    await ticker
+                except (asyncio.CancelledError, Exception):
+                    pass
+            if session is not None:
+                try:
+                    if not session._closed:
+                        await session.close(clock.now_ms())
+                except Exception:
+                    traceback.print_exc()
+                state.active.pop(session.session_id, None)
+            try:
+                await ws.close()
+            except Exception:
+                pass
+
+    return app
+
+
+async def _ticker(session: SessionOrchestrator, clock: SessionClock, tick_ms: int) -> None:
+    """后台决策 tick（100–150ms 一次，覆盖 listening/ready_to_speak/speaking）。"""
+    while not session._closed:
+        await asyncio.sleep(tick_ms / 1000.0)
+        try:
+            await session.tick(clock.now_ms())
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            traceback.print_exc()
+            session.last_error = traceback.format_exc()
+            break
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="P7.0 语音 I/O 最小闭环服务端（无 GPU 路径）")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--llm", default="stub", help="stub（P7.0 唯一实现；qwen 在 P7.1/P7.2）")
+    ap.add_argument("--llm-reply", default="", help="stub LLM 固定回复（留空用模板）")
+    ap.add_argument("--llm-chunk-delay-ms", type=int, default=80)
+    ap.add_argument("--llm-chunk-chars", type=int, default=2)
+    ap.add_argument("--stub-asr-phrase", default="你好，请介绍一下你自己。", help="stub ASR 的脚本文本")
+    ap.add_argument("--asr", default="stub", help="stub | faster-whisper")
+    ap.add_argument("--asr-model", default="base")
+    ap.add_argument("--asr-compute-type", default="int8")
+    ap.add_argument("--asr-language", default="", help="留空自动检测（中英混合建议 zh 或 en）")
+    ap.add_argument("--asr-partial-ms", type=int, default=600)
+    ap.add_argument("--vad", default="stub", help="stub | silero")
+    ap.add_argument("--vad-threshold", type=float, default=0.5)
+    ap.add_argument("--vad-min-silence-ms", type=int, default=300)
+    ap.add_argument("--tts", default="browser", help="browser（SpeechSynthesis） | stub")
+    ap.add_argument("--mode", default="ptt", choices=["ptt", "duplex"])
+    ap.add_argument("--aec-ok", action="store_true", help="AEC 回环检查已通过（duplex 才允许打断判定）")
+    ap.add_argument("--policy", default="sft", choices=["sft", "rule"])
+    ap.add_argument("--tick-ms", type=int, default=120)
+    ap.add_argument("--ready-window-ms", type=int, default=3000)
+    ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
+    ap.add_argument("--log-level", default="info")
+    return ap.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.mode == "duplex" and not args.aec_ok:
+        print(
+            "[P7] 警告：duplex 模式未提供 --aec-ok（AEC 回环检查未通过）→ 禁用打断判定，"
+            "仅保留连续采集；打断测试请先通过回环检查或使用 ptt。",
+            file=sys.stderr,
+        )
+    import uvicorn
+
+    app = create_app(args)
+    uvicorn.run(app, host=args.host, port=args.port, log_level=args.log_level)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
