@@ -6,7 +6,8 @@
 
 | 项 | 值 |
 |---|---|
-| 教师模型 | DeepSeek=DeepSeek-V4.1-Flash-1017-Event；Qwen=qwen3.8-max |
+| 教师模型 | deepseek 槽=DeepSeek-V4.1-Flash-1017-Event；qwen 槽=qwen3.8-max（槽名仅为标签，实际以模型/端点为准） |
+| 教师端点 | deepseek=https://api.scnet.cn/api/llm/v1；qwen=https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1 |
 | 路由（主教师） | dialogue=deepseek；knowledge=qwen；math=qwen |
 | 一致阈值 | dialogue 相似度 ≥ 0.30；knowledge 选项字母一致；math 最终数字一致 |
 | 冲突权重 | 0.50；冲突率 > 0.50 时切断加权（单教师） |
@@ -16,35 +17,39 @@
 
 | 教师 | 成功调用 | prompt tokens | completion tokens |
 |---|---|---|---|
-| deepseek | 860 | 133904 | 178677 |
-| qwen | 892 | 171039 | 368179 |
+| deepseek | 873 | 136181 | 183932 |
+| qwen | 893 | 171438 | 371321 |
 
-- 失败调用 50 次（重试后仍失败，已记录到 teacher_responses.jsonl 的 error 字段）。
+## 语义裁判（对话域兼容性）
+
+- 裁判：qwen3.8-flash @ https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1；模板 p5-judge-agree-v1；判定对数 299（失败 0）；一致率 0.706（冲突率 0.294）
+- 裁判仅用于离线评估；默认 qwen3.8-flash 与 Qwen 教师同厂（有偏差风险，可设 P5_JUDGE_MODEL / P5_JUDGE_BASE 更换）。
+- 对话域一致率用裁判判定；字符 3-gram 代理一致率保留在表中作对照。
 
 ## 兼容性诊断
 
-| 域 | n | 双答 | 一致率 | 冲突率 | 平均相似度 | DeepSeek准确率 | Qwen准确率 | 主教师 | 主教师相对权重 | 加权 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| dialogue | 300 | 298 | 0.121 | 0.879 | 0.206 | - | - | deepseek | 0.341 | 切断(单教师) |
-| knowledge | 295 | 274 | 0.978 | 0.022 | 0.428 | 0.946 | 0.928 | qwen | 0.991 | 开 |
-| math | 299 | 286 | 0.969 | 0.031 | 0.513 | 0.948 | 0.970 | qwen | 1.012 | 开 |
+| 域 | n | 双答 | 一致口径 | 一致率 | 冲突率 | 代理一致率 | 平均相似度 | deepseek(DeepSeek-V4.1-Flash-1017-Event) 准确率 | qwen(qwen3.8-max) 准确率 | 主教师 | 主教师相对权重 | 加权 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dialogue | 300 | 299 | judge | 0.706 | 0.294 | 0.120 | 0.205 | - | - | deepseek | 0.341 | 开 |
+| knowledge | 296 | 280 | proxy | 0.975 | 0.025 | 0.975 | 0.426 | 0.943 | 0.925 | qwen | 0.990 | 开 |
+| math | 299 | 292 | proxy | 0.966 | 0.034 | 0.966 | 0.513 | 0.945 | 0.970 | qwen | 1.013 | 开 |
 
 ## 动态加权
 
 | 域 | 样本数 | 权重均值 | 最小 | 最大 | 主教师失败回退数 | 跳过 |
 |---|---|---|---|---|---|---|
-| dialogue | 300 | 1.000 | 1.000 | 1.000 | 2 | 0 |
-| knowledge | 295 | 1.000 | 0.507 | 1.014 | 2 | 5 |
-| math | 299 | 1.000 | 0.508 | 1.015 | 0 | 1 |
+| dialogue | 300 | 1.000 | 0.585 | 1.716 | 1 | 0 |
+| knowledge | 296 | 1.000 | 0.508 | 1.015 | 2 | 4 |
+| math | 299 | 1.000 | 0.509 | 1.017 | 0 | 1 |
 
 ## 冲突样例（截断到 200 字）
 
-- [dialogue] dlg-0000
-  - 主教师：Great—here’s the quick summary to jot down:  - Decorations: $30 - Gift: $50 - Backup fund: $20 - Total: $100  You’re all set.
-  - 副教师：Sounds good—write down: **$30 decorations, $50 gift, $20 emergency fund**.
 - [dialogue] dlg-0001
   - 主教师：No need to apologize—wildlife is a fair concern. The good news: you can avoid remote bear country and still get authentic Rockies scenery, but “well-maintained” and “no bears” aren’t the same thing. E
   - 副教师：Absolutely—if you want scenery without feeling deep in bear country, stick to **front-range or well-trafficked recreation areas** rather than remote backcountry loops.  Good options to consider:  - **
+- [dialogue] dlg-0002
+  - 主教师：Great—anything else you need before you get started?
+  - 副教师：Exactly. Once verification clears, just start the campaign, upload the videos, and make sure each one has the “Sponsored” tag.
 - [knowledge] kn-0066
   - 主教师：C. Parallel evolution refers to similar evolutionary changes arising independently in two species, which may be related or unrelated.
   - 副教师：B. Convergent evolution — it produces similar traits in different species, often due to similar environmental pressures, even when the species are not closely related.
@@ -60,7 +65,7 @@
 
 ## 说明与限制
 
-- 对话域“一致”用字符 3-gram Jaccard 相似度代理，不是语义/事实正确性判定；knowledge/math 用 gold 更可靠。
+- 对话域一致率由 LLM 语义裁判判定（有裁判偏差风险；同厂模型）；代理 3-gram 相似度仅作对照列。knowledge/math 用 gold 更可靠。
 - 路由按域固定主教师；诊断结果只用于动态加权/回退，不在本轮自动改路由。
 - 训练样本 = 路由主教师回复；权重归一化到域内均值 1；主教师缺失时回退副教师并降权。
 - 数据不入库；API 只走官方标准路由；key 不落盘。

@@ -17,7 +17,7 @@
       "down_proj"
     ],
     "path": "/root/full-duplex-runtime/.cache/p5/lora_adapter.pt",
-    "sha256": "42a1d08484e04b2fe58fabd24efff3f1ef5d8d3372dcf2fb24c27491ca3471c2",
+    "sha256": "e09edc0a48b5897dddfb9f7cd5be63577f9d3ecc38c2f7234aaed84bd155dfba",
     "n_tensors": 504,
     "n_params": 33030144
   },
@@ -37,17 +37,17 @@
   },
   "data": {
     "path": "/root/full-duplex-runtime/.cache/p5/dataset.jsonl",
-    "sha256": "1302ae4a954eca84ccb650f67a6d5c105fa07b7c29b42beabe743581c995d08d",
-    "n_samples": 894,
-    "n_examples_encoded": 893,
+    "sha256": "2e100e8c53afc98c0308eba4561d20ce46c70038c48abed1a05b7c5c674192e0",
+    "n_samples": 895,
+    "n_examples_encoded": 894,
     "domains": {
       "dialogue": 300,
-      "knowledge": 295,
+      "knowledge": 296,
       "math": 299
     },
-    "weight_mean": 1.0000000000000002,
-    "weight_min": 0.5068565996552562,
-    "weight_max": 1.0152801358234296
+    "weight_mean": 1.0,
+    "weight_min": 0.50770166645155,
+    "weight_max": 1.7155631462446226
   },
   "note": "adapter 保存在 .cache（不入库）；基座权重未被修改，回滚即不加载 adapter。"
 }

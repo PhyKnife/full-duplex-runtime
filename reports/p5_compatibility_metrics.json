@@ -1,6 +1,6 @@
 {
   "suite": "p5-compat-v0.1",
-  "created_at": "2027-01-01T00:48:47Z",
+  "created_at": "2027-01-01T02:22:02Z",
   "providers": {
     "deepseek": {
       "model": "DeepSeek-V4.1-Flash-1017-Event",
@@ -22,38 +22,45 @@
     "max_conflict_rate": 0.5
   },
   "n_prompts": 900,
-  "n_dataset": 894,
+  "n_dataset": 895,
+  "judge": {
+    "model": "qwen3.8-flash",
+    "base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "template": "p5-judge-agree-v1",
+    "n_judged": 299,
+    "n_errors": 0,
+    "agreement_rate": 0.705685618729097,
+    "conflict_rate": 0.29431438127090304
+  },
   "diagnostics": {
     "dialogue": {
+      "agreement_mode": "judge",
+      "proxy_agreement_rate": 0.12040133779264214,
+      "n_proxy_both_answered": 299,
       "n_prompts": 300,
       "n_dataset": 300,
       "n_skipped": 0,
-      "n_both_answered": 298,
-      "agreement_rate": 0.12080536912751678,
-      "conflict_rate": 0.8791946308724832,
-      "mean_similarity": 0.20579854131118425,
+      "n_both_answered": 299,
+      "agreement_rate": 0.705685618729097,
+      "conflict_rate": 0.29431438127090304,
+      "mean_similarity": 0.20548808034123736,
       "teacher_accuracy": {
         "deepseek": null,
         "qwen": null
       },
       "teacher_compat_proxy": {
-        "deepseek": 0.20579854131118425,
+        "deepseek": 0.20548808034123736,
         "qwen": 1.0
       },
       "primary": "deepseek",
       "secondary": "qwen",
-      "primary_rel_weight": 0.34134813446929385,
-      "weighting_disabled": true,
+      "primary_rel_weight": 0.34092096585985304,
+      "weighting_disabled": false,
       "weight_mean": 1.0,
-      "weight_min": 1.0,
-      "weight_max": 1.0,
-      "n_fallback": 2,
+      "weight_min": 0.5848714448112851,
+      "weight_max": 1.7155631462446226,
+      "n_fallback": 1,
       "conflict_examples": [
-        {
-          "prompt_id": "dlg-0000",
-          "primary": "Great—here’s the quick summary to jot down:\n\n- Decorations: $30\n- Gift: $50\n- Backup fund: $20\n- Total: $100\n\nYou’re all set.",
-          "secondary": "Sounds good—write down: **$30 decorations, $50 gift, $20 emergency fund**."
-        },
         {
           "prompt_id": "dlg-0001",
           "primary": "No need to apologize—wildlife is a fair concern. The good news: you can avoid remote bear country and still get authentic Rockies scenery, but “well-maintained” and “no bears” aren’t the same thing. E",
@@ -63,20 +70,28 @@
           "prompt_id": "dlg-0002",
           "primary": "Great—anything else you need before you get started?",
           "secondary": "Exactly. Once verification clears, just start the campaign, upload the videos, and make sure each one has the “Sponsored” tag."
+        },
+        {
+          "prompt_id": "dlg-0004",
+          "primary": "Nice — you’re almost done. Want a quick checklist before you hit submit?",
+          "secondary": "Yep. Just make sure the scans are readable, then you should get a confirmation when the upload finishes."
         }
       ]
     },
     "knowledge": {
+      "agreement_mode": "proxy",
+      "proxy_agreement_rate": 0.975,
+      "n_proxy_both_answered": 280,
       "n_prompts": 300,
-      "n_dataset": 295,
-      "n_skipped": 5,
-      "n_both_answered": 274,
-      "agreement_rate": 0.9781021897810219,
-      "conflict_rate": 0.021897810218978103,
-      "mean_similarity": 0.4277583804631567,
+      "n_dataset": 296,
+      "n_skipped": 4,
+      "n_both_answered": 280,
+      "agreement_rate": 0.975,
+      "conflict_rate": 0.025,
+      "mean_similarity": 0.4262626644542794,
       "teacher_accuracy": {
-        "deepseek": 0.9456521739130435,
-        "qwen": 0.9283276450511946
+        "deepseek": 0.9432624113475178,
+        "qwen": 0.9251700680272109
       },
       "teacher_compat_proxy": {
         "deepseek": null,
@@ -84,11 +99,11 @@
       },
       "primary": "qwen",
       "secondary": "deepseek",
-      "primary_rel_weight": 0.9907552212214195,
+      "primary_rel_weight": 0.9903168332171354,
       "weighting_disabled": false,
-      "weight_mean": 1.0000000000000002,
-      "weight_min": 0.5068565996552562,
-      "weight_max": 1.0137131993105124,
+      "weight_mean": 1.0,
+      "weight_min": 0.50770166645155,
+      "weight_max": 1.0154033329031,
       "n_fallback": 2,
       "conflict_examples": [
         {
@@ -102,22 +117,25 @@
           "secondary": "A. Rwanda — recent international reports and UN experts have accused Rwandan state actors of supporting armed groups in eastern DRC, which has been characterized as state-sponsored violence/terrorism."
         },
         {
-          "prompt_id": "kn-0136",
-          "primary": "C — Martha Steward’s point is that theories are wrong if they suggest senescence (biological aging) can be avoided.",
-          "secondary": "A. Martha Stewart’s Senior View rejects the stereotype that aging necessarily means everyone becomes sick or infirm; theories claiming that are described as “very wrong.”"
+          "prompt_id": "kn-0095",
+          "primary": "D. More credit cards reduce the need to hold cash or checking balances for transactions, lowering the demand for money.",
+          "secondary": "C. Higher returns on bonds raise the opportunity cost of holding money, so people choose to hold less money and more interest-bearing assets."
         }
       ]
     },
     "math": {
+      "agreement_mode": "proxy",
+      "proxy_agreement_rate": 0.9657534246575342,
+      "n_proxy_both_answered": 292,
       "n_prompts": 300,
       "n_dataset": 299,
       "n_skipped": 1,
-      "n_both_answered": 286,
-      "agreement_rate": 0.9685314685314685,
-      "conflict_rate": 0.03146853146853147,
-      "mean_similarity": 0.5132854997660977,
+      "n_both_answered": 292,
+      "agreement_rate": 0.9657534246575342,
+      "conflict_rate": 0.03424657534246575,
+      "mean_similarity": 0.5130631114947877,
       "teacher_accuracy": {
-        "deepseek": 0.9475524475524476,
+        "deepseek": 0.9452054794520548,
         "qwen": 0.9698996655518395
       },
       "teacher_compat_proxy": {
@@ -126,11 +144,11 @@
       },
       "primary": "qwen",
       "secondary": "deepseek",
-      "primary_rel_weight": 1.0116546420359944,
+      "primary_rel_weight": 1.0128944283629577,
       "weighting_disabled": false,
       "weight_mean": 1.0,
-      "weight_min": 0.5076400679117148,
-      "weight_max": 1.0152801358234296,
+      "weight_min": 0.5085034013605442,
+      "weight_max": 1.0170068027210883,
       "n_fallback": 0,
       "conflict_examples": [
         {
@@ -151,5 +169,5 @@
       ]
     }
   },
-  "elapsed_s": 3244.1569225788116
+  "elapsed_s": 2585.0982019901276
 }

@@ -6,17 +6,17 @@
 
 | 项 | 值 |
 |---|---|
-| 模型 | Qwen3-4B-Instruct-2507 + LoRA adapter（sha256 42a1d08484e04b2f…） |
+| 模型 | Qwen3-4B-Instruct-2507 + LoRA adapter（sha256 e09edc0a48b5897d…） |
 | 设备 / dtype | cuda / bfloat16（NVIDIA GeForce RTX 4090） |
 | torch / transformers | 2.6.0+cu124 / 5.27.1 |
-| 时间（UTC） | 2027-01-01T01:03:27Z |
+| 时间（UTC） | 2027-01-01T02:36:47Z |
 | seed | 0 |
 
 ## 结果
 
 | 轴 | 数据 | n | 准确率 | 95% CI | 说明 |
 |---|---|---|---|---|---|
-| 知识（MMLU） | cais/mmlu test（MIT） | 14042 | 70.0% | ±0.76pp | 按学科 macro 72.1%；4 选 1 logprob |
+| 知识（MMLU） | cais/mmlu test（MIT） | 14042 | 68.7% | ±0.77pp | 按学科 macro 71.8%；4 选 1 logprob |
 | 数学（GSM8K） | openai/gsm8k test（MIT） | 200 | 95.5% | ±2.87pp | 0-shot CoT greedy，max_new=768；截断 1，抽数失败 0 |
 
 - 数据文件 sha256：mmlu=74a41822ce7d3def；gsm8k=ee7b8da9e381df27（完整值见 metrics JSON）
@@ -27,7 +27,7 @@
 
 | 轴 | 基线 | 当前 | ratio | 判定 |
 |---|---|---|---|---|
-| mmlu | 68.8% | 70.0% | 1.0179 | 通过 |
+| mmlu | 68.8% | 68.7% | 0.9981 | 通过 |
 | gsm8k | 92.0% | 95.5% | 1.0380 | 通过 |
 
 - 总体判定：**通过**

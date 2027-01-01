@@ -1,0 +1,73 @@
+{
+  "suite": "p5-heldout-v0.1",
+  "created_at": "2027-01-01T03:00:54Z",
+  "n_heldout": 50,
+  "heldout_prompts_sha256": "c31e4fc9cc391e41a2b635909c0d714ce11bc96de8f75b347db274df834140da",
+  "heldout_info": {
+    "n_candidates": 2399,
+    "n_train_used_hashes": 300
+  },
+  "model": "/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507",
+  "adapter": "/root/full-duplex-runtime/.cache/p5/lora_adapter.pt",
+  "adapter_sha256": "e09edc0a48b5897dddfb9f7cd5be63577f9d3ecc38c2f7234aaed84bd155dfba",
+  "max_new_tokens": 256,
+  "seed": 42,
+  "judge": {
+    "model": "qwen3.8-flash",
+    "base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+    "template": "p5-judge-pair-v1",
+    "n_calls": 50,
+    "errors": 0
+  },
+  "wins_lora": 41,
+  "wins_base": 9,
+  "ties": 0,
+  "unknown": 0,
+  "win_rate_excl_ties": 0.82,
+  "ci95": 0.10649132922449603,
+  "mean_chars_base": 346.02,
+  "mean_chars_lora": 397.8,
+  "samples": [
+    {
+      "prompt_id": "ho-0000",
+      "user": "Oh, thank goodness. Do I need to book a slot for that?",
+      "base": "No, it's usually done online during orientation—just log in to the student portal and follow the prompts. Easy! 😊",
+      "lora": "It depends on the school, but usually you just show up during orientation week and sign up in person or through a simple online form. If they require booking, they’ll tell you—check the student center’s orientation schedule or ask the international office.",
+      "winner": "lora",
+      "swapped": false
+    },
+    {
+      "prompt_id": "ho-0001",
+      "user": "Okay, how do I even pick one?",
+      "base": "Great question! Here’s how to pick a safe and simple crypto exchange:\n\n1. **Start with a beginner-friendly platform**  \n   Look for exchanges that are easy to use and have clear guides. Top picks for beginners:\n   - **Binance** – Huge selection, good for learning, but has a lot of features (you can ",
+      "lora": "Great question. Here’s a simple checklist to pick a safe exchange:\n\n1. **Start small** – Use a small account, like a demo or a tiny balance, before jumping in.\n2. **Check the country** – Some exchanges are blocked or restricted in your region. Use a local exchange if possible.\n3. **Look for a good s",
+      "winner": "lora",
+      "swapped": true
+    },
+    {
+      "prompt_id": "ho-0002",
+      "user": "That's great. How do I register for this Friday's session?",
+      "base": "Just come along! No need to register—just show up on Friday at the usual spot (usually the library lounge or the student center). We’ll greet you and start chatting right away. 😊  \nIf you’d like, you can bring a topic you’d like to talk about—like travel, hobbies, or your studies—and we’ll help you ",
+      "lora": "I don’t have the exact registration details, but you should check the English Corner’s official page, social media, or contact the organizer directly. If you tell me the group’s name or where you found the post, I can help you find the registration link or instructions.",
+      "winner": "lora",
+      "swapped": true
+    },
+    {
+      "prompt_id": "ho-0003",
+      "user": "Okay, so I basically just shape it and bake it. Seems almost too easy.",
+      "base": "Exactly! Shape it, set it, and bake it—no messy tools, no drying time, no fuss. It’s like sculpting with magic. 🎨🔥",
+      "lora": "Yeah, it’s surprisingly easy—but there are a few things to keep in mind:\n\n- **Shaping:** It’s soft and pliable when warm, so you can sculpt it freely. Cool it a bit before final details.\n- **Baking:** It needs a specific oven temp and time; overbaking makes it brittle, underbaking leaves it soft.\n- ",
+      "winner": "lora",
+      "swapped": true
+    },
+    {
+      "prompt_id": "ho-0004",
+      "user": "I need to decide right now for our hotel catering team building—ropes course or a cooking competition? I'm totally out of time to pitch this!",
+      "base": "Quick pick: **Ropes course** — it builds teamwork, trust, and problem-solving under pressure, which is *exactly* what a catering team needs. Plus, it’s more energizing and less food-related stress! 🏃‍♂️💪\n\nIf you *really* want to go cooking, just say the word — I’ve got a recipe for a team-building m",
+      "lora": "Go with the **cooking competition**—it’s faster to pitch, fits a team-building agenda, and you can make it a fun, low-cost “catering team” challenge. If you want ropes course, you’d need a longer pitch and more logistics.",
+      "winner": "lora",
+      "swapped": false
+    }
+  ],
+  "elapsed_s": 699.946986913681
+}
