@@ -175,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--judge-key-env", default=os.environ.get("P5_JUDGE_KEY_ENV", "DASHSCOPE_API_KEY"))
     ap.add_argument("--judge-max-tokens", type=int, default=200)
     ap.add_argument("--judge-cache", default=str(ROOT / ".cache" / "p5" / "judge_cache.jsonl"))
+    ap.add_argument("--judge-concurrency", type=int, default=4)
     ap.add_argument("--primary-dialogue", default="deepseek")
     ap.add_argument("--primary-knowledge", default="qwen")
     ap.add_argument("--primary-math", default="qwen")
@@ -312,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         dialogue_agreement = {}
         n_judged = n_judge_err = 0
+        pairs = []
         for p in prompts:
             if p.get("domain") != "dialogue":
                 continue
@@ -323,12 +325,28 @@ def main(argv: list[str] | None = None) -> int:
             user_text = next(
                 (m.get("content", "") for m in reversed(p.get("messages", []))
                  if m.get("role") == "user"), "")
-            out = judge.semantic_agreement(user_text, r1["content"], r2["content"])
-            if out.get("agree") is None:
-                n_judge_err += 1
-            else:
-                dialogue_agreement[pid] = bool(out["agree"])
-                n_judged += 1
+            pairs.append((pid, user_text, r1["content"], r2["content"]))
+        print("教师调用完成；语义裁判待判定 %d 对（并发 %d，judge=%s @ %s）" % (
+            len(pairs), args.judge_concurrency, args.judge_model, args.judge_base), flush=True)
+        done = 0
+        with ThreadPoolExecutor(max_workers=max(1, args.judge_concurrency)) as jex:
+            futs = {jex.submit(judge.semantic_agreement, u, a, b): pid
+                    for pid, u, a, b in pairs}
+            for fut in as_completed(futs):
+                pid = futs[fut]
+                try:
+                    out = fut.result()
+                except Exception as exc:
+                    out = {"agree": None, "error": str(exc)[:200]}
+                if out.get("agree") is None:
+                    n_judge_err += 1
+                else:
+                    dialogue_agreement[pid] = bool(out["agree"])
+                    n_judged += 1
+                done += 1
+                if done % 20 == 0 or done == len(pairs):
+                    print("  裁判进度 %d/%d（一致 %d，失败 %d）" % (
+                        done, len(pairs), n_judged, n_judge_err), flush=True)
         vals = list(dialogue_agreement.values())
         rate = (sum(1 for v in vals if v) / len(vals)) if vals else 0.0
         judge_info = {
