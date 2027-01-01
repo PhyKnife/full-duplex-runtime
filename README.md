@@ -99,9 +99,20 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                    # 服务端 Piper TT
 无需真实设备/GPU 的部分已落地（设计见 [docs/P8.md](docs/P8.md)，结果见 [reports/p8_gate_report.md](reports/p8_gate_report.md)）：
 
 - **断线降级/心跳**：服务端断开/发送失败/空闲超时 → 取消生成、停 TTS、`transport_lost` + `session_close.reason`、`log_hash` 可复算（不记 `bargein`）；客户端 5s 心跳、15s 超时、断线停播清队列、重置为继续听、**手动重连（不自动重试）**。
-- **模拟用户门禁**：`bash scripts/run_p8_gate.sh`（CPU/stub，约 30–60s）→ 接话延迟 p95 502.6ms（≤2000）、TTFT p95 122.6ms（≤300）、打断响应（hold→停播上报）p95 4.9ms（≤200）、让出判定延迟 p95 473.8ms（≤900）、抢话率 0/3、误打断率 0/18；会话审计/时间轴/对齐通过。
+- **模拟用户门禁**：`bash scripts/run_p8_gate.sh`（CPU/stub，约 30–60s）→ 接话延迟 p95 508.4ms（≤2000）、TTFT p95 123.0ms（≤300）、打断响应（hold→停播上报）p95 6.7ms（≤200）、让出判定延迟 p95 471.7ms（≤900）、抢话率 0/3、误打断率 0/18；会话审计/时间轴/对齐通过。
 - 新增服务端参数 `--idle-timeout-s`（默认 0）与 `--stub-asr-phrases`；单测 `tests/test_p8_reconnect.py`、`tests/test_p8_gate.py`，全仓 **156 项**通过。
 - **限制**：以上是 stub VAD/ASR/LLM + 模拟客户端瞬时停播的自动结果，**不是真实设备或 4090 真实 4B 的门禁数字**；真实设备人工验收与 P7.2 正式门禁仍阻塞；WebRTC/Opus 延后（`docs/P8.md` §2）。P9 产品化门禁待做。
+
+## P9 产品化门禁（P9.0 本地自动部分已完成；语音 MVP 退出仍阻塞）
+
+设计见 [docs/P9.md](docs/P9.md)，结果见 [reports/p9_gate_report.md](reports/p9_gate_report.md) 与 [reports/p9_privacy_security_audit.md](reports/p9_privacy_security_audit.md)：
+
+- **并发与超限**：`--max-active-sessions`（默认 0=不限；超限返回 `server_busy` 并关闭 1013）；并发 4 会话 × 2 轮全部完成、会话隔离、时间轴/审计/对齐通过、`active_sessions` 归零。
+- **监控埋点**：`GET /metrics`（会话计数/close_reasons/uptime/LLM 预加载耗时，**不含转写或音频**）；`GET /health` 兼容扩展。
+- **隐私/安全自动审核**：`bash scripts/run_p9_gate.sh`（CPU/stub，约 5s）跑并发/超限/监控 + `audit/privacy_check.py`（无音频/模型二进制入库、无 `.cache`/时间轴入库、无凭据值、默认仅本机、在线语音路径无外部云 API）。
+- **灰度/回滚**：`docs/ROLLBACK.md` 增 P9 项与触发信号；6 级灰度顺序见 `docs/P9.md` §4。
+- 单测新增 `tests/test_p9_gate.py`（8 项），全仓 **164 项**通过。
+- **语音 MVP 退出判定：阻塞，不宣称通过**——P7.1 人工/设备验收、P7.2 真实设备正式门禁、真实网络抖动/WebRTC、4090 真实 4B 并发/性能、公网合规评审仍未完成。
 
 ## 说明
 

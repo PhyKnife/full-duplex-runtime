@@ -84,6 +84,8 @@
 - 延迟拆账（VAD + ASR + LLM 首 token + TTS 首包 + 网络抖动）、并发会话、监控埋点、隐私与安全审核、灰度与回滚。
 - 退出条件：语音 MVP 门禁报告通过。
 
+> **P9.0 状态（2027-01-01）**：本地自动部分已完成（并发/超限保护、`/metrics` 监控、隐私/安全自动审核、灰度/回滚 SOP、汇总报告，见 `docs/P9.md`、`reports/p9_gate_report.md`）；**语音 MVP 退出仍阻塞**（P7.1 人工/设备验收、P7.2 真实设备正式门禁、真实网络抖动/WebRTC、4090 真实 4B 并发/性能、公网合规评审），不宣称通过。
+
 依赖：P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9；P7 可在 P4–P6 期间并行准备，P8 依赖 P7。
 
 ## 4. 指标与统计门禁（数值待填）
@@ -99,7 +101,7 @@
 | 工程 | 时机头延迟占比、KV 内存 | profiler / 基准（reports/p6_gate_report.md） | 时机头延迟占比 ≤ 10%（主机 CPU 实测 p50 0.048ms / p95 0.062ms，占 TTFT p95 59.4ms 的 0.105% → 通过）；KV cache p50 40.0 MB / p95 45.8 MB，CUDA 峰值 allocated 8319 MB / reserved 8609 MB（P2 v3）→ 通过 |
 
 > 数字来源：2026-12-31 Demo / P2 / P4-precheck 实测；未测项标“待测”。
-| 语音交互 | 打断响应、接话延迟、抢话率、附和适当率、回合准确率 | 模拟用户脚本 + 回放 + P7 会话时间轴（reports/p7_smoke_*.md、p7_audio_report.md） | P7.0（2027-01-01）：链路/时间轴/取消路径冒烟通过；P7.1 自动部分（2027-01-01）：150ms 对齐门禁（real 词尾偏差 40ms；tts_piper 全项通过、playback_position 0ms）、3 轮连续对话、AEC 回环代码/仿真冒烟、Piper 服务端 TTS 通过；**真实 Chrome 麦克风/扬声器、安静房间 AEC、设备验收与 P7.2 真实 4B 门禁数字仍待做**；P7.2 准备（2027-01-01）：CPU/stub 延迟拆账基线 reports/p7_latency_cpu_report.md（非门禁数字）；4090 4B 自动初值（3 会话 × 2 轮）：热 TTFT p50/p95 61ms、冷加载≈7.1s（报告 reports/p7_latency_4b_report.md；真实设备/更多样本/打断/AEC/P5 LoRA 仍待）；P8.0 模拟用户门禁（2027-01-01，stub，非真实设备门禁）：接话延迟 p95 502.6ms（≤2000，n=9）、TTFT p95 122.6ms（≤300，n=9）、打断响应（hold→停播上报）p95 4.9ms（≤200，n=3）、让出判定延迟 p95 473.8ms（≤900，n=3）、抢话率 0/3、误打断率 0/18 → 全部通过（reports/p8_gate_report.md） |
+| 语音交互 | 打断响应、接话延迟、抢话率、附和适当率、回合准确率 | 模拟用户脚本 + 回放 + P7 会话时间轴（reports/p7_smoke_*.md、p7_audio_report.md） | P7.0（2027-01-01）：链路/时间轴/取消路径冒烟通过；P7.1 自动部分（2027-01-01）：150ms 对齐门禁（real 词尾偏差 40ms；tts_piper 全项通过、playback_position 0ms）、3 轮连续对话、AEC 回环代码/仿真冒烟、Piper 服务端 TTS 通过；**真实 Chrome 麦克风/扬声器、安静房间 AEC、设备验收与 P7.2 真实 4B 门禁数字仍待做**；P7.2 准备（2027-01-01）：CPU/stub 延迟拆账基线 reports/p7_latency_cpu_report.md（非门禁数字）；4090 4B 自动初值（3 会话 × 2 轮）：热 TTFT p50/p95 61ms、冷加载≈7.1s（报告 reports/p7_latency_4b_report.md；真实设备/更多样本/打断/AEC/P5 LoRA 仍待）；P8.0 模拟用户门禁（2027-01-01，stub，非真实设备门禁）：接话延迟 p95 508.4ms（≤2000，n=9）、TTFT p95 123.0ms（≤300，n=9）、打断响应（hold→停播上报）p95 6.7ms（≤200，n=3）、让出判定延迟 p95 471.7ms（≤900，n=3）、抢话率 0/3、误打断率 0/18 → 全部通过（reports/p8_gate_report.md） |
 | 听觉 | ASR 词错误率、端点延迟、VAD 漏检/误检 | ASR/VAD 埋点 | 待定 |
 | 发声 | TTS 首包延迟、自然度 MOS、被打断后残留播放 | 录音评测 + 埋点 | 待定 |
 
@@ -197,7 +199,8 @@
 | P5 多教师蒸馏方案（2026-12-31 决策） | 1A 两教师（DeepSeek 对话/指令域 + Qwen 知识/数学域）；2A 教师全走官方标准 API（DeepSeek / DashScope OpenAI 兼容；不接第三方代理）；3A 只蒸语义 decoder 的 LoRA（r=16、α=32、target 7 模块；基座与时机头冻结）；数据=InteractSpeech train 对话 + MMLU validation 知识 + GSM8K train 数学（不用 test 防污染 P0）；pilot 每域 100 条共 200 条；路由→兼容性诊断→动态加权（冲突降权、冲突率>0.5 切断加权退回单教师）；KL 锚定基座必选；脚本与本地 mock/tiny 冒烟完成，待在 4090 跑出结果 |
 | P0 基座通用能力基线（2026-12-31，4090） | Qwen3-4B-Instruct-2507 零样本基线：MMLU 全量 14042 题 68.8%（95% CI ±0.77pp，按学科 macro 70.8%）；GSM8K 200 题 92.0%（95% CI ±3.76pp，max_new=768，截断 6/200，抽数失败 0）；首跑 max_new=256 时 58.5% 且约 6/10 样本截断，提高上限并修正截断计数后重跑作准；语义门禁 0.98× 以 MMLU 为主判据 |
 | P4 事件级 GRPO（2026-12-31，CPU） | 已实现特征时机头 GRPO（G=8、采样温度 scale=4、FCDR 显式奖励、KL 锚定 SFT、PPO clip 0.2），通过非零方差 ≥20% 门禁（末 epoch 25.3%）；val macro-F1 0.9949 / hold F1 0.9857，**略低于 SFT 0.9959 / 0.9883**（未达“相对 P3 显著提升”退出条件）→ 默认保留 SFT 头，GRPO 头单独存 `weights_grpo_v0.1.json` 不启用；partial-1word/no-partial 下 SFT 与 GRPO 都退化为规则水平（hold F1 0），GRPO 无额外鲁棒性 |
-| P8.0 实时/打断工程自动部分（2027-01-01，CPU） | 断线降级：服务端 `on_transport_lost`（发送失败/断开/空闲超时→`transport_lost`、取消生成、`agent_turn_end cancelled`、`state→listening`、`session_close/session_end.reason`、`log_hash` 可复算、不记 `bargein`、幂等）+ 可选 `--idle-timeout-s`；客户端 5s 心跳/15s 超时、断线停播清队列、重置为继续听、手动重连不自动重试；`--stub-asr-phrases` 支持多轮 stub ASR。模拟用户门禁 `tools/p8_sim_user.py` + `scripts/run_p8_gate.sh`（`sim_latency`/`sim_bargein`/`sim_backchannel`，金标口径 `docs/P8.md` §4.2，在线不写 gold_action）：9 会话全部通过——接话延迟 p95 502.6ms（≤2000）、TTFT p95 122.6ms（≤300）、打断响应（hold→停播上报）p95 4.9ms（≤200）、让出判定延迟 p95 473.8ms（≤900）、抢话率 0/3、误打断率 0/18；单测 +12（全仓 156）。**限制**：stub/模拟客户端瞬时停播结果，非真实设备/4090 真实 4B 门禁；WebRTC/Opus 延后；P7.1 人工验收与 P7.2 正式门禁仍阻塞 |
+| P8.0 实时/打断工程自动部分（2027-01-01，CPU） | 断线降级：服务端 `on_transport_lost`（发送失败/断开/空闲超时→`transport_lost`、取消生成、`agent_turn_end cancelled`、`state→listening`、`session_close/session_end.reason`、`log_hash` 可复算、不记 `bargein`、幂等）+ 可选 `--idle-timeout-s`；客户端 5s 心跳/15s 超时、断线停播清队列、重置为继续听、手动重连不自动重试；`--stub-asr-phrases` 支持多轮 stub ASR。模拟用户门禁 `tools/p8_sim_user.py` + `scripts/run_p8_gate.sh`（`sim_latency`/`sim_bargein`/`sim_backchannel`，金标口径 `docs/P8.md` §4.2，在线不写 gold_action）：9 会话全部通过——接话延迟 p95 508.4ms（≤2000）、TTFT p95 123.0ms（≤300）、打断响应（hold→停播上报）p95 6.7ms（≤200）、让出判定延迟 p95 471.7ms（≤900）、抢话率 0/3、误打断率 0/18（stub 时序小幅波动）；单测 +12（全仓 156）。**限制**：stub/模拟客户端瞬时停播结果，非真实设备/4090 真实 4B 门禁；WebRTC/Opus 延后；P7.1 人工验收与 P7.2 正式门禁仍阻塞 |
+| P9.0 产品化门禁自动部分（2027-01-01，CPU） | 服务端 `--max-active-sessions`（默认 0；超限 `server_busy`+close 1013、计入 `sessions_rejected`）、会话计数与 `/metrics`（不含转写/音频）、`/health` 兼容扩展；`audit/privacy_check.py` 隐私/安全自动审核（无音频/模型二进制入库、无 `.cache`/时间轴入库、无凭据值、默认仅本机、在线路径无外部云 API；人工验收记录仅信息项）；`docs/ROLLBACK.md` 增 P9 行/触发信号；`scripts/run_p9_gate.sh` + `tools/p9_product_gate.py` 汇总报告（并发 4×2 轮全部完成且隔离、审计/对齐通过、`active_sessions=0`；`--max-active-sessions 1` 下第 2 会话被拒、第 1 个正常完成；监控 6 项通过；隐私 5 项 gate 通过；延迟拆账 stub 基线 TTFT p95 125.2ms、接话延迟 p95 438.0ms）；单测 +8（全仓 164）。**语音 MVP 退出判定：阻塞（不宣称通过）**：P7.1 人工/设备验收、P7.2 真实设备正式门禁、真实网络抖动/WebRTC、4090 真实 4B 并发/性能与 P5 LoRA smoke、公网合规评审仍待 |
 
 ## 10. 待决策事项
 

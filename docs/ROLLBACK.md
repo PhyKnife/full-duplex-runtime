@@ -16,6 +16,7 @@
 | 7 | 多教师路由/加权 | 域路由 + 动态加权；冲突率>0.5 自动切断加权 | 已是内置回退：冲突率高 → 单教师；人工可强制单教师（改 `--primary-*` 或 `primary_by_domain`） | `reports/p5_compatibility_report.md` 的 `weighting_disabled` |
 | 8 | 代码/发布 | main 分支 + tag `demo-v0.1`/`demo-v0.2` | `git revert <commit>`（不要强推历史）；紧急回退 `git checkout <tag>` | `python3 -m unittest discover -s tests -t .`；`bash scripts/run_p6_local.sh` |
 | 9 | 语音闭环（P7.0/P7.1 自动部分） | `web/p7` + `runtime/audio` + 本地服务端（默认本机、**纯新增文件，未改 IR/FSM/时机头权重/数据**）；服务端 TTS 默认关闭（`--tts browser`），Piper 仅 `.cache` 模型 | ① 不启动 `scripts/run_p7_demo.sh` 即无语音链路；② `git revert <P7.0/P7.1 commit>` 或在旧 tag 工作；③ AEC 未通过/误打断：用 `--mode ptt` 且不加 `--aec-ok`/`--aec-check`（禁用打断判定），或降级 `--bargein-min-user-ms` 调大/停用持续说话护栏；④ 策略异常回退到 `--policy rule`；⑤ 服务端 TTS 异常：切回 `--tts browser`（SpeechSynthesis 兜底）或 `--tts stub` 测试；⑤b 本地 Transformers LLM（4B/tiny）异常或显存不足：回退 `--llm stub`（P7.1/P7.2 协议链路仍可验证）或换 CPU tiny 做接口测试；⑥ 回环/时间轴异常：停 TTS、清队列、会话重置为继续听，按 docs/P7.md §8 处理 | `PYTHONPATH=.cache/vendor:. python3 -m unittest discover -s tests -t .`；`RUN_REAL=1 bash scripts/run_p7_smoke.sh`；`python3 tools/align_audio_timeline.py --session <dir>`（P7.1 自动场景全过；浏览器模式 playback_position 不适用，需 `--tts piper` 或服务端 TTS 才校验）；`bash scripts/run_p6_local.sh` 确认 P1–P6 不回归 |
+| 10 | P8/P9 工程与产品化（断线降级、模拟用户门禁、并发/监控/隐私审核） | `web/p7/app.js` 心跳+手动重连；`runtime/audio/session.py` `on_transport_lost`；`runtime/audio/server.py` `/metrics`、`--max-active-sessions`（默认 0=不限）、`--idle-timeout-s`（默认 0=关）；`audit/privacy_check.py`；文档/报告 | ① 断线/心跳异常或重连风暴：回退 `web/p7/app.js` 到上一 commit（P8 commit 之前无自动重试），服务端保留会话清理；② 并发超限行为异常（误拒绝/未拒绝）：`--max-active-sessions 0` 关闭上限（回退到 P7/P8 行为），并核查 `/metrics` 计数；③ 监控异常或告警误报：不依赖 `/metrics` 做断流判定，按 `docs/P7_1_MANUAL_ACCEPTANCE.md` 人工流程排查；④ 隐私/安全审核失败：**立即停止分发/演示**，修复后重跑 `bash scripts/run_p9_gate.sh`；⑤ 灰度逐级回退见 `docs/P9.md` §4（ptt/rule/browser TTS/stub LLM）；⑥ 代码回退：`git revert <P8/P9 commit>`，不改历史 | `PYTHONPATH=.cache/vendor:. python3 -m unittest discover -s tests -t .`（156+ 项）；`bash scripts/run_p8_gate.sh`（模拟用户门禁）；`bash scripts/run_p9_gate.sh`（并发/超限/监控/隐私）；`bash scripts/run_p6_local.sh` 确认 P1–P6 不回归 |
 
 ## 触发信号 → 动作（对照 docs/PLAN.md §5）
 
@@ -30,6 +31,8 @@
 | 时间轴不统一（P7 后） | 停训/停评，统一时间基准后再继续 |
 | 数据量 < 20 条 | 结论标记“无统计意义”，不据此做架构决策、不回滚其它组件 |
 | 无 AEC / TTS 不可取消（P7–P9） | 不上线语音；先完成 AEC 与可取消 TTS |
+| 服务端并发拒绝/异常（`sessions_rejected` 升高或 `active_sessions` 不归零，P9） | 检查 `--max-active-sessions` 与客户端重连行为；必要时设 0 关闭上限并重启；记录 `/metrics` 与日志，不自动无限重试 |
+| 监控/隐私异常（`/metrics` 暴露转写/音频或隐私审核未通过，P9） | 立即停止演示/分发，按 `docs/P9.md` §3 修复并重跑 `bash scripts/run_p9_gate.sh`；涉及凭据泄露时立即轮换凭据（不在仓库/日志记录值） |
 | 遇到未知阻塞 | 停止改动、报告错误与判断，不空转；保持仓库/报告可复现 |
 
 ## 回滚后验证（必须，全部通过才算完成）

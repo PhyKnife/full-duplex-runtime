@@ -176,7 +176,7 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 4090 自动测量（预加载+warmup�
 
 - 断线降级：`runtime/audio/session.py` 新增 `on_transport_lost`（发送失败/断开/空闲超时 → `transport_lost`、取消生成、`agent_turn_end cancelled`、`state→listening`、`session_close.reason`、`session_end.reason`、`log_hash` 可复算、不记 `bargein`、幂等）；`runtime/audio/server.py` 断开走降级并新增可选 `--idle-timeout-s`（默认 0）与 `--stub-asr-phrases`；`web/p7/app.js` 新增 5s 心跳/15s 超时、断线停播清队列、重置为继续听、**手动重连（不自动重试）**、主动结束提示区分。
 - 模拟用户门禁：`tools/p8_sim_user.py` + `scripts/run_p8_gate.sh`；场景 `sim_latency`（ptt 3 轮接话/TTFT）、`sim_bargein`（duplex+AEC 静音检查通过、持续非附和 >600ms 让出）、`sim_backchannel`（附和“嗯嗯”不打断）；金标口径见 `docs/P8.md` §4.2（在线不写 gold_action）。
-- 结果（默认 r=3、turns=3，9 会话，32.7s，**全部通过**）：接话延迟 p95 502.6ms（≤2000，n=9）；TTFT p95 122.6ms（≤300，n=9）；打断响应（hold→停播上报）p95 4.9ms（≤200，n=3）；让出判定延迟（用户开口检测→hold，含 600ms 护栏）p95 473.8ms（≤900，n=3）；抢话率 0/3、误打断率 0/18；会话审计/时间轴/对齐通过。报告 `reports/p8_gate_report.md` / `reports/p8_gate_metrics.json`。
+- 结果（默认 r=3、turns=3，9 会话，32.7s，**全部通过**）：接话延迟 p95 508.4ms（≤2000，n=9）；TTFT p95 123.0ms（≤300，n=9）；打断响应（hold→停播上报）p95 6.7ms（≤200，n=3）；让出判定延迟（用户开口检测→hold，含 600ms 护栏）p95 471.7ms（≤900，n=3）；抢话率 0/3、误打断率 0/18；会话审计/时间轴/对齐通过（stub 时序有小幅 run-to-run 波动）。报告 `reports/p8_gate_report.md` / `reports/p8_gate_metrics.json`。
 - 单测：新增 `tests/test_p8_reconnect.py`（4）、`tests/test_p8_gate.py`（8）；全仓 **156 项**通过。
 - **限制/不伪造**：以上为 stub VAD/ASR/LLM + 模拟客户端瞬时停播的自动结果，**不是真实设备或 4090 真实 4B 的门禁数字**；P7.1 人工/设备验收与 P7.2 真实设备正式门禁仍阻塞；WebRTC/Opus 延后（`docs/P8.md` §2 前置条件）。
 - 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`（用户本地填写中）。
@@ -188,5 +188,24 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 4090 自动测量（预加载+warmup�
 旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入状态。
 P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8.0（断线降级/心跳 + 模拟用户门禁）均已完成。
 下一步：P9 产品化门禁（可本地实现部分：并发会话、监控埋点、隐私/安全审核、灰度回滚；延迟拆账已具备）；或按用户方便时进行 P7.1/P8 真实设备人工验收与 P7.2 真实设备正式门禁（不要伪造，需人工/设备；4090 补测需用户租卡）。
+严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可、不把模型/录音/.cache 入库）；依赖装 .cache/vendor；人工验收记录保持用户本地填写状态（不覆盖/不提交）。
+```
+
+## 2027-01-01 追加：P9.0（产品化门禁本地自动部分）完成；语音 MVP 退出仍阻塞
+
+- 并发与超限：`runtime/audio/server.py` 新增 `--max-active-sessions`（默认 0=不限；超限返回 `error code=server_busy` 并关闭 1013，计 `sessions_rejected`，不建会话/不写时间轴）；`ServerState` 计数 `sessions_started/closed/rejected/degraded/transport_lost` 与 `close_reasons`；`/metrics` 监控埋点（不含转写/音频），`/health` 兼容扩展。
+- 隐私/安全：`audit/privacy_check.py`（只读、不输出凭据值）6 项检查全部通过（无音频/模型二进制入库、无 `.cache`/时间轴入库、无凭据值、默认仅本机、在线语音路径无外部云 API、人工验收记录为信息项）；灰度/回滚见 `docs/P9.md` §4 与 `docs/ROLLBACK.md` P9 行。
+- 结果（`bash scripts/run_p9_gate.sh`，并发 4×2 轮，约 5s）：**自动部分通过**——并发会话/超限保护/监控/隐私全过（4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`sessions_started=closed=4`；`--max-active-sessions 1` 时第 2 会话被拒、第 1 个正常完成）；延迟拆账 stub 基线 TTFT p95 125.2ms、接话延迟 p95 438.0ms（stub 时序小幅波动，非真实设备/4B 门禁）。报告 `reports/p9_gate_report.md` / `.json`、`reports/p9_privacy_security_audit.md` / `.json`。
+- 单测：新增 `tests/test_p9_gate.py`（8）；全仓 **164 项**通过。
+- **语音 MVP 退出判定：阻塞，不宣称通过**。阻塞：P7.1 人工/设备验收、P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、4090 真实 4B 并发/性能与 P5 LoRA 服务端 smoke、公网部署/隐私合规人工评审。
+- 未改动：`docs/P7_1_MANUAL_ACCEPTANCE.md`、`reports/p7_1_manual_acceptance.md`（用户本地填写中）。
+
+### 下一次新会话开场指令（真实设备验收 / 4090 补测 / 下一步推进，可直接粘贴）
+```
+继续 full-duplex-runtime 项目（工作区 /home/frankli/dsh-workspace，GitHub: PhyKnife/full-duplex-runtime）。
+先读 AGENTS.md、docs/PLAN.md、docs/P7.md、docs/P8.md、docs/P9.md、docs/TIMELINE_RESUME.md、reports/p8_gate_report.md、reports/p9_gate_report.md、reports/p9_privacy_security_audit.md、reports/p7_audio_report.md §13/§14、docs/P7_1_MANUAL_ACCEPTANCE.md。
+旧 Timeline 树不能跨会话复用（Unknown task tree），请用 timeline_tree 新建一棵任务树，并按 docs/TIMELINE_RESUME.md 填入状态。
+P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8.0、P9.0（本地自动部分）均已完成；全仓 164 项单测通过。
+下一步按用户方便程度选择：① P7.1/P8 真实设备人工验收（桌面 Chrome 麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）→ P7.2 真实设备正式门禁（需人工/设备，不得用自动/stub 数字替代）；② 用户租用 4090 后做可选补测（P7_RUNS=10 扩样本、服务端 --llm-adapter 4B+P5 LoRA smoke、真实 4B 并发/性能）；③ 继续打磨可本地自动化的产品化/文档项。
 严格遵循 AGENTS.md（先计划后实现、每里程碑 commit+push、不贴凭据、不改数据许可、不把模型/录音/.cache 入库）；依赖装 .cache/vendor；人工验收记录保持用户本地填写状态（不覆盖/不提交）。
 ```

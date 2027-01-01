@@ -1,0 +1,579 @@
+{
+  "suite": "p9-product-gate-v0.1",
+  "created_at": "2027-01-01T15:19:56Z",
+  "clients": 4,
+  "turns": 2,
+  "auto_pass": true,
+  "concurrency": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "no_client_error",
+        "ok": true
+      },
+      {
+        "name": "all_sessions_returned",
+        "ok": true
+      },
+      {
+        "name": "unique_session_ids",
+        "ok": true
+      },
+      {
+        "name": "sessions_have_timeline",
+        "ok": true
+      },
+      {
+        "name": "all_timelines_verified",
+        "ok": true
+      },
+      {
+        "name": "all_session_audits_ok",
+        "ok": true
+      },
+      {
+        "name": "all_align_not_failed",
+        "ok": true
+      },
+      {
+        "name": "turns_completed",
+        "ok": true
+      },
+      {
+        "name": "active_sessions_zero",
+        "ok": true
+      },
+      {
+        "name": "sessions_started_match",
+        "ok": true
+      },
+      {
+        "name": "sessions_closed_match",
+        "ok": true
+      },
+      {
+        "name": "no_transport_lost",
+        "ok": true
+      },
+      {
+        "name": "no_rejections_in_normal_run",
+        "ok": true
+      }
+    ],
+    "results": [
+      {
+        "session_id": "p9-conc-20270101-231951-c3",
+        "turns": 2,
+        "log_hash": "c9cb2c0055c54a0a8f5a45f9b151fa3763e9a269796be0bb70c6eaa75f4f2ed4"
+      },
+      {
+        "session_id": "p9-conc-20270101-231951-c1",
+        "turns": 2,
+        "log_hash": "478f257a5b6a501c20aa08a68d9702b16c2233ed1615bf497528f97a2d254f1a"
+      },
+      {
+        "session_id": "p9-conc-20270101-231951-c2",
+        "turns": 2,
+        "log_hash": "4b0042d93320b914efbaa3ff3510fff799fbb4d9bfe93117d548cada6cdcbb8e"
+      },
+      {
+        "session_id": "p9-conc-20270101-231951-c0",
+        "turns": 2,
+        "log_hash": "2d77b50067a782089c92f885a3466033235fe7f0f25a8d94eb24c85a8996b05e"
+      }
+    ],
+    "errors": {},
+    "server_health": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "mode": "ptt",
+      "policy": "rule",
+      "llm": "stub",
+      "llm_model": "",
+      "llm_device": "auto",
+      "llm_dtype": "auto",
+      "llm_adapter": "",
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup": true,
+      "llm_warmup_ms": null,
+      "asr": "stub",
+      "asr_model": "base",
+      "vad": "stub",
+      "tts": "browser",
+      "tts_model": "/home/frankli/dsh-workspace/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx",
+      "aec_ok": false,
+      "aec_check": false,
+      "active_sessions": 0,
+      "max_active_sessions": 0,
+      "sessions_started": 0,
+      "sessions_closed": 0,
+      "sessions_rejected": 0,
+      "web_dir": "/home/frankli/dsh-workspace/web/p7"
+    },
+    "server_metrics": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "uptime_s": 2.3,
+      "active_sessions": 0,
+      "max_active_sessions": 0,
+      "sessions_started": 4,
+      "sessions_closed": 4,
+      "sessions_rejected": 0,
+      "sessions_degraded": 0,
+      "transport_lost": 0,
+      "close_reasons": {
+        "session_end": 4
+      },
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup_ms": null,
+      "mode": "ptt",
+      "policy": "rule",
+      "vad": "stub",
+      "asr": "stub",
+      "tts": "browser",
+      "llm": "stub"
+    },
+    "sessions": [
+      {
+        "session_id": "p9-conc-20270101-231951-c0",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270101-231951-c0",
+        "exists": true,
+        "ok": true,
+        "timeline_verified": true,
+        "timeline_verify_message": "ok",
+        "audit_ok": true,
+        "audit_errors": [],
+        "align_status": "通过（含不适用项）",
+        "n_turns": 2,
+        "turn_status": {
+          "completed": 2
+        },
+        "log_hash": "2d77b50067a782089c92f885a3466033235fe7f0f25a8d94eb24c85a8996b05e",
+        "n_records": 120,
+        "n_bargein": 0,
+        "n_guard_yields": 0,
+        "n_user_speech_starts": 2
+      },
+      {
+        "session_id": "p9-conc-20270101-231951-c1",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270101-231951-c1",
+        "exists": true,
+        "ok": true,
+        "timeline_verified": true,
+        "timeline_verify_message": "ok",
+        "audit_ok": true,
+        "audit_errors": [],
+        "align_status": "通过（含不适用项）",
+        "n_turns": 2,
+        "turn_status": {
+          "completed": 2
+        },
+        "log_hash": "478f257a5b6a501c20aa08a68d9702b16c2233ed1615bf497528f97a2d254f1a",
+        "n_records": 120,
+        "n_bargein": 0,
+        "n_guard_yields": 0,
+        "n_user_speech_starts": 2
+      },
+      {
+        "session_id": "p9-conc-20270101-231951-c2",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270101-231951-c2",
+        "exists": true,
+        "ok": true,
+        "timeline_verified": true,
+        "timeline_verify_message": "ok",
+        "audit_ok": true,
+        "audit_errors": [],
+        "align_status": "通过（含不适用项）",
+        "n_turns": 2,
+        "turn_status": {
+          "completed": 2
+        },
+        "log_hash": "4b0042d93320b914efbaa3ff3510fff799fbb4d9bfe93117d548cada6cdcbb8e",
+        "n_records": 120,
+        "n_bargein": 0,
+        "n_guard_yields": 0,
+        "n_user_speech_starts": 2
+      },
+      {
+        "session_id": "p9-conc-20270101-231951-c3",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270101-231951-c3",
+        "exists": true,
+        "ok": true,
+        "timeline_verified": true,
+        "timeline_verify_message": "ok",
+        "audit_ok": true,
+        "audit_errors": [],
+        "align_status": "通过（含不适用项）",
+        "n_turns": 2,
+        "turn_status": {
+          "completed": 2
+        },
+        "log_hash": "c9cb2c0055c54a0a8f5a45f9b151fa3763e9a269796be0bb70c6eaa75f4f2ed4",
+        "n_records": 121,
+        "n_bargein": 0,
+        "n_guard_yields": 0,
+        "n_user_speech_starts": 2
+      }
+    ]
+  },
+  "overload": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "no_error",
+        "ok": true
+      },
+      {
+        "name": "busy_error_received",
+        "ok": true
+      },
+      {
+        "name": "busy_code_server_busy",
+        "ok": true
+      },
+      {
+        "name": "first_session_completed",
+        "ok": true
+      },
+      {
+        "name": "sessions_rejected_counter",
+        "ok": true
+      },
+      {
+        "name": "sessions_started_one",
+        "ok": true
+      },
+      {
+        "name": "active_sessions_zero",
+        "ok": true
+      },
+      {
+        "name": "first_timeline_verified",
+        "ok": true
+      }
+    ],
+    "result": {
+      "first_session_completed": true,
+      "busy_error_received": true,
+      "busy_code": "server_busy",
+      "timeout": false,
+      "error": null,
+      "first_log_hash": "2c4857b43c30a0eebc972875d1b3e595c36c1c23d0bcf06e62b6565d214cdb87"
+    },
+    "metrics": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "uptime_s": 1.5,
+      "active_sessions": 0,
+      "max_active_sessions": 1,
+      "sessions_started": 1,
+      "sessions_closed": 1,
+      "sessions_rejected": 1,
+      "sessions_degraded": 0,
+      "transport_lost": 0,
+      "close_reasons": {
+        "session_end": 1
+      },
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup_ms": null,
+      "mode": "ptt",
+      "policy": "rule",
+      "vad": "stub",
+      "asr": "stub",
+      "tts": "browser",
+      "llm": "stub"
+    }
+  },
+  "monitoring": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "metrics_fields_present",
+        "ok": true
+      },
+      {
+        "name": "metrics_no_transcript_audio_fields",
+        "ok": true
+      },
+      {
+        "name": "health_compat_fields",
+        "ok": true
+      },
+      {
+        "name": "metrics_config_echo",
+        "ok": true
+      },
+      {
+        "name": "metrics_sessions_started",
+        "ok": true
+      },
+      {
+        "name": "metrics_sessions_closed",
+        "ok": true
+      }
+    ],
+    "metrics": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "uptime_s": 2.3,
+      "active_sessions": 0,
+      "max_active_sessions": 0,
+      "sessions_started": 4,
+      "sessions_closed": 4,
+      "sessions_rejected": 0,
+      "sessions_degraded": 0,
+      "transport_lost": 0,
+      "close_reasons": {
+        "session_end": 4
+      },
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup_ms": null,
+      "mode": "ptt",
+      "policy": "rule",
+      "vad": "stub",
+      "asr": "stub",
+      "tts": "browser",
+      "llm": "stub"
+    },
+    "health": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "mode": "ptt",
+      "policy": "rule",
+      "llm": "stub",
+      "llm_model": "",
+      "llm_device": "auto",
+      "llm_dtype": "auto",
+      "llm_adapter": "",
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup": true,
+      "llm_warmup_ms": null,
+      "asr": "stub",
+      "asr_model": "base",
+      "vad": "stub",
+      "tts": "browser",
+      "tts_model": "/home/frankli/dsh-workspace/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx",
+      "aec_ok": false,
+      "aec_check": false,
+      "active_sessions": 0,
+      "max_active_sessions": 0,
+      "sessions_started": 4,
+      "sessions_closed": 4,
+      "sessions_rejected": 0,
+      "web_dir": "/home/frankli/dsh-workspace/web/p7"
+    }
+  },
+  "privacy": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "no_audio_or_model_binaries_tracked",
+        "ok": true,
+        "gate": true,
+        "info": "已跟踪音频/模型扩展名文件 0 个；非 P3 时机头 .npz 0 个（P3 时机头 npz 4 个：runtime/timing_head/weights_backbone_no-partial.npz, runtime/timing_head/weights_backbone_none.npz, runtime/timing_head/weights_backbone_partial-1word.npz, runtime/timing_head/weights_backbone_v0.1.npz）",
+        "items": []
+      },
+      {
+        "name": "no_cache_or_timeline_tracked",
+        "ok": true,
+        "gate": true,
+        "info": "已跟踪 .cache/时间轴/日志 0 个；.gitignore 覆盖 .cache/ 与 data/derived/：是",
+        "items": []
+      },
+      {
+        "name": "no_secret_values_tracked",
+        "ok": true,
+        "gate": true,
+        "info": "扫描已跟踪文本文件 220 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值）",
+        "items": []
+      },
+      {
+        "name": "server_default_local_bind",
+        "ok": true,
+        "gate": true,
+        "info": "runtime/audio/server.py 的 --host 默认为 127.0.0.1：是",
+        "items": []
+      },
+      {
+        "name": "online_audio_no_external_cloud",
+        "ok": true,
+        "gate": true,
+        "info": "在线语音路径文件 12 个；外部 URL/云 API 命中 0 处（离线评估脚本如 P5/P7.2 语义对照需显式 key，不在在线路径）",
+        "items": []
+      },
+      {
+        "name": "manual_acceptance_record_untouched",
+        "ok": true,
+        "gate": false,
+        "info": "人工验收记录 reports/p7_1_manual_acceptance.md 由用户本地维护；自动审核不读取其内容、不纳入自动提交（当前未提交改动：是）",
+        "items": []
+      }
+    ],
+    "all_pass": true
+  },
+  "latency_stub_baseline": {
+    "n_sessions": 4,
+    "metrics": {
+      "asr_commit_after_speech_end_detect_ms": {
+        "n": 8,
+        "p50": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "description": "VAD speech_end 检测 → ASR committed 投递（含 ASR 转写/排队）"
+      },
+      "asr_commit_after_speech_end_event_ms": {
+        "n": 8,
+        "p50": 245.5,
+        "p95": 248.0,
+        "min": 243.0,
+        "max": 248.0,
+        "mean": 245.6,
+        "description": "真实声学说完（event_t_ms）→ ASR committed 投递"
+      },
+      "speech_end_to_speak_decision_event_ms": {
+        "n": 8,
+        "p50": 274.5,
+        "p95": 286.9,
+        "min": 261.0,
+        "max": 289.0,
+        "mean": 274.6,
+        "description": "真实声学说完（event_t_ms）→ speak 决策"
+      },
+      "speech_end_to_speak_decision_detect_ms": {
+        "n": 8,
+        "p50": 27.5,
+        "p95": 43.9,
+        "min": 13.0,
+        "max": 46.0,
+        "mean": 29.0,
+        "description": "VAD speech_end 检测 → speak 决策"
+      },
+      "decision_to_turn_start_ms": {
+        "n": 8,
+        "p50": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "description": "speak 决策 → agent_turn_start"
+      },
+      "ttft_ms": {
+        "n": 8,
+        "p50": 122.0,
+        "p95": 125.2,
+        "min": 121.0,
+        "max": 127.0,
+        "mean": 122.2,
+        "description": "agent_turn_start → 首 llm_token"
+      },
+      "ttft_ms_first_turn_ms": {
+        "n": 4,
+        "p50": 121.0,
+        "p95": 121.8,
+        "min": 121.0,
+        "max": 122.0,
+        "mean": 121.2,
+        "description": "同会话第 1 轮 TTFT（旧版 4B 含模型加载；启动预加载+warmup 后应接近热态）"
+      },
+      "ttft_ms_after_first_turn_ms": {
+        "n": 4,
+        "p50": 122.0,
+        "p95": 126.2,
+        "min": 122.0,
+        "max": 127.0,
+        "mean": 123.2,
+        "description": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）"
+      },
+      "first_tts_text_ms": {
+        "n": 8,
+        "p50": 139.5,
+        "p95": 143.2,
+        "min": 139.0,
+        "max": 145.0,
+        "mean": 140.1,
+        "description": "agent_turn_start → 首 tts_text"
+      },
+      "first_tts_text_ms_after_first_turn_ms": {
+        "n": 4,
+        "p50": 140.0,
+        "p95": 144.2,
+        "min": 139.0,
+        "max": 145.0,
+        "mean": 141.0,
+        "description": "同会话第 2 轮起首 tts_text（热态）"
+      },
+      "playback_started_ms": {
+        "n": 8,
+        "p50": 149.0,
+        "p95": 153.6,
+        "min": 149.0,
+        "max": 155.0,
+        "mean": 150.0,
+        "description": "agent_turn_start → 首 playback_event started（服务端观测）"
+      },
+      "first_audio_after_speech_end_event_ms": {
+        "n": 8,
+        "p50": 423.5,
+        "p95": 438.0,
+        "min": 410.0,
+        "max": 438.0,
+        "mean": 424.6,
+        "description": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）"
+      },
+      "first_audio_after_speech_end_event_ms_after_first_turn_ms": {
+        "n": 4,
+        "p50": 430.5,
+        "p95": 438.0,
+        "min": 419.0,
+        "max": 438.0,
+        "mean": 429.5,
+        "description": "同会话第 2 轮起 真实声学说完 → 首 playback started（热态）"
+      },
+      "turn_duration_ms": {
+        "n": 8,
+        "p50": 149.0,
+        "p95": 153.6,
+        "min": 149.0,
+        "max": 155.0,
+        "mean": 150.1,
+        "description": "agent_turn_start → agent_turn_end"
+      },
+      "turn_duration_ms_after_first_turn_ms": {
+        "n": 4,
+        "p50": 149.0,
+        "p95": 154.1,
+        "min": 149.0,
+        "max": 155.0,
+        "mean": 150.5,
+        "description": "同会话第 2 轮起回合时长（热态）"
+      }
+    },
+    "totals": {
+      "turns": 8,
+      "bargein": 0,
+      "guard_yields": 0,
+      "user_speech_starts": 8
+    }
+  },
+  "blockers": [
+    "P7.1 人工/设备验收（桌面 Chrome 真实麦克风/扬声器、安静房间 AEC 回环、Android/iPhone）未完成。",
+    "P7.2 真实设备正式门禁与更多样本未完成（不得用 stub/模拟数字代替）。",
+    "真实网络抖动/丢包测量与 WebRTC/Opus 评估延后（需真实设备与网络样本）。",
+    "4090 真实 Qwen3-4B 的并发/性能/延迟门禁与 P5 LoRA 服务端 smoke 未测（需用户租卡）。",
+    "公网部署/隐私合规人工评审未做（本审核仅仓库级自动检查）。"
+  ],
+  "voice_mvp_exit": "阻塞（不宣称通过；需完成阻塞项）",
+  "limitations": [
+    "并发/超限/监控用 stub VAD/ASR/LLM 与本地回环网络验证，不代表 4090 真实 4B 的吞吐/显存/延迟，也不代表真实网络条件。",
+    "隐私/安全为仓库级自动检查（模式匹配+git 跟踪文件清单），不代替人工合规评审。",
+    "延迟拆账复用 P7/P8 的 CPU/stub 基线；真实设备与真实 4B 网络抖动仍阻塞。"
+  ],
+  "elapsed_s": 5.0
+}

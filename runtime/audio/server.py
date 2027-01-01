@@ -77,6 +77,15 @@ class ServerState:
         self.llm_load_ms: float | None = None
         self.llm_warmup_ms: float | None = None
         self.active: dict[str, SessionOrchestrator] = {}
+        self.started_monotonic = time.monotonic()
+        self.counters: dict[str, int] = {
+            "sessions_started": 0,
+            "sessions_closed": 0,
+            "sessions_rejected": 0,
+            "sessions_degraded": 0,
+            "transport_lost": 0,
+        }
+        self.close_reasons: dict[str, int] = {}
 
     def preload(self) -> None:
         """预加载真实组件（避免首个请求阻塞事件循环太久）。"""
@@ -216,7 +225,35 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 "aec_ok": bool(args.aec_ok),
                 "aec_check": bool(args.aec_check),
                 "active_sessions": len(state.active),
+                "max_active_sessions": int(getattr(args, "max_active_sessions", 0) or 0),
+                "sessions_started": state.counters["sessions_started"],
+                "sessions_closed": state.counters["sessions_closed"],
+                "sessions_rejected": state.counters["sessions_rejected"],
                 "web_dir": str(WEB_DIR),
+            }
+        )
+
+    @app.get("/metrics")
+    async def metrics() -> JSONResponse:
+        """P9 监控埋点：只含计数/配置，不含转写文本或音频。"""
+        return JSONResponse(
+            {
+                "ok": True,
+                "service": "full-duplex-p7",
+                "uptime_s": round(time.monotonic() - state.started_monotonic, 1),
+                "active_sessions": len(state.active),
+                "max_active_sessions": int(getattr(args, "max_active_sessions", 0) or 0),
+                **state.counters,
+                "close_reasons": dict(state.close_reasons),
+                "llm_preloaded": state.shared_llm is not None,
+                "llm_load_ms": state.llm_load_ms,
+                "llm_warmup_ms": state.llm_warmup_ms,
+                "mode": args.mode,
+                "policy": args.policy,
+                "vad": args.vad,
+                "asr": args.asr,
+                "tts": args.tts,
+                "llm": args.llm,
             }
         )
 
@@ -271,6 +308,25 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 else:
                     client_meta = {"first_message": msg}
             session_id = _safe_session_id(session_id)
+            max_sessions = int(getattr(args, "max_active_sessions", 0) or 0)
+            if max_sessions > 0 and len(state.active) >= max_sessions:
+                state.counters["sessions_rejected"] += 1
+                try:
+                    await ws.send_json(
+                        {
+                            "type": "error",
+                            "code": "server_busy",
+                            "message": "服务端并发会话已满（max_active_sessions=%d）" % max_sessions,
+                            "active_sessions": len(state.active),
+                        }
+                    )
+                except Exception:
+                    pass
+                try:
+                    await ws.close(code=1013)
+                except Exception:
+                    pass
+                return
             base_id = session_id
             n = 1
             while session_id in state.active:
@@ -278,6 +334,7 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 session_id = "%s-%d" % (base_id, n)
             session = state.make_session(session_id, transport, clock)
             state.active[session_id] = session
+            state.counters["sessions_started"] += 1
             await session.start(t_ms=clock.now_ms(), client_meta=client_meta)
             ticker = asyncio.create_task(_ticker(session, clock, int(args.tick_ms)))
             if pending_binary:
@@ -346,6 +403,13 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 except Exception:
                     traceback.print_exc()
                 state.active.pop(session.session_id, None)
+                state.counters["sessions_closed"] += 1
+                reason_final = getattr(session, "_degraded_reason", None) or disconnect_reason
+                state.close_reasons[reason_final] = state.close_reasons.get(reason_final, 0) + 1
+                if session.degraded:
+                    state.counters["sessions_degraded"] += 1
+                if reason_final != "session_end":
+                    state.counters["transport_lost"] += 1
             try:
                 await ws.close()
             except Exception:
@@ -414,6 +478,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="duplex+AEC 下用户持续说话（非附和）超过该时长 → 护栏让出")
     ap.add_argument("--idle-timeout-s", type=float, default=0.0,
                     help="P8：连接空闲超时（秒；默认 0=关闭）。客户端 5s 心跳；开启后无任何消息/音频则按断线降级")
+    ap.add_argument("--max-active-sessions", type=int, default=0,
+                    help="P9：同时活跃会话上限（默认 0=不限）；超限的新连接返回 error code=server_busy 并关闭（1013）")
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
     ap.add_argument("--ssl-keyfile", default="", help="HTTPS 私钥路径（iPhone Safari / 非 localhost 需要；留空为 HTTP）")
     ap.add_argument("--ssl-certfile", default="", help="HTTPS 证书路径（与 --ssl-keyfile 成对使用）")
