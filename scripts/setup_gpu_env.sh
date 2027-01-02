@@ -73,13 +73,16 @@ if [ "$need_install" = "1" ]; then
 fi
 
 # 系统自带的 CUDA torch 会被上面直接跳过安装，但 transformers/accelerate 仍是 4B 运行必需。
-# 用 --no-deps 安装二者，避免 pip 因依赖解析重复安装/覆盖 torch；其余纯 Python 依赖显式补齐。
+# transformers 按自身依赖约束正常安装（tokenizers 有严格版本区间，不能无约束装最新版）；
+# accelerate 用 --no-deps，避免 pip 因依赖解析重复安装/覆盖 torch。
 ENSURE_PIP_ARGS=(--disable-pip-version-check --timeout 60 --retries 3 --target "$VENDOR")
 if ! PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 -c "import transformers, accelerate" >/dev/null 2>&1; then
-  echo "确保 transformers/accelerate 可用（--no-deps 安装，避免重复安装 torch）..."
-  python3 -m pip install "${ENSURE_PIP_ARGS[@]}" --no-deps --upgrade transformers accelerate
-  python3 -m pip install "${ENSURE_PIP_ARGS[@]}" --upgrade \
-    numpy pyyaml packaging requests tqdm regex tokenizers safetensors huggingface_hub typer psutil
+  echo "确保 transformers/accelerate 可用（transformers 按其约束解析依赖；accelerate --no-deps 避免重复安装 torch）..."
+  # 清掉不兼容的旧 tokenizers（常见：被无版本约束装成 1.x，与 transformers 要求冲突）
+  rm -rf "$VENDOR/tokenizers" "$VENDOR"/tokenizers-*.dist-info "$VENDOR"/tokenizers-*.data 2>/dev/null || true
+  python3 -m pip install "${ENSURE_PIP_ARGS[@]}" --upgrade transformers
+  python3 -m pip install "${ENSURE_PIP_ARGS[@]}" --no-deps --upgrade accelerate
+  python3 -m pip install "${ENSURE_PIP_ARGS[@]}" --upgrade psutil
 fi
 
 PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 - <<'PY'

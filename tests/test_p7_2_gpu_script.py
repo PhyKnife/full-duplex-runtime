@@ -120,14 +120,23 @@ class TestP7GpuGateScript(unittest.TestCase):
         # 新镜像缺 numpy：语音依赖用 --no-deps 安装不会补依赖，需显式补齐
         setup = (ROOT / "scripts" / "setup_p7_env.sh").read_text(encoding="utf-8")
         self.assertIn("基础运行时依赖", setup)
-        self.assertIn("numpy pyyaml tqdm tokenizers huggingface_hub safetensors packaging requests", setup)
+        self.assertIn("numpy pyyaml tqdm huggingface_hub safetensors packaging requests", setup)
         self.assertIn("protobuf flatbuffers coloredlogs numpy", setup)
+        # tokenizers 不能无约束装（会拉 1.x 与 transformers 冲突）：交给 transformers 依赖解析
+        self.assertNotIn("numpy pyyaml tqdm tokenizers", setup)
+        self.assertIn('if ! PYTHONPATH="$VENDOR" "$PY" -c "import transformers"', setup)
+        self.assertIn('rm -rf "$VENDOR/tokenizers"', setup)
+        self.assertIn('"$PY" -m pip install "${PIP_OPTS[@]}" --upgrade transformers', setup)
 
     def test_setup_gpu_env_ensures_transformers_when_torch_skipped(self):
         # 系统自带 CUDA torch 时 setup_gpu_env 会跳过 torch 安装，但仍需 transformers/accelerate
         setup = (ROOT / "scripts" / "setup_gpu_env.sh").read_text(encoding="utf-8")
         self.assertIn("import transformers, accelerate", setup)
-        self.assertIn("--no-deps --upgrade transformers accelerate", setup)
+        self.assertIn("--upgrade transformers", setup)
+        self.assertIn("--no-deps --upgrade accelerate", setup)
+        self.assertIn('rm -rf "$VENDOR/tokenizers"', setup)
+        # 不再无约束一起装 tokenizers（tokenizers 1.x 会破坏 transformers）
+        self.assertNotIn("regex tokenizers safetensors", setup)
         self.assertIn("ENSURE_PIP_ARGS", setup)
 
 

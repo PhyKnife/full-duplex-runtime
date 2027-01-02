@@ -25,12 +25,28 @@ fi
 
 # 新 GPU 镜像常见缺 numpy 等基础运行时依赖：语音依赖用 --no-deps 安装不会自动补，
 # 会导致 silero-vad/onnxruntime/scipy/faster-whisper 在实例化时才报 ModuleNotFoundError。
-if ! PYTHONPATH="$VENDOR" "$PY" -c "import numpy, yaml, tqdm, tokenizers, huggingface_hub, safetensors, packaging, requests" >/dev/null 2>&1; then
-  echo "[core] 补齐基础运行时依赖（numpy/pyyaml/tqdm/tokenizers/huggingface_hub/safetensors/packaging/requests）到 $VENDOR"
+# 注意：tokenizers 不在这里无约束安装（它必须与 transformers 的严格版本区间匹配，
+# 无约束会装成 1.x 导致 transformers ImportError）；交给下面的 transformers 依赖解析。
+if ! PYTHONPATH="$VENDOR" "$PY" -c "import numpy, yaml, tqdm, huggingface_hub, safetensors, packaging, requests" >/dev/null 2>&1; then
+  echo "[core] 补齐基础运行时依赖（numpy/pyyaml/tqdm/huggingface_hub/safetensors/packaging/requests）到 $VENDOR"
   "$PY" -m pip install "${PIP_OPTS[@]}" --upgrade \
-    numpy pyyaml tqdm tokenizers huggingface_hub safetensors packaging requests
+    numpy pyyaml tqdm huggingface_hub safetensors packaging requests
 else
   echo "[core] 基础运行时依赖已存在"
+fi
+
+# transformers 可导入即说明 tokenizers 版本匹配；导入失败（如 tokenizers 版本冲突）时按
+# transformers 自己的依赖约束重装，先清掉 vendor 里不兼容的旧 tokenizers。
+if ! PYTHONPATH="$VENDOR" "$PY" -c "import transformers" >/dev/null 2>&1; then
+  if PYTHONPATH="$VENDOR" "$PY" -c "import torch" >/dev/null 2>&1; then
+    echo "[core] 修复/安装 transformers 及其依赖（按 transformers 约束解析 tokenizers，不重装 torch）"
+    rm -rf "$VENDOR/tokenizers" "$VENDOR"/tokenizers-*.dist-info "$VENDOR"/tokenizers-*.data 2>/dev/null || true
+    "$PY" -m pip install "${PIP_OPTS[@]}" --upgrade transformers
+  else
+    echo "[core] 未装 torch，跳过 transformers 补齐（llm_local 需先运行 setup_gpu_env.sh 或安装 torch）"
+  fi
+else
+  echo "[core] transformers 可用"
 fi
 
 if [ "$MODE" = "minimal" ]; then
