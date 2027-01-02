@@ -18,6 +18,8 @@
 #   P7_GATE_SETUP_TIMEOUT_S=7200  单步准备（torch/P7 依赖/模型下载）的超时秒数（0=不限时；模型约 8GB，慢链路可能数十分钟）
 #   P7_TTS=browser|piper   默认 browser；piper 需 .cache 下声音模型（setup 会下载）
 #   P7_ASR_MODEL=small     默认 small（4090 推荐）；安装/校验 faster-whisper 模型
+#   P7_ASR_DEVICE=cuda|cpu faster-whisper 设备（默认 cuda；4090 上 GPU 显著降低 ASR 收尾与首音频延迟）
+#   P7_ASR_COMPUTE_TYPE=int8_float16|int8   ASR 计算类型（默认：cuda→int8_float16，cpu→int8）
 #   P7_PORT=8000           监听 127.0.0.1:PORT（默认仅本机，不暴露公网）
 #   P7_GATE_BIND_HOST=127.0.0.1|0.0.0.0  监听地址；用云平台隧道/端口映射（代理从实例外部连）时设 0.0.0.0
 #   P7_LLM_MODEL=/path/Qwen3-4B-Instruct-2507  P7_LLM_MAX_NEW_TOKENS=96  等
@@ -38,9 +40,26 @@ export HF_HOME="${HF_HOME:-$ROOT/.cache/huggingface}"
 export HF_HUB_DISABLE_XET="${HF_HUB_DISABLE_XET:-1}"
 export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"
 export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
+# ctranslate2 在 CUDA 上需要 cuBLAS/cuDNN 动态库（torch 的 nvidia-* 轮子在 vendor/nvidia/*/lib）
+NV_LIB_PATH=""
+for d in "$ROOT"/.cache/vendor/nvidia/*/lib; do
+  if [ -d "$d" ]; then NV_LIB_PATH="${NV_LIB_PATH:+$NV_LIB_PATH:}$d"; fi
+done
+if [ -n "$NV_LIB_PATH" ]; then
+  export LD_LIBRARY_PATH="$ROOT/.cache/vendor:$NV_LIB_PATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 
 MODEL="${P7_LLM_MODEL:-$ROOT/.cache/models/Qwen3-4B-Instruct-2507}"
 ASR_MODEL="${P7_ASR_MODEL:-small}"
+ASR_DEVICE="${P7_ASR_DEVICE:-cuda}"
+ASR_COMPUTE="${P7_ASR_COMPUTE_TYPE:-}"
+if [ -z "$ASR_COMPUTE" ]; then
+  if [ "$ASR_DEVICE" = "cuda" ]; then ASR_COMPUTE="int8_float16"; else ASR_COMPUTE="int8"; fi
+fi
+case "$ASR_DEVICE" in
+  cpu|cuda) ;;
+  *) echo "错误：P7_ASR_DEVICE 仅支持 cpu 或 cuda（当前: $ASR_DEVICE）" >&2; exit 2 ;;
+esac
 TTS="${P7_TTS:-browser}"
 PORT="${P7_PORT:-8000}"
 BIND_HOST="${P7_GATE_BIND_HOST:-127.0.0.1}"
@@ -138,6 +157,26 @@ for mod in ("numpy", "transformers", "silero_vad", "faster_whisper"):
         print("错误：%s 不可用：%r（运行 bash scripts/setup_p7_env.sh 补齐，或勿跳过准备步骤）" % (mod, exc), file=sys.stderr)
         sys.exit(1)
 PY
+# faster-whisper 设备预检：默认 cuda（4090 GPU）失败会明确报错，避免回退 CPU 跑出很慢的数字
+if ! P7_ASR_DEVICE="$ASR_DEVICE" P7_ASR_COMPUTE_TYPE="$ASR_COMPUTE" P7_ASR_MODEL="$ASR_MODEL" python3 - <<'PY'
+import os, pathlib, sys
+from faster_whisper import WhisperModel
+dev = os.environ.get("P7_ASR_DEVICE", "cuda")
+ct = os.environ.get("P7_ASR_COMPUTE_TYPE", "int8_float16")
+model = os.environ.get("P7_ASR_MODEL", "small")
+try:
+    WhisperModel(model, device=dev, compute_type=ct,
+                 download_root=str(pathlib.Path(".cache") / "models" / "faster-whisper"))
+except Exception as exc:
+    print("错误：faster-whisper 预检失败（device=%s compute=%s）: %r" % (dev, ct, exc), file=sys.stderr)
+    print("  若用 CUDA：确认驱动与 cuDNN/cuBLAS（.cache/vendor/nvidia/*/lib；缺可 pip install --target .cache/vendor nvidia-cublas-cu12 nvidia-cudnn-cu12）；也可显式 P7_ASR_DEVICE=cpu（会明显变慢）", file=sys.stderr)
+    sys.exit(1)
+print("faster-whisper 预检 OK: model=%s device=%s compute=%s" % (model, dev, ct))
+PY
+then
+  echo "错误：ASR 预检失败（P7_ASR_DEVICE=$ASR_DEVICE P7_ASR_COMPUTE_TYPE=$ASR_COMPUTE）；可设 P7_ASR_DEVICE=cpu 回退但会明显变慢" >&2
+  exit 1
+fi
 if ! MODEL_DIR="$MODEL" bash scripts/download_model.sh --check >/dev/null 2>&1; then
   echo "错误：缺少或不完整的 4B 模型：$MODEL（用 MODEL_DIR=\"$MODEL\" bash scripts/download_model.sh --check 可看到具体缺失项；P7_AUTO_DOWNLOAD=1 运行续传；模型不进 Git）" >&2
   exit 1
@@ -154,7 +193,7 @@ if [ "$TTS" = "piper" ] && ! python3 -c "import piper" >/dev/null 2>&1; then
   echo "错误：P7_TTS=piper 但 piper 不可用（piper-phonemize 1.1.0 无当前 Python 版本 wheel，常见于 3.12+）；改用 P7_TTS=browser，或换 Python 3.10/3.11 环境" >&2
   exit 1
 fi
-echo "模型就绪：4B=$MODEL | ASR=$ASR_MODEL | TTS=$TTS"
+echo "模型就绪：4B=$MODEL | ASR=$ASR_MODEL($ASR_DEVICE/$ASR_COMPUTE) | TTS=$TTS"
 if [ "$PHASE" = "check" ]; then
   echo "环境/模型检查通过（未启动服务）。下一步：bash scripts/run_p7_2_device_gate_gpu.sh ptt 或 duplex"
   exit 0
@@ -176,6 +215,7 @@ env \
   P7_LLM_ADAPTER="${P7_LLM_ADAPTER:-}" \
   P7_VAD=silero \
   P7_ASR=faster-whisper P7_ASR_MODEL="$ASR_MODEL" P7_ASR_LANGUAGE="${P7_ASR_LANGUAGE:-zh}" \
+  P7_ASR_DEVICE="$ASR_DEVICE" P7_ASR_COMPUTE_TYPE="$ASR_COMPUTE" \
   P7_ASR_PARTIAL_MS="${P7_ASR_PARTIAL_MS:-1500}" \
   P7_TTS="$TTS" \
   P7_HOST="$BIND_HOST" P7_PORT="$PORT" \
@@ -227,9 +267,10 @@ fi
 HEALTH_JSON="$HEALTH" python3 - <<'PY'
 import json, os
 d = json.loads(os.environ.get("HEALTH_JSON") or "{}")
-print("健康检查：mode=%s llm=%s preloaded=%s load_ms=%s warmup_ms=%s vad=%s asr=%s(%s) tts=%s aec_check=%s active_sessions=%s" % (
+print("健康检查：mode=%s llm=%s preloaded=%s load_ms=%s warmup_ms=%s vad=%s asr=%s(%s/%s/%s) tts=%s aec_check=%s active_sessions=%s" % (
     d.get("mode"), d.get("llm"), d.get("llm_preloaded"), d.get("llm_load_ms"), d.get("llm_warmup_ms"),
-    d.get("vad"), d.get("asr"), d.get("asr_model"), d.get("tts"), d.get("aec_check"), d.get("active_sessions")))
+    d.get("vad"), d.get("asr"), d.get("asr_model"), d.get("asr_device"), d.get("asr_compute_type"),
+    d.get("tts"), d.get("aec_check"), d.get("active_sessions")))
 PY
 
 # ---------- 5. 操作提示 ----------

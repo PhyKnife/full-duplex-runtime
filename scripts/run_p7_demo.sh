@@ -18,6 +18,16 @@ export HF_HUB_DISABLE_XET="${HF_HUB_DISABLE_XET:-1}"
 export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"
 export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
 
+# faster-whisper/ctranslate2 在 CUDA 上需要 cuBLAS/cuDNN 动态库；torch 的 nvidia-* 轮子装在
+# .cache/vendor/nvidia/*/lib，加入 LD_LIBRARY_PATH 以便 ctranslate2 找到（CPU ASR 不受影响）。
+NV_LIB_PATH=""
+for d in "$ROOT"/.cache/vendor/nvidia/*/lib; do
+  if [ -d "$d" ]; then NV_LIB_PATH="${NV_LIB_PATH:+$NV_LIB_PATH:}$d"; fi
+done
+if [ -n "$NV_LIB_PATH" ]; then
+  export LD_LIBRARY_PATH="$ROOT/.cache/vendor:$NV_LIB_PATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
 if ! PYTHONPATH="$ROOT/.cache/vendor" python3 -c "import fastapi, uvicorn, websockets" >/dev/null 2>&1; then
   echo "缺少 P7 依赖，先运行 bash scripts/setup_p7_env.sh" >&2
   exit 1
@@ -47,6 +57,7 @@ exec python3 -m runtime.audio.server \
   --llm-chunk-delay-ms "${P7_LLM_CHUNK_DELAY_MS:-80}" \
   --llm-chunk-chars "${P7_LLM_CHUNK_CHARS:-2}" \
   --asr "${P7_ASR:-stub}" --asr-model "${P7_ASR_MODEL:-base}" \
+  --asr-device "${P7_ASR_DEVICE:-cpu}" --asr-compute-type "${P7_ASR_COMPUTE_TYPE:-int8}" \
   --asr-language "${P7_ASR_LANGUAGE:-}" --asr-partial-ms "${P7_ASR_PARTIAL_MS:-1500}" \
   --stub-asr-phrase "${P7_STUB_ASR_PHRASE:-你好，请介绍一下你自己。}" \
   --vad "${P7_VAD:-stub}" --vad-threshold "${P7_VAD_THRESHOLD:-0.5}" \

@@ -1,3 +1,4 @@
+> **ASR 用 GPU**：门禁脚本默认 `P7_ASR_DEVICE=cuda`、`P7_ASR_COMPUTE_TYPE=int8_float16`（server 默认仍 cpu）；`check` 会做 faster-whisper 设备预检，失败可显式 `P7_ASR_DEVICE=cpu`（很慢）或补 `nvidia-cublas-cu12`/`nvidia-cudnn-cu12`；`run_p7_demo.sh` 会把 `.cache/vendor/nvidia/*/lib` 加入 `LD_LIBRARY_PATH`；`/health` 含 `asr_device`/`asr_compute_type`。此前 4090 会话是 CPU ASR，延迟数字需 GPU 重跑更新。
 # P7.2 准备与 4090 复测 Runbook（不改变 P7.1 人工验收计划）
 
 > 适用：P7.1 自动部分已完成、P7.1 人工验收待续（见 `docs/P7_1_MANUAL_ACCEPTANCE.md`）。

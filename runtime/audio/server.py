@@ -120,14 +120,32 @@ class ServerState:
         if self.args.asr in ("faster-whisper", "whisper", "faster_whisper"):
             proto = FasterWhisperASR(
                 model_size=self.args.asr_model,
-                device="cpu",
+                device=self.args.asr_device,
                 compute_type=self.args.asr_compute_type,
                 language=self.args.asr_language or None,
                 partial_interval_ms=self.args.asr_partial_ms,
                 download_root=str(ROOT / ".cache" / "models" / "faster-whisper"),
             )
-            proto._load()
+            try:
+                proto._load()
+            except Exception as exc:
+                print(
+                    "[P7] Faster-whisper 预加载失败（device=%s compute=%s）: %r"
+                    % (self.args.asr_device, self.args.asr_compute_type, exc),
+                    flush=True,
+                )
+                print(
+                    "[P7] 若为 CUDA：检查驱动与 cuDNN/cuBLAS（.cache/vendor/nvidia/*/lib；缺可 pip install --target .cache/vendor nvidia-cublas-cu12 nvidia-cudnn-cu12）；"
+                    "也可显式设 --asr-device cpu / P7_ASR_DEVICE=cpu（会明显变慢）",
+                    flush=True,
+                )
+                raise
             self.shared_whisper = proto._model
+            print(
+                "[P7] Faster-whisper 预加载完成: model=%s device=%s compute=%s"
+                % (self.args.asr_model, self.args.asr_device, self.args.asr_compute_type),
+                flush=True,
+            )
         if self.args.llm in ("transformers", "hf", "qwen3-0.6b", "qwen3-4b", "qwen3"):
             llm = create_llm(
                 self.args.llm,
@@ -162,7 +180,7 @@ class ServerState:
         if args.asr in ("faster-whisper", "whisper", "faster_whisper"):
             asr_kwargs = {
                 "model_size": args.asr_model,
-                "device": "cpu",
+                "device": args.asr_device,
                 "compute_type": args.asr_compute_type,
                 "language": args.asr_language or None,
                 "partial_interval_ms": args.asr_partial_ms,
@@ -261,6 +279,8 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 "llm_warmup_ms": state.llm_warmup_ms,
                 "asr": args.asr,
                 "asr_model": args.asr_model,
+                "asr_device": args.asr_device,
+                "asr_compute_type": args.asr_compute_type,
                 "vad": args.vad,
                 "tts": args.tts,
                 "tts_model": args.tts_model,
@@ -499,6 +519,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="stub ASR 多轮脚本短语（用 | 分隔；设置了则按轮依次使用，优先于 --stub-asr-phrase）")
     ap.add_argument("--asr", default="stub", help="stub | faster-whisper")
     ap.add_argument("--asr-model", default="base")
+    ap.add_argument("--asr-device", default="cpu", choices=["cpu", "cuda"],
+                    help="faster-whisper 设备（默认 cpu；4090 真机门禁建议 cuda + int8_float16）")
     ap.add_argument("--asr-compute-type", default="int8")
     ap.add_argument("--asr-language", default="", help="留空自动检测（中英混合建议 zh 或 en）")
     ap.add_argument("--asr-partial-ms", type=int, default=1500,

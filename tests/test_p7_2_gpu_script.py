@@ -65,6 +65,10 @@ class TestP7GpuGateScript(unittest.TestCase):
             "P7_GATE_BIND_HOST",
             'P7_HOST="$BIND_HOST"',
             "0.0.0.0",
+            "P7_ASR_DEVICE:-cuda",
+            "int8_float16",
+            "P7_ASR_COMPUTE_TYPE",
+            "faster-whisper 预检 OK",
         ):
             self.assertIn(needle, self.text, "脚本缺少关键步骤: " + needle)
 
@@ -195,6 +199,26 @@ class TestP7GpuGateScript(unittest.TestCase):
         # P7_TTS=piper 时门禁预检 piper 可导入
         self.assertIn('import piper', self.text)
         self.assertIn("piper-phonemize 1.1.0 无当前 Python 版本 wheel", self.text)
+
+    def test_asr_device_gpu_default_and_demo_passthrough(self):
+        # 4090 上 ASR 默认用 GPU（过去 server 硬编码 cpu，识别很慢、首音频超目标）
+        demo = (ROOT / "scripts" / "run_p7_demo.sh").read_text(encoding="utf-8")
+        self.assertIn('--asr-device "${P7_ASR_DEVICE:-cpu}"', demo)
+        self.assertIn('--asr-compute-type "${P7_ASR_COMPUTE_TYPE:-int8}"', demo)
+        self.assertIn("nvidia/*/lib", demo)
+        self.assertIn("LD_LIBRARY_PATH", demo)
+        self.assertIn('P7_ASR_DEVICE="$ASR_DEVICE" P7_ASR_COMPUTE_TYPE="$ASR_COMPUTE"', self.text)
+        self.assertIn("LD_LIBRARY_PATH", self.text)
+
+    def test_server_asr_device_argument(self):
+        from runtime.audio.server import parse_args
+
+        args = parse_args([])
+        self.assertEqual(args.asr_device, "cpu")
+        self.assertEqual(args.asr_compute_type, "int8")
+        args = parse_args(["--asr-device", "cuda", "--asr-compute-type", "int8_float16"])
+        self.assertEqual(args.asr_device, "cuda")
+        self.assertEqual(args.asr_compute_type, "int8_float16")
 
 
 if __name__ == "__main__":
