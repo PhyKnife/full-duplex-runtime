@@ -217,3 +217,11 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - **P9 并发/超限/监控门禁（真实 4B，4 并发会话 × 2 轮）：自动部分通过**——4 会话全部完成且隔离、审计/对齐通过、`active_sessions=0`、`started=closed=4`、`transport_lost=0`；超限保护（`--max-active-sessions 1`）通过；监控/隐私通过；并发下 TTFT p50 241.5ms / p95 277.1ms（n=8，4 并发竞争）；首音频 p50 993.5 / p95 1081.8ms；回合时长 p50 4847.5ms（4B 完整回复）；`nvidia-smi` 显存 `with_llm` 8338 MiB / 24564 MiB（无模型 2 MiB，停服后回到 2 MiB）。报告 `reports/p9_gate_4b_report.md` / `reports/p9_gate_4b_metrics.json`。
 - **限制**：仍是自动协议（stub VAD/ASR + 浏览器 TTS 协议 + 模拟客户端瞬时停播）；**不替代** P7.1 人工/设备验收与 P7.2 真实设备正式门禁；并发为本地回环 4 会话，非真实网络/多用户压测；P9 的“语音 MVP 退出”仍阻塞；4090 时长/费用待用户记入 `reports/demo_budget.md`。
 - 已顺手修正生成报告里残留的“stub LLM”措辞与 P9 阻塞项（4090 4B 并发自动门禁已完成，不再是待办）。
+
+## 18. 2027-01-02 修复：PTT 多段会话 SileroVAD 时间基准（手动 Case C 发现）
+
+- 现象：用户手动 Case C 会话 `p7-20270102-142647-051bd0` 的 `vad_asr_end` 未通过（n=5，最大偏差 11963ms）。时间轴显示 PTT 松开约 12.2s 后再次按下：VAD 事件 `event_t_ms` 仍停留在累计音频流时间（≈11.5s），而 ASR 词时间戳按会话时钟（≈23.5s）。
+- 根因：`SileroVAD` 用累计已处理采样的流时间推进 `event_t_ms`；PTT 松开期间没有音频上传，静默间隔未计入，导致事件时间落后会话时钟（ASR `base_ms` 以段首帧会话时间为基准）。
+- 修复：`SileroVAD.flush()`（会话 `on_audio_end`/`ptt_up` 时调用）重置采样流时钟与尾帧缓冲，下一次按下按新的会话时间重新锚定；连续音频流内仍用采样时钟（与 ASR 同基准、不受服务端调度抖动影响）。**未改 150ms 阈值、未改对齐口径。**
+- 回归：新增 `tests/test_audio_adapters.py::TestSileroVADClock`（2 项：PTT 静默 12s 后事件时间锚定会话时钟、flush 重置）；`--scenario real` 真 VAD/ASR 冒烟 `vad_asr_end` 40ms（通过）；全仓 175 项（1 skipped）通过。
+- 说明：旧会话时间轴是修复前记录，重放 align 仍显示旧偏差；需用新会话复测。若清晰单句仍 >150ms，保留 `session_id` 继续查 VAD 尾部能量/ASR 词尾估计。

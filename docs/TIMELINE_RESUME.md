@@ -253,3 +253,11 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 文档/报告：`reports/p7_audio_report.md` §17、README、`docs/P8.md` §8、`docs/P9.md` §5/§6/§8、`docs/P7_2_RUNBOOK.md` §2.2、`docs/PLAN.md` §4/§9 已同步；生成报告里残留的“stub LLM”措辞与 P9 阻塞项（4090 4B 并发自动门禁已完成）已修正；本地 P9 stub 门禁已刷新。
 - **边界不变**：仅自动协议（stub VAD/ASR + 浏览器 TTS 协议 + 模拟客户端瞬时停播），**不代替** P7.1 人工/设备验收与 P7.2 真实设备正式门禁；语音 MVP 退出仍阻塞；并发为本地回环 4 会话，非真实网络/多用户压测；4090 时长/费用待用户记入 `reports/demo_budget.md`；`reports/p7_1_manual_acceptance.md` 仍为用户本地未提交状态。
 - 全仓 173 项单测（1 skipped）通过；隐私审核通过。
+
+## 2027-01-02 追加：修复 SileroVAD 在 PTT 多段会话的时间基准（手动 Case C 发现）
+
+- 现象：手动 Case C 会话 `p7-20270102-142647-051bd0` `vad_asr_end` 未通过（n=5，最大偏差 11963ms）；PTT 松开约 12.2s 后重新按下时，VAD `event_t_ms` 仍停留在累计音频流时间（≈11.5s），ASR 词时间戳按会话时钟（≈23.5s）。
+- 根因：`SileroVAD` 用累计已处理采样流时间推进 `event_t_ms`，PTT 松开期间无音频上传的静默间隔未计入；ASR `base_ms` 以段首帧会话时间为基准。
+- 修复：`runtime/audio/adapters.py` 中 `SileroVAD.flush()`（会话 `on_audio_end`/`ptt_up` 会调用）重置采样流时钟与尾帧缓冲，下一次按下按新的会话时间重新锚定；连续流内仍用采样时钟（与 ASR 同基准、抗调度抖动）。未改 150ms 阈值/对齐口径。
+- 回归：新增 `tests/test_audio_adapters.py::TestSileroVADClock`（2 项）；`tools/p7_smoke.py --scenario real` `vad_asr_end` 40ms（通过）；全仓 175 项（1 skipped）通过。
+- 提醒：修复前的旧会话时间轴不会被改写，重放仍显示旧偏差；需**重启服务端**后用新会话复测。若清晰单句仍 >150ms，保留 `session_id` 继续排查 VAD 尾部能量/ASR 词尾估计。

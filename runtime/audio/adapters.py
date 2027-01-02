@@ -298,11 +298,13 @@ class SileroVAD(VADAdapter):
         dur = frame_duration_ms(frame)
         if self._stream_start_t is None:
             self._stream_start_t = float(t_ms - dur)
-        self._buf += frame
         events: list[VadEvent] = []
+        self._buf += frame
         while len(self._buf) >= VAD_CHUNK_BYTES:
             chunk = self._buf[:VAD_CHUNK_BYTES]
             self._buf = self._buf[VAD_CHUNK_BYTES:]
+            # 连续音频流内按采样时钟推进（与 ASR 词时间戳同基准，不受帧到达抖动影响）；
+            # 流起点在 PTT 断开/长静默/flush 后按新会话时间重置（见 push 开头与 flush）。
             chunk_start_ms = self._stream_start_t + self._samples_done * 1000.0 / SAMPLE_RATE
             chunk_end_ms = chunk_start_ms + VAD_CHUNK_SAMPLES * 1000.0 / SAMPLE_RATE
             self._samples_done += VAD_CHUNK_SAMPLES
@@ -415,6 +417,10 @@ class SileroVAD(VADAdapter):
             self._pending_speech_ms = 0.0
             self._last_speech_ms = None
             self._last_voiced_ms = None
+        # 一次音频流结束（PTT 松开）：丢弃尾帧并重置流时钟，下一次按下按新会话时间起算
+        self._buf = b""
+        self._stream_start_t = None
+        self._samples_done = 0
         return events
 
     def reset(self) -> None:

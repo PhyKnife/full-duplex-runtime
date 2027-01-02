@@ -174,5 +174,64 @@ class TestSileroVADStateMachine(unittest.TestCase):
         self.assertGreaterEqual(end.detect_t_ms, end.t_ms)
 
 
+class _EnergySileroModel:
+    """按 chunk 能量返回语音概率的假 Silero 模型（测试用）。"""
+
+    def __call__(self, x, sr):
+        return 0.9 if float(x.abs().mean().item()) > 0.05 else 0.05
+
+    def reset_states(self):
+        pass
+
+
+class TestSileroVADClock(unittest.TestCase):
+    def test_event_time_tracks_session_clock_across_ptt_gap(self):
+        """PTT 松开产生的静默间隔不应让 VAD event_t_ms 落后会话时钟（与 ASR 词时间戳同基准）。"""
+        vad = SileroVAD(threshold=0.5, min_speech_ms=200, min_silence_ms=300,
+                        energy_floor=0.015, model=_EnergySileroModel())
+        events = []
+        t = 0
+        for _ in range(10):  # 400ms 语音
+            t += 40
+            events += vad.push(tone_frame(40), t)
+        for _ in range(12):  # 480ms 静音 → speech_end
+            t += 40
+            events += vad.push(silence(40), t)
+        starts = [e for e in events if e.kind == "speech_start"]
+        ends = [e for e in events if e.kind == "speech_end"]
+        self.assertTrue(starts and ends)
+        self.assertAlmostEqual(ends[0].t_ms, 400, delta=80)
+        # 模拟 PTT 松开（服务端 on_audio_end 会调用 vad.flush）：12 秒后再按下说话
+        vad.flush(t)
+        t = 20000
+        events2 = []
+        for _ in range(10):
+            t += 40
+            events2 += vad.push(tone_frame(40), t)
+        starts2 = [e for e in events2 if e.kind == "speech_start"]
+        self.assertTrue(starts2, "第二次按下应产生 speech_start")
+        self.assertLess(abs(starts2[0].t_ms - 20000), 100,
+                        "VAD 事件时间应接近会话时间 20000ms，而不是累计流时间")
+        self.assertGreater(starts2[0].detect_t_ms, 20000)
+
+    def test_flush_resets_stream_clock(self):
+        vad = SileroVAD(threshold=0.5, min_speech_ms=200, min_silence_ms=300,
+                        energy_floor=0.015, model=_EnergySileroModel())
+        t = 0
+        for _ in range(8):  # 320ms 语音（说话中）
+            t += 40
+            vad.push(tone_frame(40), t)
+        flushed = vad.flush(t)
+        self.assertTrue(any(e.kind == "speech_end" for e in flushed))
+        events = []
+        t = 9000
+        for _ in range(10):
+            t += 40
+            events += vad.push(tone_frame(40), t)
+        starts = [e for e in events if e.kind == "speech_start"]
+        self.assertTrue(starts)
+        self.assertLess(abs(starts[0].t_ms - 9000), 100)
+
+
 if __name__ == "__main__":
     unittest.main()
