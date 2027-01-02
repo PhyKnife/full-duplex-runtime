@@ -10,6 +10,8 @@ for _p in (str(ROOT), str(ROOT / ".cache" / "vendor")):
         sys.path.insert(0, _p)
 
 from runtime.audio.adapters import (  # noqa: E402
+    AsrEvent,
+    AsrWord,
     RecordingTransport,
     StubASR,
     StubLLM,
@@ -377,6 +379,43 @@ class TestSustainedSpeechGuardUsesAudioClock(AudioSessionTestBase):
                     "护栏应按音频采样时长判断（≥600ms≈15 帧），不应被墙钟漂移提前触发",
                 )
                 self.assertFalse(s.agent_speaking)
+                await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestUtteranceCommitGate(AudioSessionTestBase):
+    async def test_no_speak_before_current_utterance_committed(self):
+        """ASR 尚未 committed 当前话语时不得基于旧文本抢答；committed 后才回复当前问题。"""
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport = await self.make_session(
+                td, session_id="commit-gate", policy="rule"
+            )
+            try:
+                clock.now = 1000
+                s.state = "ready_to_speak"
+                s.last_user_end_ms = 500
+                s.last_user_text = "上一句已经提交的问题"
+                s._utterance_pending_commit = True
+                await s.tick(clock.now)
+                dec = s.decision_records()[-1]
+                self.assertNotEqual(dec["action"], "speak", "当前话语未 committed 不应 speak")
+                clock.now = 1100
+                await s._handle_asr_event(
+                    AsrEvent(
+                        "committed", clock.now, clock.now, text="当前问题？",
+                        words=[AsrWord("当前问题", 900, 1100)],
+                    ),
+                    clock.now,
+                )
+                await s.tick(clock.now)
+                dec2 = s.decision_records()[-1]
+                self.assertEqual(dec2["action"], "speak")
+                self.assertEqual(s.last_user_text, "当前问题？")
+                self.assertFalse(s._utterance_pending_commit)
                 await s.close(clock.now + 100)
                 ok, msg = verify_timeline(s.recorder.records)
                 self.assertTrue(ok, msg)

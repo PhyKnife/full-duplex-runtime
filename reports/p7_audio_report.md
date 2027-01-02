@@ -245,3 +245,15 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
   - 时间轴缺 `tts_cancel` 且 `llm_cancel` 判定易混：`_cancel_agent` 现在写 `tts_cancel` 时间轴记录，并在 `bargein`/`tts_cancel` 记录 `llm_in_progress`；`llm_cancel` 仅在 LLM 仍在流式生成时出现（LLM 已 `llm_done`、仅 TTS 播放被打断时不出现，属正常）。
   - 本次会话核对：`vad_asr_end` 通过（n=12，最大 52ms）；4 次 policy bargein 的决策均有 `fallback_reason=sustained_user_speech`（t=8353/18204/53770/62653，其中 53770/62653 是短附和被墙钟漂移误断——已修）；`agent_turn_end` 统计 completed 4 / cancelled(bargein) 4 / stopped(按钮) 3；AEC passed 仍有效。D4“代理说完停下等下一句”为正常轮次等待；若复测仍有非预期中断再查。
   - 验证：全仓 **182 项（1 skipped）**通过；真实冒烟、P8/P9 stub 门禁与浏览器伪媒体 E2E 回归均通过。需重启服务端后重新测试 D3/D4/D5。
+
+## 20. 2027-01-02 Case D 第三次会话（`p7-20270102-160817-f45073`）与三处修复
+
+- 会话配置：duplex + silero-vad-onnx + faster-whisper-base + timing-head-v0.1 + 浏览器 TTS；`P7_AEC_CHECK=1`；AEC 回环检查 `passed=true`（`corr_max=0.017`、`lag_ms=207.2`、`echo_ratio=0.0025`、`bargein_allowed=true`）。log_hash `97d7c2f95148da095925bf748ba9f54b5d454e8f8c5a84e8994e18a0184f9917`，3058 条记录；审计通过（5 回合、1 次 bargein、1 次护栏让出、时间轴校验通过、0 error）。帧到达/采样时钟漂移 -1663ms（音频 80.44s vs 墙钟 78.74s）。
+- 对齐结果：`timeline_integrity` 通过、`playback_order` 通过（15/15）、`vad_asr_end` **未通过**（n=8，最大 160ms）、`decision_audio_lag` **未通过**（n=5，最大 632ms）、`playback_position` 不适用（浏览器 SpeechSynthesis）；`--strict` 未通过。
+- D3：持续非附和话语在 t=13726 触发 bargein（决策 `speaking→interrupted`、`action=hold`、`fallback_reason=sustained_user_speech`、`yield_guard=true`、`speech_ms=672`），时间轴含 `bargein`、`tts_cancel`、`agent_turn_end=cancelled`；该次 `llm_in_progress=false`（LLM 已 `llm_done`，仅 TTS 播放被取消），因此**没有 `llm_cancel` 属预期**。短附和“嗯”“好的”未触发 bargein（会话仅 1 次 bargein）。
+- D4 回复错位（新发现）：3 轮均 `completed`，但回复“慢一拍”——t3（用户说“你的功能是什么?”之后）实际回复的是上一句“好的”（`我听到你说“好的”。`），t4 才回答“你的功能是什麼?”。原因：ASR 尚未 committed 当前话语时，partial 已让策略 `requires_response=true` 并触发 `speak`，`_start_agent_turn` 取到旧的 `last_user_text`。
+- 三处修复（`runtime/audio/adapters.py`、`runtime/audio/session.py`）：
+  1. **当前话语 committed 前不回复**：新增 `_utterance_pending_commit`（VAD `speech_start` 置 True、`asr_committed` 清 False、`on_audio_end` 未发出 committed 时清 False）；tick 中 pending 时置 `requires_response=false`，等 committed 后再由策略决定，避免回复错位。新增单测 `TestUtteranceCommitGate`。
+  2. **partial 到达更新触发事件**：`_handle_asr_event` 的 partial 分支把 `_last_audio_event` 更新为 `asr_partial`（带 `detect_t_ms`），修复 `decision_audio_lag` 把等待 ASR 文本的时间错误归因到 `vad_speech_end`（632ms）。按该会话时间轴推演：配合门控，speak 落在 committed（35318）后的 tick 35345，lag 27ms。
+  3. **末词能量校正跨短低能量帧**：`refine_last_word_end(..., max_gap_ms=40)` 允许跳过 ≤40ms 低能量帧后再延伸。唯一超标对“你的功能是什麼?”：ASR raw 末词 end 32663、VAD end 32823；末词后 20ms 帧 RMS 0.0141 略低于 0.015 门槛挡住了延伸。按录音离线模拟 8 对偏差：36/12/48/32/36/24/4/24ms（该对→32799，偏差 24ms）。**150ms 阈值与对齐口径未改**（末词 end 与 VAD end 都参考语音能量尾、独立性下降，已在此前记录）。
+- 验证：全仓 **184 项单测（1 skipped）**通过；`--scenario real` 冒烟通过；P8/P9 stub 门禁通过；浏览器伪媒体 E2E（3 场景）通过。旧会话时间轴不追溯；需**重启服务端**后用新会话复测 D3/D4/D5。

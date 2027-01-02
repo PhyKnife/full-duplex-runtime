@@ -139,6 +139,7 @@ class SessionOrchestrator:
         self.user_partial_text = ""
         self.last_user_text = ""
         self.last_agent_text = ""
+        self._utterance_pending_commit = False  # 当前话语 VAD 已开始/结束但 ASR 尚未 committed
 
         # ---- 决策/时间轴簿记 ----
         self._decision_seq = 0
@@ -442,6 +443,7 @@ class SessionOrchestrator:
             # 用音频采样时钟记录起点（与 _audio_now_ms 同源，护栏时长不受墙钟漂移影响）
             self.user_speech_start_ms = int(ev.t_ms)
             self.user_partial_text = ""
+            self._utterance_pending_commit = True
         elif ev.kind == "speech_end":
             self.user_speaking = False
             # ready 窗口从“检测到说完”起算（CPU ASR 检测延迟不应吃掉接话窗口）
@@ -459,6 +461,11 @@ class SessionOrchestrator:
         words = [w.to_dict() for w in ev.words]
         if ev.kind == "partial":
             self.user_partial_text = ev.text
+            self._last_audio_event = {
+                "type": "asr_partial",
+                "event_t_ms": int(ev.event_t_ms),
+                "detect_t_ms": int(t_ms),
+            }
             self._record(
                 "asr_partial",
                 t_ms,
@@ -478,6 +485,7 @@ class SessionOrchestrator:
             return
         # committed
         self.user_partial_text = ""
+        self._utterance_pending_commit = False
         self.last_user_text = ev.text
         if ev.text.strip():
             self.turn_index += 1
@@ -525,9 +533,15 @@ class SessionOrchestrator:
                 assert self._asr_queue is not None
                 self._asr_queue.put_nowait(("flush", b"", asr_t, False))
                 await self._asr_queue.join()
+                emitted_commit = not self._utterance_pending_commit
             else:
+                emitted_commit = False
                 for ev in self.asr.flush(asr_t):
+                    if ev.kind == "committed":
+                        emitted_commit = True
                     await self._handle_asr_event(ev, t_ms)
+            if not emitted_commit:
+                self._utterance_pending_commit = False
             self.user_speaking = False
             self.user_speech_start_ms = None
             self._audio_clock_anchor_ms = None
@@ -690,6 +704,10 @@ class SessionOrchestrator:
             last_agent_text=self.last_agent_text,
         )
         if self._utterance_seq > 0 and self._responded_utterance == self._utterance_seq:
+            semantic_state["requires_response"] = False
+        if self._utterance_pending_commit:
+            # ASR 尚未 committed 当前话语：不要基于旧文本/不完整 partial 抢先回复；
+            # 等 committed 后再让策略决定（避免回复错位与同话语重复）。
             semantic_state["requires_response"] = False
 
         # 3) 策略决策 + 合法动作校验 + 低置信度回退

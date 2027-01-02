@@ -219,6 +219,13 @@ class TestEnergyWordEndRefine(unittest.TestCase):
         # 末词 end 已在静音帧（120ms）→ 不向后寻找新语音
         self.assertEqual(refine_last_word_end(pcm, base, base + 120, max_extend_ms=300), base + 120)
 
+    def test_bridges_short_low_energy_dip(self):
+        # 末词 end 落在 20ms 低能量帧（0.014<0.015），紧接 5 帧语音：应跨过 ≤40ms 低能量帧延伸
+        pcm = tone_frame(20, amp=0.3) * 3 + tone_frame(20, amp=0.02) + tone_frame(20, amp=0.3) * 5 + silence(20) * 5
+        base = 1000
+        refined = refine_last_word_end(pcm, base, base + 60, max_extend_ms=300)
+        self.assertEqual(refined, base + 180)
+
     def test_caps_extension(self):
         # 800ms 连续语音 + 400ms 静音（静音占比足够让 P10 噪声估计落在静音上）
         pcm = tone_frame(20, amp=0.3) * 40 + silence(20) * 20

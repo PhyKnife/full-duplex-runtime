@@ -100,6 +100,7 @@ def refine_last_word_end(
     energy_floor: float = 0.015,
     max_extend_ms: int = 300,
     frame_ms: int = 20,
+    max_gap_ms: int = 40,
 ) -> int:
     """ASR 末词 end 的能量校正（只向后延伸，最多 max_extend_ms）。
 
@@ -126,11 +127,19 @@ def refine_last_word_end(
     idx = int((int(end_ms_abs) - int(base_ms)) // frame_ms)
     if idx < 0 or idx >= n_frames:
         return int(end_ms_abs)
-    if rms[idx] < floor:
-        return int(end_ms_abs)
     max_end_abs = int(end_ms_abs) + int(max_extend_ms)
-    last = idx
-    j = idx + 1
+    max_gap_frames = max(1, int(max_gap_ms) // frame_ms)
+    start = None
+    for k in range(idx, min(n_frames, idx + max_gap_frames + 1)):
+        if int(base_ms + (k + 1) * frame_ms) > max_end_abs:
+            break
+        if rms[k] >= floor:
+            start = k
+            break
+    if start is None:
+        return int(end_ms_abs)
+    last = start
+    j = start + 1
     while j < n_frames and int(base_ms + (j + 1) * frame_ms) <= max_end_abs:
         if rms[j] < floor:
             break
