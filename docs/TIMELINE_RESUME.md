@@ -346,3 +346,9 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 
 - 新增 `tools/p8_jitter_proxy.py`（独立 reader/sender 按“到达时间+延迟”发送，保序；延迟/抖动/周期突发停顿；关闭前先排空）+ `p8_sim_user.py --net-*` + `scripts/run_p8_network_probe.sh` + 4 项单测。报告：`reports/p8_baseline_2x2_report.md`、`reports/p8_network_probe_report.md`、`reports/p8_network_probe_harsh_report.md`。
 - 结果：基线 2×2 全过（接话 496ms/打断 2.9ms/让出 454ms，p95）；50ms 单向+0–30ms 抖动+250ms/2s 停顿全过（671/151/523ms，6 会话 27s）；120ms+0–80ms+600ms/3s 仅打断响应 332ms>200ms 未通过；抢话/误打断均 0%。结论：LAN 量级注入下 WS PCM16 仍有余量；打断响应对 RTT 敏感，WebRTC/Opus 不消除 RTT；仍缺真实网络丢包/抖动样本，非正式门禁。文档 `docs/P8.md` §9。
+
+
+### 2027-01-02 追加：浏览器服务端 PCM 抖动端到端探测（含收尾竞态修复）
+
+- `web/p7/app.js` 增加 `window.P7_WS_URL` 测试注入点（默认同源 /ws，不影响正常页面）；`tools/p7_browser_e2e.py` 新增 `browser_pcm_playback`（服务端 Piper PCM + `ServerPcmPlayer` WebAudio）与 `--net-*`（本地抖动代理）；E2E 点“结束会话”后等待 `session_end` 日志再关页面；`p8_jitter_proxy.py` 在一端结束后给另一端最多 2s 排空（修复最后 `session_end` 被丢弃导致 `transport_lost` 的竞态）。新增 `scripts/run_p7_browser_pcm_probe.sh` 与 1 项单测。
+- 结果（n=3，每会话 1 轮）：基线 gap 539.2/469.2/520.6ms；注入 50ms 单向+0–30ms 抖动+250ms/2s 停顿 gap 450.9/433.1/425.2ms；全部通过、`playback_position` 通过、无 `transport_lost`；浏览器全量 E2E 4 场景通过（34.8s）。报告 `reports/p7_browser_pcm_{baseline,jitter}_report.md`、`reports/p7_browser_e2e_report.md`；非真实网络/真实扬声器听感，不替代 P7.1/P7.2 正式门禁。文档 `docs/P8.md` §9.1。

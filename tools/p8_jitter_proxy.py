@@ -112,13 +112,21 @@ async def _handler(ws, cfg: JitterConfig) -> None:
             t1 = asyncio.create_task(_relay(ws, upstream, cfg, start))
             t2 = asyncio.create_task(_relay(upstream, ws, cfg, start))
             done, pending = await asyncio.wait({t1, t2}, return_when=asyncio.FIRST_COMPLETED)
-            for task in pending:
-                task.cancel()
             for task in done:
                 try:
                     task.result()
                 except Exception:
                     pass
+            if pending:
+                # 一端（如浏览器直接关闭）结束时，给另一方向最多 2s 排空待发送消息/关闭帧，
+                # 避免丢掉 session_end 等最后一条业务消息（否则会话被记为 transport_lost）。
+                try:
+                    await asyncio.wait_for(
+                        asyncio.gather(*pending, return_exceptions=True), timeout=2.0
+                    )
+                except asyncio.TimeoutError:
+                    for task in pending:
+                        task.cancel()
     except Exception:
         try:
             await ws.close()

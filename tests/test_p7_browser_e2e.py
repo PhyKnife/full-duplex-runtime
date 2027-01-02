@@ -48,6 +48,13 @@ class TestBrowserE2EHelpers(unittest.TestCase):
         cmd = _server_args("browser_disconnect", 8000, Path("/tmp/sessions"))
         self.assertEqual(cmd[cmd.index("--mode") + 1], "ptt")
 
+    def test_pcm_playback_args_piper(self):
+        cmd = _server_args("browser_pcm_playback", 8000, Path("/tmp/sessions"))
+        self.assertEqual(cmd[cmd.index("--mode") + 1], "ptt")
+        self.assertEqual(cmd[cmd.index("--tts") + 1], "piper")
+        self.assertEqual(cmd[cmd.index("--llm") + 1], "stub")
+        self.assertIn("Hello. This is a local streaming text to speech test.", cmd)
+
 
 @unittest.skipUnless(os.environ.get("RUN_BROWSER_E2E") == "1",
                      "完整浏览器 E2E 需 RUN_BROWSER_E2E=1")

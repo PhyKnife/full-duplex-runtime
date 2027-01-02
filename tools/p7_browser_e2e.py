@@ -43,12 +43,13 @@ from runtime.audio.timeline import load_timeline, verify_timeline  # noqa: E402
 from tools.align_audio_timeline import check_timeline, overall  # noqa: E402
 from tools.p7_smoke import free_port, wait_health  # noqa: E402
 
-SCENARIOS = ("browser_ptt", "browser_aec_duplex", "browser_disconnect")
+SCENARIOS = ("browser_ptt", "browser_aec_duplex", "browser_disconnect", "browser_pcm_playback")
 LIMITATIONS = [
     "本报告是 headless Chromium + 伪麦克风（合成 440Hz WAV）+ 服务端 stub VAD/ASR/LLM 的自动端到端结果；"
     "不是真实桌面 Chrome 麦克风/扬声器、安静房间 AEC、Android/iPhone 人工验收。",
     "浏览器 AEC 回环检查在伪音频下只验证协议/记录/UI 更新；通过与否不代表真实声学回声消除效果。",
     "浏览器以 SpeechSynthesis/TTS 协议自动回执；真实设备播放、停播波形时刻与人工听感仍需 P7.1 人工验收。",
+    "`browser_pcm_playback` 使用服务端 Piper PCM + WebAudio（`ServerPcmPlayer`）；headless Chromium 下仍不是真实扬声器听感/真实网络，`playback_wall`/`playback_gap` 仅作相对比较（含调度/运行时开销）。",
     "仍不能替代 P7.1/P7.2 真实设备正式门禁；不得用本报告声明语音 MVP 门禁通过。",
 ]
 
@@ -74,11 +75,12 @@ def _http_json(port: int, path: str) -> dict[str, Any]:
 
 
 def _server_args(scenario: str, port: int, session_dir: Path) -> list[str]:
+    tts = "piper" if scenario == "browser_pcm_playback" else "browser"
     cmd = [
         sys.executable, "-m", "runtime.audio.server",
         "--host", "127.0.0.1", "--port", str(port),
         "--session-dir", str(session_dir),
-        "--llm", "stub", "--asr", "stub", "--vad", "stub", "--tts", "browser",
+        "--llm", "stub", "--asr", "stub", "--vad", "stub", "--tts", tts,
         "--policy", "rule",
         "--stub-asr-phrase", "你好，请介绍一下你自己。",
     ]
@@ -99,7 +101,44 @@ def _server_args(scenario: str, port: int, session_dir: Path) -> list[str]:
             "--llm-reply", "好的，我听到了。",
             "--llm-chunk-delay-ms", "10", "--llm-chunk-chars", "2",
         ]
+    elif scenario == "browser_pcm_playback":
+        cmd += [
+            "--mode", "ptt",
+            "--llm-reply", "Hello. This is a local streaming text to speech test.",
+            "--llm-chunk-delay-ms", "0", "--llm-chunk-chars", "64",
+        ]
     return cmd
+
+
+def _net_active(args: argparse.Namespace) -> bool:
+    return any(
+        float(getattr(args, name, 0) or 0) > 0
+        for name in ("net_delay_ms", "net_jitter_ms", "net_burst_pause_ms")
+    )
+
+
+def _net_profile(args: argparse.Namespace) -> dict[str, Any]:
+    return {
+        "active": _net_active(args),
+        "delay_ms": float(getattr(args, "net_delay_ms", 0.0) or 0.0),
+        "jitter_ms": float(getattr(args, "net_jitter_ms", 0.0) or 0.0),
+        "burst_every_ms": float(getattr(args, "net_burst_every_ms", 0.0) or 0.0),
+        "burst_pause_ms": float(getattr(args, "net_burst_pause_ms", 0.0) or 0.0),
+    }
+
+
+def _wait_port(port: int, proc: subprocess.Popen, timeout: float = 10.0) -> None:
+    import socket as _socket
+    deadline = time.monotonic() + float(timeout)
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError("抖动代理提前退出 code=%s" % proc.returncode)
+        try:
+            with _socket.create_connection(("127.0.0.1", int(port)), timeout=0.2):
+                return
+        except OSError:
+            time.sleep(0.05)
+    raise TimeoutError("抖动代理端口未就绪: %s" % port)
 
 
 def _start_server(port: int, session_dir: Path, log_path: Path,
@@ -159,6 +198,9 @@ def _run_browser_scenario(scenario: str, port: int, wav: Path,
         result["browser_version"] = browser.version
         page = browser.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
+        ws_override = (state or {}).get("ws_url")
+        if ws_override:
+            page.add_init_script("window.P7_WS_URL = %s;" % json.dumps(str(ws_override)))
         page.goto("http://127.0.0.1:%d/" % port)
         page.click("#btnConnect")
         page.wait_for_function(
@@ -196,6 +238,28 @@ def _run_browser_scenario(scenario: str, port: int, wav: Path,
             page.wait_for_timeout(500)
             result["aec_pill_after"] = page.inner_text("#pillAec")
             result["log"] = page.inner_text("#log")
+        elif scenario == "browser_pcm_playback":
+            page.wait_for_timeout(400)
+            page.dispatch_event("#btnTalk", "pointerdown")
+            page.wait_for_timeout(1400)
+            page.dispatch_event("#btnTalk", "pointerup")
+            page.wait_for_function(
+                "document.getElementById('transcript').textContent.includes('你好，请介绍一下你自己。')",
+                timeout=20000,
+            )
+            page.wait_for_function(
+                "document.getElementById('assistant').textContent.includes('Hello')",
+                timeout=20000,
+            )
+            page.wait_for_function(
+                "document.getElementById('log').textContent.includes('agent_turn_end')",
+                timeout=30000,
+            )
+            page.wait_for_timeout(600)
+            result["transcript"] = page.inner_text("#transcript")
+            result["assistant"] = page.inner_text("#assistant")
+            result["playback_status_after"] = page.inner_text("#playbackStatus")
+            result["log"] = page.inner_text("#log")
         elif scenario == "browser_disconnect":
             state["stop_server"]()
             page.wait_for_function(
@@ -209,8 +273,13 @@ def _run_browser_scenario(scenario: str, port: int, wav: Path,
         page.wait_for_timeout(300)
         try:
             page.click("#btnEnd", timeout=1000)
+            # 等客户端收到服务端 session_end 再关页面（避免网络延迟/立刻关页导致服务端记为 transport_lost）
+            page.wait_for_function(
+                "document.getElementById('log').textContent.includes('session_end')", timeout=3000
+            )
+            result["session_end_seen"] = True
         except Exception:
-            pass
+            result["session_end_seen"] = False
         browser.close()
     return result
 
@@ -251,6 +320,16 @@ def analyze_e2e(scenario: str, session_dir: Path, browser_result: dict[str, Any]
     else:
         row.update({"timeline_verified": False, "audit_ok": False, "align_status": "未通过",
                     "counts": {}, "n_records": 0, "log_hash": None})
+    if scenario == "browser_pcm_playback" and records:
+        chunk_bytes = sum(int(r.get("n_bytes") or 0) for r in records if r.get("type") == "tts_chunk")
+        audio_ms = chunk_bytes / 2 / 16000.0 * 1000.0
+        starts = [r for r in records if r.get("type") == "playback_event" and r.get("event") == "started"]
+        ends = [r for r in records if r.get("type") == "playback_event" and r.get("event") in ("ended", "stopped")]
+        row["server_tts_audio_ms"] = round(audio_ms, 1)
+        if starts and ends:
+            wall = int(ends[-1]["t_ms"]) - int(starts[0]["t_ms"])
+            row["playback_wall_ms"] = wall
+            row["playback_gap_ms"] = round(wall - audio_ms, 1)
     b = browser_result
     checks: list[tuple[str, bool]] = [
         ("no_page_error", not b.get("page_errors")),
@@ -291,6 +370,22 @@ def analyze_e2e(scenario: str, session_dir: Path, browser_result: dict[str, Any]
             ("no_auto_retry_hint", "不会自动重试" in hint),
             ("stays_disconnected", "未连接" in str(b.get("pill_after_wait", ""))),
         ]
+    elif scenario == "browser_pcm_playback":
+        log = str(b.get("log", ""))
+        play_events = [r for r in records if r.get("type") == "playback_event"]
+        align_checks = row.get("align_checks", [])
+        checks += [
+            ("tts_mode_piper", "tts=piper" in log),
+            ("transcript_visible", "你好，请介绍一下你自己。" in str(b.get("transcript", ""))),
+            ("assistant_reply_visible", "Hello" in str(b.get("assistant", ""))),
+            ("tts_text", int(counts.get("tts_text", 0)) >= 1),
+            ("tts_chunks_present", int(counts.get("tts_chunk", 0)) >= 1),
+            ("agent_turn_completed", "agent_turn_end" in log and "status=completed" in log),
+            ("playback_started_reported", any(p.get("event") == "started" for p in play_events)),
+            ("playback_ended_reported", any(p.get("event") in ("ended", "stopped") for p in play_events)),
+            ("playback_position_pass",
+             any(c.get("name") == "playback_position" and c.get("status") == "通过" for c in align_checks)),
+        ]
     row["checks"] = [{"name": n, "ok": bool(ok)} for n, ok in checks]
     row["ok"] = all(ok for _, ok in checks)
     return row
@@ -314,12 +409,52 @@ def run_scenario(scenario: str, args: argparse.Namespace, wav: Path, ts: str) ->
     state: dict[str, Any] = {"stop_server": stop_server}
     browser_result: dict[str, Any] = {}
     error: str | None = None
+    net_profile = _net_profile(args)
+    proxy_proc: subprocess.Popen | None = None
+    proxy_log_fh: Any = None
     try:
         wait_health(port, proc, timeout=30.0)
+        if net_profile["active"]:
+            proxy_port = free_port()
+            proxy_log_path = session_root / ("proxy-%s-%s.log" % (scenario, ts))
+            proxy_log_fh = open(proxy_log_path, "w", encoding="utf-8")
+            env = dict(os.environ)
+            env["PYTHONPATH"] = str(ROOT / ".cache" / "vendor") + os.pathsep + str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+            proxy_proc = subprocess.Popen(
+                [
+                    sys.executable, str(ROOT / "tools" / "p8_jitter_proxy.py"),
+                    "--listen-port", str(proxy_port), "--upstream-port", str(port),
+                    "--delay-ms", str(net_profile["delay_ms"]),
+                    "--jitter-ms", str(net_profile["jitter_ms"]),
+                    "--burst-every-ms", str(net_profile["burst_every_ms"] or 2000.0),
+                    "--burst-pause-ms", str(net_profile["burst_pause_ms"]),
+                ],
+                cwd=str(ROOT), env=env, stdout=proxy_log_fh, stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            _wait_port(proxy_port, proxy_proc, timeout=10.0)
+            state["ws_url"] = "ws://127.0.0.1:%d/ws" % proxy_port
+            state["net_profile"] = net_profile
         browser_result = _run_browser_scenario(scenario, port, wav, state)
     except Exception as exc:
         error = repr(exc)
     finally:
+        if proxy_proc is not None:
+            try:
+                if proxy_proc.poll() is None:
+                    proxy_proc.terminate()
+                    try:
+                        proxy_proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proxy_proc.kill()
+                        proxy_proc.wait(timeout=5)
+            except Exception:
+                pass
+        if proxy_log_fh is not None:
+            try:
+                proxy_log_fh.close()
+            except Exception:
+                pass
         stop_server()
     time.sleep(0.5)
     session_id = str(browser_result.get("session_id") or "")
@@ -334,6 +469,7 @@ def run_scenario(scenario: str, args: argparse.Namespace, wav: Path, ts: str) ->
             session_dir = dirs[0]
     row = analyze_e2e(scenario, session_dir, browser_result, error)
     row["server_log"] = str(log_path)
+    row["net_profile"] = net_profile
     return row
 
 
@@ -344,6 +480,10 @@ def render_report(metrics: dict[str, Any]) -> str:
         metrics.get("playwright_version") or "-",
         " / ".join(SCENARIOS), "通过" if metrics.get("all_pass") else "未通过"))
     lines.append("> 定位：无需人工/真实设备的浏览器链路自动验证；**不替代** P7.1 人工验收与 P7.2 真实设备正式门禁。")
+    net = metrics.get("net_profile") or {}
+    if net.get("active"):
+        lines.append("> **网络注入（本地模拟，非真实网络）**：浏览器 WebSocket 经 `tools/p8_jitter_proxy.py` 注入单向 delay=%sms + jitter=0..%sms + 每 %sms 停顿 %sms（WebSocket/TCP 不丢消息）；检查项/口径不变，未通过用于量化余量，不作正式门禁结论。" % (
+            net.get("delay_ms"), net.get("jitter_ms"), net.get("burst_every_ms"), net.get("burst_pause_ms")))
     lines.append("")
     lines.append("## 限制（务必阅读）")
     lines.append("")
@@ -391,6 +531,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
     ap.add_argument("--metrics", default=None)
     ap.add_argument("--report", default=None)
+    ap.add_argument("--net-delay-ms", type=float, default=0.0, help="本地抖动代理单方向固定延迟（毫秒；>0 才启用注入）")
+    ap.add_argument("--net-jitter-ms", type=float, default=0.0, help="本地抖动代理单方向随机抖动上限（毫秒）")
+    ap.add_argument("--net-burst-every-ms", type=float, default=2000.0, help="突发停顿周期（毫秒）")
+    ap.add_argument("--net-burst-pause-ms", type=float, default=0.0, help="每个周期的突发停顿窗口（毫秒）")
     args = ap.parse_args(argv)
     started = time.monotonic()
     ts = time.strftime("%Y%m%d-%H%M%S")
@@ -409,15 +553,26 @@ def main(argv: list[str] | None = None) -> int:
         playwright_version = _pkg_version("playwright")
     except Exception:
         playwright_version = None
+    net_profile = _net_profile(args)
+    limitations = list(LIMITATIONS)
+    if net_profile["active"]:
+        limitations.insert(
+            0,
+            "**本地网络注入（非真实网络）**：浏览器 WebSocket 经 `tools/p8_jitter_proxy.py` 注入单向延迟 %sms + 抖动 0..%sms + 每 %sms 停顿 %sms（WebSocket/TCP 不丢消息）；"
+            "检查项/口径不变；注入下未通过用于量化余量，不能当作正式门禁结论。" % (
+                net_profile["delay_ms"], net_profile["jitter_ms"],
+                net_profile["burst_every_ms"], net_profile["burst_pause_ms"]),
+        )
     metrics = {
         "suite": "p7-browser-e2e-v0.1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "browser_version": browser_version,
         "playwright_version": playwright_version,
         "scenarios": scenarios,
+        "net_profile": net_profile,
         "all_pass": bool(all_pass),
         "sessions": sessions,
-        "limitations": LIMITATIONS,
+        "limitations": limitations,
         "elapsed_s": round(time.monotonic() - started, 1),
     }
     text = render_report(metrics)

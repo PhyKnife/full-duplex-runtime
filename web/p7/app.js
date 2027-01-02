@@ -210,7 +210,11 @@
     try {
       await setupAudio();
       const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-      const ws = new WebSocket(proto + location.host + '/ws');
+      // 测试/调试注入点：window.P7_WS_URL 可覆盖 WS 地址（默认同源 /ws；生产不设置）
+      const wsUrl = (typeof window !== 'undefined' && window.P7_WS_URL)
+        ? String(window.P7_WS_URL)
+        : proto + location.host + '/ws';
+      const ws = new WebSocket(wsUrl);
       ws.binaryType = 'arraybuffer';
       st.ws = ws;
       st.connected = true;

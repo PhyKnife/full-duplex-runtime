@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # P7 浏览器伪媒体自动端到端（headless Chromium + 合成 440Hz 伪麦克风；CPU/stub，约 30–60s）。
-# 覆盖：真实浏览器采集/AudioWorklet/WS/心跳保活（idle 超时下仍连接）、duplex AEC 检查协议、断线降级不自动重试。
+# 覆盖：真实浏览器采集/AudioWorklet/WS/心跳保活（idle 超时下仍连接）、duplex AEC 检查协议、断线降级不自动重试、
+#       browser_pcm_playback（服务端 Piper PCM + WebAudio ServerPcmPlayer；需 .cache 下 Piper 模型，会话建立时预加载）。
 # 产物：reports/p7_browser_e2e_report.md / .json；会话时间轴在 .cache/p7/sessions/（不入库）。
 # 依赖在 .cache（不入库）：
 #   PYTHONPATH=.cache/vendor python3 -m pip install --target .cache/vendor playwright
