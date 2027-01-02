@@ -68,6 +68,22 @@ def _safe_session_id(raw: str | None) -> str:
     return "p7-%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), secrets.token_hex(3))
 
 
+def preload_tts_adapter(tts: Any) -> bool:
+    """建会话前预加载服务端 TTS（Piper 声音模型冷加载约 1–1.5s）。
+
+    把冷加载移到 session_ready 之前（与 Silero/ASR 预加载同一思路），避免占用首轮回复的
+    首音频延迟；失败不阻断（首次合成时再按需加载）。返回是否完成预加载。
+    """
+    if tts is None or not hasattr(tts, "_load"):
+        return False
+    try:
+        tts._load()
+        return True
+    except Exception as exc:
+        print("[P7] TTS 会话预加载失败（首次合成时按需加载）: %r" % (exc,), flush=True)
+        return False
+
+
 class ServerState:
     def __init__(self, args: argparse.Namespace):
         self.args = args
@@ -190,6 +206,9 @@ class ServerState:
         tts_kwargs: dict[str, Any] = {}
         if args.tts in ("piper", "local"):
             tts_kwargs = {"model_path": args.tts_model or None}
+        tts_obj = create_tts(args.tts, **tts_kwargs)
+        # Piper 模型冷加载移到 session_ready 之前（首轮回复不再承担 ~1.2s 加载延迟）
+        preload_tts_adapter(tts_obj)
         cfg = SessionConfig(
             session_id=session_id,
             mode=args.mode,
@@ -198,7 +217,7 @@ class ServerState:
             vad=create_vad(args.vad, **vad_kwargs),
             asr=create_asr(args.asr, **asr_factory_kwargs),
             llm=(self.shared_llm if self.shared_llm is not None else create_llm(args.llm, **llm_kwargs)),
-            tts=create_tts(args.tts, **tts_kwargs),
+            tts=tts_obj,
             tts_mode=args.tts,
             transport=transport,
             session_dir=Path(args.session_dir) / session_id,

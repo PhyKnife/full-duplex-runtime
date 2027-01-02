@@ -326,3 +326,9 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 问题：PTT 释放（`on_audio_end`）时 ASR worker 队列中仍有排队 push 帧，会先跑 partial 转写（`faster-whisper base` CPU 约 0.7–1.3s/次）再跑 flush committed；真实录音 `150644-8be5c5` 释放后仍产出两次 partial（2901/3729ms），4388ms 才 committed。
 - 修复：`runtime/audio/session.py` 增加 `_asr_pending_flushes`（VAD speech_end/on_audio_end 入队 flush 时 +1、worker 处理 flush 后 -1）；>0 时对排队 push 传 `suppress_partial=True`（只缓冲、不 partial）；`StubASR`/`FasterWhisperASR.push` 新增 `suppress_partial`（默认 False，正常行为不变）。新增 2 项单测，全仓 **195 项（1 skipped）**通过；离线实时回放（真实录音，`partial=600`）收尾 3578→661ms（跳过 30 次排队 partial）；stream1 866→850ms、`145104` 918→937ms（无积压无可压缩）；默认 `partial=1500` 下约 0–100ms（尾部延迟优化），partial 显示与 committed 内容不变。
 - 证据口径修正：`p7_latency_report.py` 的 `event_t` 音频时钟与墙钟相减在双工漂移下会高估（工具已加警告）；真实设备结论改用墙钟：**VAD 说完检测→首音频 n=17 p50 1844ms/p95 3074ms**（PTT 释放→首音频 p50 1170/p95 3202ms；duplex 检测→首音频 p50 2268/p95 2787ms，另约 300ms 尾静默），原始数据 `reports/p7_2_real_device_evidence_wall_metrics.json`；仍高于 P7 暂定 1.5–2.0s，需继续优化/GPU 后复测，不改阈值/口径。报告 `reports/p7_audio_report.md` §27。
+
+
+### 2027-01-02 追加：服务端 Piper TTS 会话预加载（首轮首块 2401→720ms）
+
+- 修复：`runtime/audio/server.py` 新增 `preload_tts_adapter()`，`make_session` 在 `session_ready` 之前加载 Piper 声音模型（失败不阻断），把约 1.2–1.5s 冷加载移出首轮回复；新增单测 1 项，全仓 **196 项（1 skipped）**通过。
+- 验证：`--scenario tts_piper` 冒烟 PASS（`smoke-tts_piper-20270102-174342`）：`first_tts_chunk_ms` 720ms（改动前同场景 2401ms/2057ms）、`tts_total_ms` 1625ms（前 3341ms）；对齐/播放全部通过；Case E 首轮冷加载延迟预期同幅降低（真实设备复测待做）。报告 `reports/p7_audio_report.md` §28。

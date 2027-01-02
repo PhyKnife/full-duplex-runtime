@@ -228,6 +228,8 @@
 
 | PTT ASR 收尾抑制 partial + 证据时钟口径修正（2027-01-02，本地） | 问题：PTT 释放时排队 partial 转写在 committed 之前（真实录音 `150644-8be5c5` 释放后仍跑两次 partial，committed 延后）；修复：`_asr_pending_flushes` + `asr.push(..., suppress_partial=True)`，VAD speech_end/on_audio_end 入队 flush 后排队帧只缓冲不 partial（StubASR/FasterWhisperASR；默认 False 不影响正常 partial）。离线实时回放（partial=600）：收尾 3578→661ms（跳过 30 次排队 partial）；无积压场景无变化；默认 partial=1500 下收益约 0–100ms（尾部延迟优化）。新增 2 项单测；全仓 195 项（1 skipped）通过。另：`p7_latency_report.py` 增加“event_t 音频时钟≠墙钟”警告；真实设备首音频结论改用墙钟（`reports/p7_2_real_device_evidence_wall_metrics.json`）：VAD 说完检测→首音频 n=17 p50 1844/p95 3074ms（PTT 释放→首音频 p50 1170/p95 3202；duplex p50 2268/p95 2787 + 约 300ms），仍高于 P7 暂定 1.5–2.0s。报告 §27 |
 
+| 服务端 Piper TTS 会话预加载（2027-01-02，本地） | 问题：Piper 模型在首轮首次合成时懒加载（约 1.2–1.5s），抬高首轮首音频延迟；修复：`runtime/audio/server.py` 新增 `preload_tts_adapter()`，`make_session` 在 `session_ready` 前 `_load()`（失败不阻断）。验证：新增 1 项单测；全仓 196 项（1 skipped）通过；`tts_piper` 冒烟 `first_tts_chunk_ms` 2401→720ms（同场景改动前后）、`tts_total_ms` 3341→1625ms，对齐/播放全部通过。报告 §28 |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

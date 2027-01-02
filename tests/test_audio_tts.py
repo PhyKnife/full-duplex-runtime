@@ -193,3 +193,31 @@ class TestTtsStreamingDecoupling(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTtsServerPreload(unittest.TestCase):
+    def test_preload_tts_adapter_calls_load_and_survives_errors(self):
+        from runtime.audio.server import preload_tts_adapter
+
+        class FakeTts:
+            def __init__(self):
+                self.loads = 0
+
+            def _load(self):
+                self.loads += 1
+
+        t = FakeTts()
+        self.assertTrue(preload_tts_adapter(t))
+        self.assertEqual(t.loads, 1)
+        self.assertFalse(preload_tts_adapter(None))
+
+        class NoLoad:
+            pass
+
+        self.assertFalse(preload_tts_adapter(NoLoad()))
+
+        class Broken:
+            def _load(self):
+                raise RuntimeError("boom")
+
+        self.assertFalse(preload_tts_adapter(Broken()))
