@@ -78,13 +78,13 @@
 - 客户端 WebRTC 采集（AEC/降噪/AGC）+ WebSocket 音频流；TTS 可取消与缓冲丢弃；断线降级。
 - 退出条件：模拟用户脚本测打断响应、接话延迟、抢话率进入门禁。
 
-> **P8.0 状态（2027-01-01）**：无需真实设备/GPU 的自动部分已完成（断线降级/心跳、模拟用户脚本与门禁，见 `docs/P8.md`、`reports/p8_gate_report.md`）；WebRTC/Opus 延后（无真实设备/网络样本）；真实设备人工验收与 P7.2 正式门禁仍阻塞。
+> **P8.0 状态（2027-01-01）**：无需真实设备/GPU 的自动部分已完成（断线降级/心跳、模拟用户脚本与门禁，见 `docs/P8.md`、`reports/p8_gate_report.md`）；WebRTC/Opus 延后（无真实设备/网络样本）；P7.1 人工验收 B–F 已于 2027-01-02 通过、iPhone G 由用户决定跳过（未测、不计通过）；P7.2 正式门禁仍阻塞（4090 4B+真机+更多样本）；真实设备证据见 `reports/p7_2_real_device_evidence.md`。
 
 **P9 产品化门禁（1 周）**
 - 延迟拆账（VAD + ASR + LLM 首 token + TTS 首包 + 网络抖动）、并发会话、监控埋点、隐私与安全审核、灰度与回滚。
 - 退出条件：语音 MVP 门禁报告通过。
 
-> **P9.0 状态（2027-01-01）**：本地自动部分已完成（并发/超限保护、`/metrics` 监控、隐私/安全自动审核、灰度/回滚 SOP、汇总报告，见 `docs/P9.md`、`reports/p9_gate_report.md`）；**语音 MVP 退出仍阻塞**（P7.1 人工/设备验收、P7.2 真实设备正式门禁、真实网络抖动/WebRTC、4090 真实 4B 并发/性能、公网合规评审），不宣称通过。
+> **P9.0 状态（2027-01-01）**：本地自动部分已完成（并发/超限保护、`/metrics` 监控、隐私/安全自动审核、灰度/回滚 SOP、汇总报告，见 `docs/P9.md`、`reports/p9_gate_report.md`）；**语音 MVP 退出仍阻塞**（P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、公网合规评审；P7.1 人工验收 B–F 于 2027-01-02 通过、iPhone G 由用户决定跳过不计通过；4090 真实 4B 并发/性能自动门禁已于 2027-01-02 通过但不替代真机门禁），不宣称通过。
 
 依赖：P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9；P7 可在 P4–P6 期间并行准备，P8 依赖 P7。
 
@@ -221,6 +221,10 @@
 | Case E 复测通过（2027-01-02，本地） | 会话 `p7-20270102-163910-e7e385`（ptt+stub VAD/ASR+`tts_mode=piper`，含 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64`）：**align `--strict` 通过**（`vad_asr_end` n=3 最大 0ms、`decision_audio_lag` n=3 最大 0ms、`playback_order` 6/6、`playback_position` n=2 最大 0ms）、审计 0 error（3 回合）。无缝排程验证：t1 音频 3645.6ms、播放 started→ended 3876ms（修复前 3819.8ms 历时 8146ms），t3 3668.8ms/3993ms；`ended position_ms` 3646/3669（偏差 0.4/0.2ms）；t2 客户端停止回合（position 1652ms、stopped、client_stop）按口径跳过。解耦验证：t1 两句 `tts_text` 1870/1871ms 连续发出、`llm_done` 在最后 chunk 后（4086ms）。**用户确认 Case E 通过**；记录 `reports/p7_audio_report.md` §24；下一项 Case F（Android Chrome + `adb reverse`） |
 
 | Case F Android/HarmonyOS Chrome 通过（2027-01-02，真机） | 会话 `p7-20270102-165633-3ac309`：设备 HUAWEI MatePad 11.5''S、HarmonyOS 4.2.0.166 / Android 12、Chrome 109.0.5414.118（UA `X11; Linux x86_64 … Chrome/109.0.0.0`）；`adb` 正常（`adb reverse tcp:8000 tcp:8000` + 手机 `http://localhost:8000/`），服务端默认 ptt + stub VAD/ASR + 浏览器 TTS。**align 通过（含不适用项）**：`vad_asr_end` n=3 最大 0ms、`decision_audio_lag` n=3 最大 7ms、`playback_order` 12/12、`playback_position` 不适用；审计 3 回合、0 bargein、0 error；log_hash `407ce2070f41ec1093e77939807c3a97680419f9cbb05e5d2c55785e46f318f1`（1058 条记录）。3 轮 PTT 全链路完成（3/3 `agent_turn_end=completed`）、无串话/重复；用户确认 PTT 正常。duplex/AEC 可选未做；`adb reverse --remove tcp:8000` 清理待用户确认。记录 `reports/p7_audio_report.md` §25；下一项 Case G（iPhone HTTPS + mkcert） |
+
+| P7.1 人工验收收尾（2027-01-02，真机） | Case B–F 通过：C `151802-2ed4f2`（真实 Silero+faster-whisper base PTT，align `vad_asr_end` 12ms）；D `161649-697313`（duplex 7 回合、AEC passed corr 0.0176、align 28ms/101ms/18-18）与 `162513-e4b76b`（附和“嗯嗯/好的”未打断未回复、持续非附和非语音 normal 让出、align 20ms/69ms/6-6）；E `163910-e7e385`（Piper 服务端 TTS，align `--strict` 通过、`playback_position` 0ms）；F `165633-3ac309`（Android/HarmonyOS Chrome PTT 3 轮，align 通过含不适用项）。**iPhone Case G 由用户决定跳过（未测、不计通过）**；记录以用户本地 `reports/p7_1_manual_acceptance.md` 为准；详见 `reports/p7_audio_report.md` §18–§25 |
+| P7.2 真实设备证据汇总（2027-01-02，本地） | 新增 `reports/p7_2_real_device_evidence.md` + `_metrics.json`/`_sessions.json`（由 `tools/p7_latency_report.py`/`align_audio_timeline.py` 对 5 个真机会话汇总；LLM 均为 stub、仅 C/D 为真实 VAD/ASR，**非正式门禁**）：align 全通过；AEC 2 次通过；Piper `playback_position` 0ms；duplex 打断 VAD 检测→hold p50 401ms/p95 412.7ms（n=3）、hold→stopped 上报 5–6ms；**真实设备“说完→首音频”p50 2588ms/p95 4254ms（n=17）高于 P7 暂定 1.5–2.0s**（主因 CPU ASR commit p50 764ms/p95 3024ms）；agent_turn_start→首音频 p50 990ms/p95 1992.6ms。P7.2 正式门禁仍需 4090 4B+真实 VAD/ASR+真机+更多样本与真实网络环境 |
+| 诊断工具 AEC 探测帧偏移修复（2027-01-02，本地） | `tools/diagnose_vad_asr.py` 新增 `_map_streams`：AEC 回环探测帧写入 audio.wav 但不喂 VAD/ASR，只推进字节偏移、不计入语音流（原实现把探测帧算入流导致 chunk/末尾位置整体偏移、出现上万 ms 假偏差）；流数据改为只拼接本流帧。新增 `tests/test_diagnose_vad_asr.py` 2 项；全仓 193 项（1 skipped）通过。记录 `reports/p7_audio_report.md` §26 |
 
 ## 10. 待决策事项
 

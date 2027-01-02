@@ -42,19 +42,15 @@ def _chunk_energy(chunk: bytes) -> float:
     return float(math.sqrt(float((a * a).mean())))
 
 
-def diagnose(session_dir: Path, floors: list[float], threshold: float = 0.5,
-             window: int = 14) -> list[str]:
-    timeline_path = session_dir / "timeline.jsonl"
-    wav_path = session_dir / "audio.wav"
-    if not timeline_path.exists():
-        raise SystemExit("缺少 %s" % timeline_path)
-    if not wav_path.exists():
-        raise SystemExit(
-            "缺少 %s：请用 P7_SAVE_AUDIO=1（服务端 --save-audio）重跑一次会话" % wav_path)
-    records = [json.loads(line) for line in timeline_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    pcm = _load_wav(wav_path)
+def _map_streams(records: list[dict[str, Any]]) -> tuple[
+    dict[int, dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]
+]:
+    """把时间轴帧映射到 audio.wav 字节偏移与 PTT 音频流。
 
-    # 按 client_event audio_end 切分 PTT 音频流；把帧、VAD 事件映射到流
+    AEC 回环探测帧会写入 audio.wav，但**不喂 VAD/ASR**（session.push_audio 直接返回），
+    因此它们只推进 audio.wav 的字节偏移，不能计入任何语音流；否则流内 chunk 位置会整体
+    偏移（vad_asr_end 诊断出现数千/上万 ms 的假偏差）。
+    """
     streams: dict[int, dict[str, Any]] = {}
     current = 0
     pending_new = False
@@ -66,16 +62,18 @@ def diagnose(session_dir: Path, floors: list[float], threshold: float = 0.5,
         if typ == "client_event" and rec.get("event") == "audio_end":
             pending_new = True
         elif typ == "frame":
+            n_bytes = int(rec.get("n_bytes", 0))
+            if rec.get("aec_probe"):
+                wav_off += n_bytes  # 探测帧在 audio.wav 中，但不属于 VAD/ASR 语音流
+                continue
             if pending_new:
                 current += 1
                 pending_new = False
             st = streams.setdefault(current, {"frames": [], "cum_ms": 0.0,
                                               "wall_start": rec["t_ms"] - rec.get("ms", 40)})
             dur = float(rec.get("ms", 40))
-            info = {
-                "wav_start": wav_off, "wav_end": wav_off + int(rec.get("n_bytes", 0)),
-            }
-            wav_off += int(rec.get("n_bytes", 0))
+            info = {"wav_start": wav_off, "wav_end": wav_off + n_bytes}
+            wav_off += n_bytes
             st["frames"].append(info)
             st["cum_ms"] += dur
         elif typ == "vad":
@@ -91,6 +89,21 @@ def diagnose(session_dir: Path, floors: list[float], threshold: float = 0.5,
                 "last_word_end": ws[-1]["end_ms"] if ws else None,
                 "words_n": len(ws), "wall": rec.get("event_t_ms"),
             })
+    return streams, vad_events, commits
+
+
+def diagnose(session_dir: Path, floors: list[float], threshold: float = 0.5,
+             window: int = 14) -> list[str]:
+    timeline_path = session_dir / "timeline.jsonl"
+    wav_path = session_dir / "audio.wav"
+    if not timeline_path.exists():
+        raise SystemExit("缺少 %s" % timeline_path)
+    if not wav_path.exists():
+        raise SystemExit(
+            "缺少 %s：请用 P7_SAVE_AUDIO=1（服务端 --save-audio）重跑一次会话" % wav_path)
+    records = [json.loads(line) for line in timeline_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    pcm = _load_wav(wav_path)
+    streams, vad_events, commits = _map_streams(records)
 
     # 读取模型，按流顺序对 chunk 计算 prob/energy（与服务器一致：chunks 从流首对齐，尾帧不足 32ms 丢弃）
     from silero_vad import load_silero_vad
@@ -100,9 +113,8 @@ def diagnose(session_dir: Path, floors: list[float], threshold: float = 0.5,
         st = streams[sid]
         if not st["frames"]:
             continue
-        start = st["frames"][0]["wav_start"]
-        end = st["frames"][-1]["wav_end"]
-        data = pcm[start:end]
+        # 只拼接该语音流自己的帧（跳过流间/开头的 AEC 探测帧字节）
+        data = b"".join(pcm[f["wav_start"]:f["wav_end"]] for f in st["frames"])
         n_chunks = len(data) // VAD_CHUNK_BYTES
         probs: list[float] = []
         energies: list[float] = []

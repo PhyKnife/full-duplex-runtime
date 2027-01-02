@@ -190,3 +190,12 @@ bash scripts/run_p7_demo.sh
 - 4090 费用/时长记入 `reports/demo_budget.md`；停止实例后清理 SSH 隧道。
 - 结果提交：`report`/`metrics` 与 docs 更新；模型、`.cache` 会话、录音不提交；不贴凭据。
 - P5 LoRA 接入 Qwen3-4B 作为单独任务；当前 P7.2 LLM 为基座 4B（`TransformersLLM` 不加载 adapter）。
+
+## 6. 真实设备证据（P7.1 人工验收会话；**非正式门禁**）
+
+- 汇总报告：`reports/p7_2_real_device_evidence.md`（原始数据 `_metrics.json` / `_sessions.json`）。覆盖 5 个真实设备会话 17 回合：
+  桌面 Windows Chrome 159（真实麦克风/扬声器）Case C/D、桌面 Chrome + Piper 服务端 TTS Case E、HUAWEI MatePad HarmonyOS/Android 12 Chrome 109 Case F。
+- 已覆盖：真实设备采集/播放/PTT；duplex + 安静房间 AEC 回环 2 次通过；持续非附和打断（有声 640ms）与附和“嗯嗯/好的”不打断不回复；Piper `playback_position` 0ms；5 会话 align 全部通过。
+- **不能当正式门禁**：以上会话 LLM 均为 stub（仅 C/D 为真实 Silero VAD + faster-whisper base CPU）；样本少（5 会话/17 回合）；iPhone Case G 由用户决定跳过（未测、不计通过）。
+- **重要未达标（如实保留）**：真实设备“说完（VAD speech_end event_t）→ 首音频”p50 2588ms / p95 4254ms（n=17），高于 P7 暂定 1.5–2.0s；主因 CPU faster-whisper base 的 ASR commit/接话窗口（检测→committed p50 764ms/p95 3024ms），LLM stub TTFT ~122ms 与 TTS 不是主因。需 GPU ASR 或接话窗口优化后复测；不得改口径掩盖。
+- P7.2 正式门禁仍缺：**4090 Qwen3-4B（可选 P5 LoRA）+ 真实 VAD/ASR + 真实设备**组合、更多样本（≥20 或按门禁定义）、真实网络抖动/SSH 隧道/WebRTC/Opus、公网合规评审。

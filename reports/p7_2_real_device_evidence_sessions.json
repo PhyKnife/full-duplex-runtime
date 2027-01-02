@@ -1,0 +1,134 @@
+[
+  {
+    "session_id": "p7-20270102-151802-2ed4f2",
+    "mode": "ptt",
+    "vad": "silero-vad-onnx",
+    "asr": "faster-whisper-base",
+    "llm": "stub-llm-v0.1",
+    "tts_mode": "browser",
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "n_records": 512,
+    "log_hash": "02fac3a7e731ce6cc5f9e11e8d718ddf082a220eb359857f237e040f05acd6dd",
+    "turns": 2,
+    "bargein": 0,
+    "guard": 0,
+    "errors": 0,
+    "align": "通过（含不适用项）",
+    "align_detail": {
+      "timeline_integrity": "ok",
+      "vad_asr_end": "n=2，最大偏差 12ms，阈值 150ms",
+      "decision_audio_lag": "n=2，最大 tick 延迟 0ms，阈值 150ms",
+      "playback_order": "tts_text=5，配到 playback=5，违规=0",
+      "playback_position": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）"
+    },
+    "aec": null
+  },
+  {
+    "session_id": "p7-20270102-161649-697313",
+    "mode": "duplex",
+    "vad": "silero-vad-onnx",
+    "asr": "faster-whisper-base",
+    "llm": "stub-llm-v0.1",
+    "tts_mode": "browser",
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "n_records": 4167,
+    "log_hash": "48352922453da3260cd388b5919d8e05519e85af43ed6ebf5b0f7b45c8ff5ec2",
+    "turns": 7,
+    "bargein": 2,
+    "guard": 2,
+    "errors": 0,
+    "align": "通过（含不适用项）",
+    "align_detail": {
+      "timeline_integrity": "ok",
+      "vad_asr_end": "n=8，最大偏差 28ms，阈值 150ms",
+      "decision_audio_lag": "n=7，最大 tick 延迟 101ms，阈值 150ms",
+      "playback_order": "tts_text=18，配到 playback=18，违规=0",
+      "playback_position": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）"
+    },
+    "aec": {
+      "passed": true,
+      "corr_max": 0.0176,
+      "lag_ms": 83.6,
+      "echo_ratio": 0.0038,
+      "bargein_allowed": true
+    }
+  },
+  {
+    "session_id": "p7-20270102-162513-e4b76b",
+    "mode": "duplex",
+    "vad": "silero-vad-onnx",
+    "asr": "faster-whisper-base",
+    "llm": "stub-llm-v0.1",
+    "tts_mode": "browser",
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "n_records": 1845,
+    "log_hash": "db85278998779c372a5f50d79204c043f50491a76f0975a8c9083f7763386f52",
+    "turns": 2,
+    "bargein": 1,
+    "guard": 1,
+    "errors": 0,
+    "align": "通过（含不适用项）",
+    "align_detail": {
+      "timeline_integrity": "ok",
+      "vad_asr_end": "n=5，最大偏差 20ms，阈值 150ms",
+      "decision_audio_lag": "n=2，最大 tick 延迟 69ms，阈值 150ms",
+      "playback_order": "tts_text=6，配到 playback=6，违规=0",
+      "playback_position": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）"
+    },
+    "aec": {
+      "passed": true,
+      "corr_max": 0.0113,
+      "lag_ms": 69.6,
+      "echo_ratio": 0.0102,
+      "bargein_allowed": true
+    }
+  },
+  {
+    "session_id": "p7-20270102-163910-e7e385",
+    "mode": "ptt",
+    "vad": "stub-vad-v0.1",
+    "asr": "stub-asr-v0.1",
+    "llm": "stub-llm-v0.1",
+    "tts_mode": "piper",
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "n_records": 595,
+    "log_hash": "cfd0534840c6cb2bd3eee1b86ea3b2f38b84322606ace1348f92d36ce318c82c",
+    "turns": 3,
+    "bargein": 0,
+    "guard": 0,
+    "errors": 0,
+    "align": "通过",
+    "align_detail": {
+      "timeline_integrity": "ok",
+      "vad_asr_end": "n=3，最大偏差 0ms，阈值 150ms",
+      "decision_audio_lag": "n=3，最大 tick 延迟 0ms，阈值 150ms",
+      "playback_order": "tts_text=6，配到 playback=6，违规=0",
+      "playback_position": "n=2，最大偏差 0ms，阈值 100ms（被打断/停止回合跳过）"
+    },
+    "aec": null
+  },
+  {
+    "session_id": "p7-20270102-165633-3ac309",
+    "mode": "ptt",
+    "vad": "stub-vad-v0.1",
+    "asr": "stub-asr-v0.1",
+    "llm": "stub-llm-v0.1",
+    "tts_mode": "browser",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+    "n_records": 1057,
+    "log_hash": "407ce2070f41ec1093e77939807c3a97680419f9cbb05e5d2c55785e46f318f1",
+    "turns": 3,
+    "bargein": 0,
+    "guard": 0,
+    "errors": 0,
+    "align": "通过（含不适用项）",
+    "align_detail": {
+      "timeline_integrity": "ok",
+      "vad_asr_end": "n=3，最大偏差 0ms，阈值 150ms",
+      "decision_audio_lag": "n=3，最大 tick 延迟 7ms，阈值 150ms",
+      "playback_order": "tts_text=12，配到 playback=12，违规=0",
+      "playback_position": "无服务端 TTS chunk 或客户端未上报 position_ms（P7.0 浏览器 SpeechSynthesis 无精确播放位置；P7.1 服务端 TTS 再校）"
+    },
+    "aec": null
+  }
+]

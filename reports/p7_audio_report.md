@@ -313,3 +313,10 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - **对齐通过（含不适用项）**：`timeline_integrity` 通过、`vad_asr_end` n=3 最大 **0ms**（阈值 150ms）、`decision_audio_lag` n=3 最大 **7ms**（阈值 150ms）、`playback_order` 通过（12/12）、`playback_position` 不适用（浏览器 SpeechSynthesis）。
 - **PTT 全链路**：3 轮按住-松开均产生 `vad speech_start/speech_end` → `asr_committed`（stub 固定“你好，请介绍一下你自己。”）→ `agent_turn_start` → `llm_token`/`tts_text` → 浏览器 TTS 播放 → `agent_turn_end=completed`（3/3）；时间轴无重复抢话/串话、无 error；`client_event audio_end` 3 次。
 - 备注：duplex/AEC 为可选项，本次**未做**（仅 PTT，符合 Case F 通过标准）；默认 stub 服务端（ptt + stub VAD/ASR + 浏览器 TTS）；用户确认通过。下一项 Case G（iPhone Safari HTTPS + mkcert）。
+
+## 26. 2027-01-02 P7.1 人工验收收尾与 P7.2 真实设备证据汇总
+
+- **P7.1 人工验收（用户真机）**：Case B–F 通过（C `151802-2ed4f2`、D `161649-697313` 与 `162513-e4b76b`、E `163910-e7e385`、F `165633-3ac309`）；**iPhone Case G 由用户决定跳过（未测、不计通过）**。逐项见用户本地 `reports/p7_1_manual_acceptance.md`（本仓库不覆盖/不提交该记录）与本文 §18–§25。
+- **P7.2 真实设备证据**：新增 `reports/p7_2_real_device_evidence.md`（数据 `_metrics.json`/`_sessions.json`，由 `tools/p7_latency_report.py` 与 `tools/align_audio_timeline.py` 对 5 个真机会话汇总；LLM 均为 stub、仅 C/D 为真实 VAD/ASR，**非正式门禁**）：align 全通过；AEC 2 次通过；Piper `playback_position` 0ms；duplex 打断 VAD 检测→hold p50 401ms/p95 412.7ms（n=3）、hold→客户端 stopped 上报 5–6ms；**真实设备“说完（VAD speech_end event_t）→首音频” p50 2588ms / p95 4254ms（n=17）高于 P7 暂定 1.5–2.0s**，主要来自 CPU faster-whisper base 的 ASR commit/接话窗口（检测→committed p50 764ms/p95 3024ms），LLM stub TTFT ~122ms 与 TTS 非主因；agent_turn_start→首音频 p50 990ms/p95 1992.6ms。P7.2 正式门禁仍需 4090 4B+真实 VAD/ASR+真机+更多样本与真实网络环境；该首音频目标外结果需优化/GPU ASR 后复测，不宣称达标。
+- **工具修复**：`tools/diagnose_vad_asr.py` 增加 `_map_streams`：AEC 回环探测帧写入 `audio.wav` 但不喂 VAD/ASR，只推进字节偏移、不计入语音流（原实现把探测帧计入流，导致 chunk/末尾位置整体偏移、出现上万 ms 假偏差）；流数据仅拼接本流帧。新增 `tests/test_diagnose_vad_asr.py` 2 项；全仓 193 项（1 skipped）通过。
+- 状态同步：README / docs/HANDOFF.md / docs/P7.md / docs/P9.md / docs/PLAN.md / docs/P7_2_RUNBOOK.md / docs/TIMELINE_RESUME.md 已更新 P7.1（B–F 通过、G 跳过）与 P7.2 剩余阻塞项（P9 语音 MVP 退出仍阻塞，不宣称通过）。
