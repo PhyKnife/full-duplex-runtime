@@ -78,6 +78,27 @@ def build_good_timeline() -> list[dict]:
     return rec.records
 
 
+def build_server_tts_timeline(*, stopped_turn: bool = True) -> list[dict]:
+    """服务端 TTS 两个回合：t1 完整播放 400ms；t2 被客户端停止（agent_turn_end=stopped）。"""
+    rec = TimelineRecorder(None, "sess-tts", write=False)
+    rec.record("session_start", 0, session_id="sess-tts", mode="ptt", policy="rule-fsm-v0.1",
+               vad="stub", asr="stub", llm="stub", tts_mode="piper", aec_ok=False,
+               bargein_allowed=False)
+    rec.record("tts_text", 100, turn_id="sess-tts#t1", text="Hello.")
+    rec.record("tts_chunk", 110, turn_id="sess-tts#t1", n_bytes=12800, n_chunks=10)
+    rec.record("playback_event", 120, event="started", turn_id="sess-tts#t1", position_ms=None)
+    rec.record("playback_event", 520, event="ended", turn_id="sess-tts#t1", position_ms=400)
+    rec.record("agent_turn_end", 530, turn_id="sess-tts#t1", status="completed")
+    if stopped_turn:
+        rec.record("tts_text", 600, turn_id="sess-tts#t2", text="World.")
+        rec.record("tts_chunk", 610, turn_id="sess-tts#t2", n_bytes=12800, n_chunks=10)
+        rec.record("playback_event", 620, event="started", turn_id="sess-tts#t2", position_ms=None)
+        rec.record("playback_event", 720, event="stopped", turn_id="sess-tts#t2", position_ms=200)
+        rec.record("agent_turn_end", 730, turn_id="sess-tts#t2", status="stopped")
+    rec.finalize(800)
+    return rec.records
+
+
 class TestTimelineRecorder(unittest.TestCase):
     def test_write_verify_and_tamper(self):
         with tempfile.TemporaryDirectory() as td:
@@ -132,6 +153,21 @@ class TestAlignChecks(unittest.TestCase):
                 r["words"][-1]["end_ms"] = 700
         checks = {c["name"]: c for c in check_timeline(records)}
         self.assertEqual(checks["vad_asr_end"]["status"], "未通过")
+
+    def test_playback_position_skips_client_stopped_turn(self):
+        records = build_server_tts_timeline(stopped_turn=True)
+        checks = {c["name"]: c for c in check_timeline(records)}
+        self.assertEqual(checks["playback_position"]["status"], "通过")
+        self.assertEqual(checks["playback_position"]["n_turns"], 1)
+        self.assertEqual(checks["playback_position"]["max_deviation_ms"], 0.0)
+
+    def test_playback_position_not_applicable_when_all_turns_interrupted(self):
+        records = build_server_tts_timeline(stopped_turn=True)
+        for r in records:
+            if r.get("type") == "agent_turn_end" and r.get("turn_id") == "sess-tts#t1":
+                r["status"] = "stopped"
+        checks = {c["name"]: c for c in check_timeline(records)}
+        self.assertEqual(checks["playback_position"]["status"], "不适用")
 
     def test_bad_decision_lag_fails(self):
         records = copy.deepcopy(build_good_timeline())

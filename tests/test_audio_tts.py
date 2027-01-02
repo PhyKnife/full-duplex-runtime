@@ -121,5 +121,75 @@ class TestServerTtsSession(unittest.IsolatedAsyncioTestCase):
                     await s.close(clock.now + 1000)
 
 
+class TestTtsStreamingDecoupling(unittest.IsolatedAsyncioTestCase):
+    async def test_llm_stream_not_blocked_by_tts_synthesis(self):
+        """首句 TTS 合成不应阻塞 LLM 后续 token；句子仍按顺序合成，llm_done 在最后一块之后。"""
+        with tempfile.TemporaryDirectory() as td:
+            clock = FakeClock()
+            transport = RecordingTransport()
+            s = SessionOrchestrator(
+                SessionConfig(
+                    session_id="tts2",
+                    mode="ptt",
+                    policy="rule",
+                    vad=StubVAD(),
+                    asr=StubASR(phrase="你好"),
+                    llm=StubLLM(reply="Hello. This is a test.", first_delay_ms=0, chunk_delay_ms=0),
+                    tts=StubTTS(ms_per_char=40, min_ms=120, chunk_ms=40, chunk_delay_ms=10),
+                    tts_mode="stub",
+                    transport=transport,
+                    session_dir=Path(td) / "tts2",
+                    clock=clock,
+                )
+            )
+            await s.start(t_ms=0)
+            try:
+                t = 0
+                for f in tone_frames(320):
+                    t += 40
+                    clock.now = t
+                    await s.push_audio(f, t)
+                for f in silence_frames(240):
+                    t += 40
+                    clock.now = t
+                    await s.push_audio(f, t)
+                t += 40
+                clock.now = t
+                await s.on_audio_end(t)
+                await asyncio.sleep(0.05)
+                recs = s.recorder.records
+                texts = [r["text"] for r in recs if r.get("type") == "tts_text"]
+                self.assertEqual(texts, ["Hello.", "This is a test."])
+                text_seq = {r["text"]: r["seq"] for r in recs if r.get("type") == "tts_text"}
+                # 等 worker 把两句都合成/发送完
+                for _ in range(150):
+                    if len([r for r in s.recorder.records if r.get("type") == "tts_done"]) >= 2:
+                        break
+                    await asyncio.sleep(0.02)
+                recs = s.recorder.records
+                dones = [r for r in recs if r.get("type") == "tts_done"]
+                self.assertEqual([r["text"] for r in dones], ["Hello.", "This is a test."],
+                                 "TTS 句子仍按顺序完成")
+                llm_done = next(r for r in recs if r.get("type") == "llm_done")
+                last_chunk = max(r["seq"] for r in recs if r.get("type") == "tts_chunk")
+                self.assertGreater(
+                    llm_done["seq"], last_chunk,
+                    "llm_done 应在所有 TTS 块发送之后（客户端据此判断整轮播放结束）",
+                )
+                done_hello = next(
+                    r for r in recs if r.get("type") == "tts_done" and r.get("text") == "Hello."
+                )
+                self.assertGreater(
+                    done_hello["seq"], text_seq["This is a test."],
+                    "LLM 的下一句应已发出，不应被首句 TTS 合成阻塞",
+                )
+                await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
 if __name__ == "__main__":
     unittest.main()

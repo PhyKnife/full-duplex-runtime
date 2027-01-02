@@ -277,14 +277,24 @@ def check_timeline(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         pos_violations: list[dict[str, Any]] = []
         max_dev = 0.0
         n_checked_turns = 0
-        cancelled_turns = {
+        # 被打断/停止的回合：bargein/tts_cancel，或回合以 stopped/cancelled 结束。
+        # 客户端“停止播放/打断”按钮在播放器上报 stopped 后直接结束回合（agent_turn_end=stopped、
+        # client_event=client_stop），不一定产生 bargein/tts_cancel；这类回合同样不做整段位置比对。
+        interrupted_turns = {
             str(r.get("turn_id"))
             for r in records
-            if r.get("type") in ("bargein", "tts_cancel") and r.get("turn_id")
+            if r.get("turn_id")
+            and (
+                r.get("type") in ("bargein", "tts_cancel")
+                or (
+                    r.get("type") == "agent_turn_end"
+                    and r.get("status") in ("stopped", "cancelled")
+                )
+            )
         }
         for turn, total_ms in chunk_ms_by_turn.items():
-            if turn in cancelled_turns:
-                continue  # 被打断的 TTS：播放位置按已播时长停止，不与整段累计时长比较
+            if turn in interrupted_turns:
+                continue  # 被打断/停止的 TTS：播放位置按已播时长停止，不与整段累计时长比较
             last = [r for r in pos_events if str(r.get("turn_id")) == turn]
             if not last:
                 continue
@@ -301,18 +311,29 @@ def check_timeline(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         "deviation_ms": round(dev, 1),
                     }
                 )
-        checks.append(
-            _check(
-                "playback_position",
-                PASS if not pos_violations else FAIL,
-                "n=%d，最大偏差 %.0fms，阈值 %dms（被打断回合跳过）"
-                % (n_checked_turns, max_dev, THRESHOLD_PLAYBACK_POSITION_MS),
-                threshold_ms=THRESHOLD_PLAYBACK_POSITION_MS,
-                n_turns=n_checked_turns,
-                max_deviation_ms=round(max_dev, 1),
-                violations=pos_violations[:10],
+        if n_checked_turns == 0:
+            checks.append(
+                _check(
+                    "playback_position",
+                    NA,
+                    "所有回合均被打断/停止或未上报 position_ms，无可校的完整播放回合",
+                    threshold_ms=THRESHOLD_PLAYBACK_POSITION_MS,
+                    n_turns=0,
+                )
             )
-        )
+        else:
+            checks.append(
+                _check(
+                    "playback_position",
+                    PASS if not pos_violations else FAIL,
+                    "n=%d，最大偏差 %.0fms，阈值 %dms（被打断/停止回合跳过）"
+                    % (n_checked_turns, max_dev, THRESHOLD_PLAYBACK_POSITION_MS),
+                    threshold_ms=THRESHOLD_PLAYBACK_POSITION_MS,
+                    n_turns=n_checked_turns,
+                    max_deviation_ms=round(max_dev, 1),
+                    violations=pos_violations[:10],
+                )
+            )
     return checks
 
 

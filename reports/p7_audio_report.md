@@ -283,3 +283,17 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - **D3 附和复测通过**：“嗯嗯”（commit 26560）与两次“好的”（commit 36727/37892）在代理说话期间**均未触发 bargein、也未触发新回复**（决策 `requires_response=false` / `speak_without_requires_response`）。上一轮的“重复附和识别、护栏只用当前 partial、持续说话按有声时长”修复生效。
 - **D4**：两个回合（Q “你好,你好,这是一段长测试语音…” → 回复；被打断后 Q “等等先听一下,我需要不忿一下” → 回复）均对应当前 committed 文本；无“慢一拍”。
 - 结论（供用户确认）：Case D 的 AEC/打断/附和/按钮/三轮以上对话/align/log_hash 各项已由 `p7-20270102-161649-697313`（7 回合、对齐通过、AEC 通过）与 `p7-20270102-162513-e4b76b`（附和复测、对齐通过）覆盖并通过；人工听感与最终勾选以用户本地 `reports/p7_1_manual_acceptance.md` 为准。
+
+## 23. 2027-01-02 Case E 服务端 Piper 流式 TTS（`p7-20270102-162831-4d079a`）：playback_position 口径修复 + 播放断续/句间停顿修复
+
+- 会话配置：ptt + stub VAD/ASR + timing-head-v0.1 + `tts_mode=piper`；log_hash `638df0dd08b8e5db85f4f6440445134066223a1b2ab15822c8a5e4841e088e16`，702 条记录；tts_text 4、tts_chunk 189、tts_done 4。用户首轮 align：`timeline_integrity` 通过、`vad_asr_end` n=2 最大 0ms、`decision_audio_lag` n=2 最大 0ms、`playback_order` 4/4 通过、`playback_position` **未通过**（n=2，最大 2095ms）。
+- 定位：
+  - t1 正常播完：`playback_event ended position_ms=3820`，TTS chunk 累计 122232 字节 = 3819.8ms → 偏差 0.2ms；
+  - t2 为用户点击“停止播放/打断”的回合：`playback_event stopped position_ms=1574`、`agent_turn_end=stopped`、`client_event client_stop`，TTS chunk 累计 117402 字节 = 3668.8ms → 2094.8ms。对齐工具原来只把含 `bargein`/`tts_cancel` 的回合当作“被打断”跳过；客户端停止时播放器先上报 stopped 结束回合，随后 bargein 处理记为 `bargein_noop`，于是停止回合被错误计入整段比对。
+  - **回复语音质量差**：`web/p7/playback.js` 的 `ServerPcmPlayer` 逐 40ms 块播放（等 `onended` 后再在 `now+20ms` 起播下一块），每块之间插约 20ms 空隙（占空比约 50%）；t1 有效音频 3819.8ms，而播放从 started 到 ended 历时约 8146ms（含等待第二句约 2.3s 与 96 块 ×20ms≈1.9s 空隙）→ 听感断续、发机械音。另外 `runtime/audio/session.py` 的 `_emit_sentence` 在 LLM token 循环内 `await` Piper 整句合成，首句合成阻塞后续 token 生成，造成句间约 2.3s 停顿。
+- 修复（阈值与对齐口径未改）：
+  1. `tools/align_audio_timeline.py`：被打断回合集合增加 `agent_turn_end.status ∈ {stopped, cancelled}`；全部回合均被打断时 `playback_position` 记“不适用”（不冒充通过）；阈值仍 100ms。修复后对同一会话重跑 `--strict`：`playback_position` n=1 最大偏差 0ms（停止回合跳过），总体**通过**。
+  2. `web/p7/playback.js`：`ServerPcmPlayer` 改为把已到达分块按 `nextStartTime` 一次排程、首尾相接（块间零空隙），后续块到达时从当前时间补齐；`ended` 的 `position_ms` 仍为累计已播时长；`cancel` 停止所有活动源并按已播时长上报 `stopped`；替换回合时丢弃旧回合残留。
+  3. `runtime/audio/session.py`：服务端 TTS 增加句子队列 + `_tts_worker` 后台 worker（按入队顺序合成/发送，保持音频块顺序）；`_run_llm_turn` 在发 `llm_done` 前 `await _tts_queue.join()`，保持“llm_done 之后不再有 tts_chunk”的客户端约定（服务端 PCM 播放器据此判断整轮播放结束）；`_cancel_agent` 标记取消回合，worker 跳过其排队句子。
+- 验证：新增单测——对齐（客户端停止回合跳过、全部被打断记不适用）2 项；Node 单测 `tests/js/test_playback_pcm.js`（5×40ms 块全部排程且首尾相接、晚到块从当前时间起播、取消上报已播位置并停止所有源；`tests/test_p7_playback_js.py` 调用，无 node 时跳过）；TTS 解耦（下一句 tts_text 在首句 tts_done 之前发出、两句仍按序完成、`llm_done` 在最后一块之后）。全仓 **191 项单测（1 skipped）**通过；`--scenario tts_piper` 冒烟通过（`smoke-tts_piper-20270102-163441`：align `--strict` 通过、`playback_position` 0ms、`playback_order` 2/2）、真实冒烟、P8/P9 stub 门禁、浏览器伪媒体 E2E 均通过。
+- 说明：旧会话时间轴不追溯，重跑 align 已通过；音质与句间停顿需**重启服务端**（新 JS + 服务端代码）后人工复听。首句冷启动含 Piper 模型加载约 1.5s（模型加载延迟，非音质问题）；stub LLM 默认 `80ms/2字符` 的文本流节奏也可能被感知为句间等待，复测听感时可加 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64` 排除该项影响。`playback_position` 阈值 100ms 与对齐口径未改。

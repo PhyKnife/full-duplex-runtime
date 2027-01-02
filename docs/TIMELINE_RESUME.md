@@ -293,3 +293,10 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - **对齐通过**：`vad_asr_end` n=5 最大 20ms、`decision_audio_lag` n=2 最大 69ms、`playback_order` 6/6、`playback_position` 不适用。
 - **D3**：持续非附和 t=18096（`speech_ms=640`、`sustained_user_speech`）正确让出；时间轴含 `bargein`/`tts_cancel`/`agent_turn_end=cancelled`，`llm_in_progress=false` 故无 `llm_cancel` 属预期。附和“嗯嗯”（26560）与两次“好的”（36727/37892）**未打断、未触发新回复**（`speak_without_requires_response`）——上一轮修复生效。
 - **D4**：2 个回合回复均对应当前 committed 文本。与 `161649-697313`（7 回合、对齐 28ms/101ms、AEC 通过）合计覆盖 Case D 各项；人工听感与最终勾选以用户本地记录为准。下一步 Case E（Piper 服务端 TTS）。
+
+## 2027-01-02 追加：Case E 服务端 Piper TTS（`p7-20270102-162831-4d079a`）——playback_position 口径与播放断续修复
+
+- 会话：ptt + stub VAD/ASR + `tts_mode=piper`；log_hash `638df0dd08b8e5db85f4f6440445134066223a1b2ab15822c8a5e4841e088e16`，702 条记录。用户 align：`playback_position` 未通过（n=2 最大 2095ms），其余项通过。
+- 定位：t1 完整播放位置 3820ms vs chunk 累计 3819.8ms（0.2ms，正常）；t2 为客户端“停止播放/打断”回合（stopped pos 1574ms、`agent_turn_end=stopped`、`client_event client_stop`），旧对齐只跳过 bargein/tts_cancel 回合，误把停止回合按整段 3668.8ms 比对 → 2095ms。另 `ServerPcmPlayer` 逐 40ms 块等 `onended` 再 `now+20ms` 排下一块 → 每块 ~20ms 空隙（96 块≈1.9s），语音断续；且 `_emit_sentence` 在 LLM 循环里等待 Piper 整句合成，阻塞后续 token → 句间 ~2.3s 停顿。
+- 修复：① 对齐跳过 `agent_turn_end` 为 stopped/cancelled 的回合（阈值 100ms 未改；全部被打断时记“不适用”）；② `web/p7/playback.js` ServerPcmPlayer 改无缝排程（nextStartTime 累加、一次排完、ended/stopped 语义不变）；③ 服务端 TTS 句子队列 + `_tts_worker`（LLM 不阻塞，chunks 保持顺序，`llm_done` 仍最后发出）。
+- 验证：全仓 **191 项单测（1 skipped）**通过（新增对齐 2 项、Node 播放器测试、TTS 解耦测试）；`--scenario tts_piper` 冒烟通过（`smoke-tts_piper-20270102-163441`：playback_position 0ms、align --strict 通过）、真实冒烟、P8/P9 stub、浏览器 E2E 通过。旧会话重跑 align 已通过；音质需重启服务端后人工复听，复测可加 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64` 排除 stub LLM 节奏；首句冷加载 Piper 约 1.5s。

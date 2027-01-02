@@ -216,6 +216,8 @@
 
 | Case D 附和复测通过（2027-01-02，本地） | 会话 `p7-20270102-162513-e4b76b`（duplex+silero+faster-whisper+浏览器 TTS，AEC `passed=true`/corr 0.0113/lag 69.6/ratio 0.0102）：**对齐通过**（`vad_asr_end` n=5 最大 20ms、`decision_audio_lag` n=2 最大 69ms、`playback_order` 6/6、`playback_position` 不适用）、审计 0 error（2 回合/1 bargein）；D3 持续非附和 t=18096（`speech_ms=640`、`sustained_user_speech`）正常让出（含 `tts_cancel`、`agent_turn_end=cancelled`，`llm_in_progress=false` 无 `llm_cancel` 属预期）；附和“嗯嗯”（26560）与两次“好的”（36727/37892）**未打断、未触发新回复**（`speak_without_requires_response`），上一轮修复生效；D4 两个回合回复均对应当前 committed 文本。与 `p7-20270102-161649-697313`（7 回合、对齐 28ms/101ms、AEC 通过）合计覆盖 Case D 各项。记录 `reports/p7_audio_report.md` §22；最终勾选以用户本地记录为准 |
 
+| Case E 服务端 Piper TTS 修复（2027-01-02，本地） | 会话 `p7-20270102-162831-4d079a`（ptt+stub VAD/ASR+`tts_mode=piper`，702 条记录）：用户 align `playback_position` 未通过（n=2 最大 2095ms）。定位：t1 完整播放 3820ms vs chunk 3819.8ms（0.2ms 正常）；t2 是客户端“停止播放/打断”回合（stopped 1574ms、`agent_turn_end=stopped`、`client_stop`），旧对齐只跳过 bargein/tts_cancel 回合而误计入整段比对。语音质量差：`ServerPcmPlayer` 逐 40ms 块等 `onended` 再 `now+20ms` 排下一块 → 每块 ~20ms 空隙（96 块≈1.9s）断续；且 `_emit_sentence` 在 LLM 循环内 await Piper 整句合成阻塞后续 token → 句间 ~2.3s 停顿。修复：① 对齐跳过 stopped/cancelled 回合（阈值 100ms 未改；全部被打断记“不适用”）；② playback.js 无缝排程（nextStartTime 累加）；③ 服务端 TTS 句子队列 + `_tts_worker`（LLM 不阻塞、chunks 有序、`llm_done` 仍在最后一块后）。新增对齐 2 项、Node 播放器测试与 TTS 解耦测试；全仓 191 项（1 skipped）通过；`tts_piper` 冒烟（align --strict 通过、playback_position 0ms）、真实冒烟、P8/P9 stub、浏览器 E2E 通过。记录 `reports/p7_audio_report.md` §23；旧会话重跑 align 已通过，音质需重启后人工复听 |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

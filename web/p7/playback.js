@@ -87,11 +87,11 @@ class ServerPcmPlayer {
     this.sendEvent = sendEvent;
     this.ctx = null;
     this.queue = [];
-    this.current = null;
+    this.active = new Set();  // 已排程且尚未结束的块（含尚未到起播时间的预留块）
     this.turnId = null;
     this.started = false;
     this.playedMs = 0;
-    this.scheduleTime = 0;
+    this.nextStartTime = 0;
     this.doneTurns = new Set();
   }
 
@@ -108,13 +108,20 @@ class ServerPcmPlayer {
     const audioBuf = this.ctx.createBuffer(1, f32.length, 16000);
     audioBuf.copyToChannel(f32, 0);
     if (this.turnId !== turnId) {
+      if (this.turnId !== null) {
+        for (const entry of this.active) {
+          try { entry.src.onended = null; entry.src.stop(); } catch (e) { /* ignore */ }
+        }
+      }
+      this.active.clear();
+      this.queue = [];
       this.turnId = turnId;
       this.started = false;
       this.playedMs = 0;
-      this.scheduleTime = 0;
+      this.nextStartTime = 0;
     }
     this.queue.push({ audioBuf, turnId, durationMs: audioBuf.duration * 1000 });
-    this._schedule();
+    this._pump();
   }
 
   markDone(turnId) {
@@ -122,67 +129,83 @@ class ServerPcmPlayer {
     this._maybeEnd();
   }
 
-  _schedule() {
-    if (!this.ctx || this.current) return;
-    const item = this.queue.shift();
-    if (!item) {
+  _pump() {
+    // 关键：把已到达的块按时间轴首尾相接地一次性排完，不等上一块 onended 再排下一块。
+    // 旧实现每 40ms 块都要等 onended 后再在 now+20ms 起播 → 每块插入约 20ms 空隙（占空比 ~50%），
+    // 听感断续发机械音。这里 nextStartTime 逐块累加块时长，块间零空隙；后续块晚到时再补齐。
+    if (!this.ctx || !this.queue.length) {
       this._maybeEnd();
       return;
     }
-    const src = this.ctx.createBufferSource();
-    src.buffer = item.audioBuf;
-    src.connect(this.ctx.destination);
     const now = this.ctx.currentTime;
-    const startAt = Math.max(now + 0.02, this.scheduleTime || now + 0.02);
-    this.scheduleTime = startAt;
-    this.current = { src, item };
-    if (!this.started) {
-      this.started = true;
-      this.sendEvent({ event: 'started', turn_id: item.turnId });
+    if (!this.nextStartTime || this.nextStartTime < now + 0.02) {
+      this.nextStartTime = now + 0.02;
     }
-    src.onended = () => {
-      if (!this.current || this.current.src !== src) return;
-      this.playedMs += this.current.item.durationMs;
-      this.current = null;
-      this._schedule();
-    };
-    try {
-      src.start(startAt);
-    } catch (e) {
-      this.current = null;
-      this._maybeEnd();
+    while (this.queue.length) {
+      const item = this.queue.shift();
+      const src = this.ctx.createBufferSource();
+      src.buffer = item.audioBuf;
+      src.connect(this.ctx.destination);
+      const startAt = this.nextStartTime;
+      this.nextStartTime += item.audioBuf.duration;
+      const entry = { src, item, startAt };
+      this.active.add(entry);
+      if (!this.started) {
+        this.started = true;
+        this.sendEvent({ event: 'started', turn_id: item.turnId });
+      }
+      src.onended = () => {
+        if (!this.active.has(entry)) return;
+        this.active.delete(entry);
+        this.playedMs += item.durationMs;
+        this._maybeEnd();
+      };
+      try {
+        src.start(startAt);
+      } catch (e) {
+        this.active.delete(entry);
+      }
     }
+    this._maybeEnd();
   }
 
   _maybeEnd() {
-    if (this.current || this.queue.length) return;
+    if (this.active.size || this.queue.length) return;
     if (!this.turnId || !this.doneTurns.has(this.turnId)) return;
     const turn = this.turnId;
     this.sendEvent({ event: 'ended', turn_id: turn, position_ms: Math.round(this.playedMs) });
     this.doneTurns.delete(turn);
     this.started = false;
     this.playedMs = 0;
-    this.scheduleTime = 0;
+    this.nextStartTime = 0;
   }
 
   cancel(reason) {
-    const had = this.started || !!this.current;
     const turn = this.turnId;
-    const pos = Math.round(this.playedMs);
-    if (this.current) {
+    const now = this.ctx ? this.ctx.currentTime : 0;
+    let pos = this.playedMs;
+    for (const entry of this.active) {
+      // 播放中块补上已播部分（已播完块已由 onended 计入 playedMs；尚未起播的块 elapsed<=0）
+      const elapsedMs = Math.max(0, (now - entry.startAt) * 1000);
+      pos += Math.min(entry.item.durationMs, elapsedMs);
+    }
+    const had = this.started || this.active.size > 0 || this.queue.length > 0;
+    for (const entry of this.active) {
       try {
-        this.current.src.onended = null;
-        this.current.src.stop();
+        entry.src.onended = null;
+        entry.src.stop();
       } catch (e) { /* ignore */ }
     }
     this.queue = [];
-    this.current = null;
+    this.active.clear();
     this.started = false;
-    this.scheduleTime = 0;
+    this.nextStartTime = 0;
     this.playedMs = 0;
     this.doneTurns.clear();
     if (had) {
-      this.sendEvent({ event: 'stopped', turn_id: turn, position_ms: pos, reason: reason || 'cancel' });
+      this.sendEvent({
+        event: 'stopped', turn_id: turn, position_ms: Math.round(pos), reason: reason || 'cancel',
+      });
     }
   }
 }

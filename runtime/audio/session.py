@@ -118,6 +118,13 @@ class SessionOrchestrator:
         self._asr_async = bool(cfg.asr_async)
         self._asr_queue: asyncio.Queue | None = asyncio.Queue() if self._asr_async else None
         self._asr_worker_task: asyncio.Task | None = None
+        # 服务端 TTS：LLM 句子进入队列，由独立 worker 顺序合成/发送；避免首句合成阻塞 LLM
+        # 后续 token 的生成（否则句间会出现数秒停顿，听感像卡顿）。
+        self._tts_queue: asyncio.Queue | None = (
+            asyncio.Queue() if (self.tts is not None and self.tts_mode != "browser") else None
+        )
+        self._tts_worker_task: asyncio.Task | None = None
+        self._cancelled_turns: set[str] = set()
         self._lock = asyncio.Lock()
         self._closed = False
         self._started = False
@@ -217,6 +224,8 @@ class SessionOrchestrator:
         self._started = True
         if self._asr_async and self._asr_worker_task is None:
             self._asr_worker_task = asyncio.create_task(self._asr_worker())
+        if self._tts_queue is not None and self._tts_worker_task is None:
+            self._tts_worker_task = asyncio.create_task(self._tts_worker())
         self._last_record_t = max(self._last_record_t, int(t_ms))
         self._record(
             "session_start",
@@ -275,6 +284,12 @@ class SessionOrchestrator:
                 self._asr_worker_task.cancel()
                 try:
                     await self._asr_worker_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+            if self._tts_worker_task is not None and not self._tts_worker_task.done():
+                self._tts_worker_task.cancel()
+                try:
+                    await self._tts_worker_task
                 except (asyncio.CancelledError, Exception):
                     pass
             self._record(
@@ -876,6 +891,8 @@ class SessionOrchestrator:
     async def _run_backchannel_turn(self, turn_id: str) -> None:
         try:
             await self._emit_sentence(turn_id, "嗯嗯")
+            if self._tts_queue is not None:
+                await self._tts_queue.join()
             self._agent_done = True
             self._record("agent_done", None, turn_id=turn_id, kind="backchannel", text="嗯嗯")
             if self.tts_mode != "browser":
@@ -900,6 +917,10 @@ class SessionOrchestrator:
                 )
                 await self._flush_sentences(turn_id, force=False)
             await self._flush_sentences(turn_id, force=True)
+            if self._tts_queue is not None:
+                # 等所有句子的 TTS 合成/发送完成后再发 llm_done：保持“llm_done 之后不再有 tts_chunk”
+                # 的客户端约定（服务端 PCM 播放器据此判断整轮播放结束），同时 LLM token 不被阻塞。
+                await self._tts_queue.join()
             full_text = "".join(self._agent_text_parts)
             self.last_agent_text = full_text
             self._record(
@@ -963,6 +984,40 @@ class SessionOrchestrator:
             return
         if self.tts is None:
             return
+        assert self._tts_queue is not None
+        self._tts_queue.put_nowait((turn_id, text))
+        return
+
+    async def _tts_worker(self) -> None:
+        """服务端 TTS 句子队列 worker：按入队顺序合成并发送，保持音频块顺序。"""
+        assert self._tts_queue is not None
+        while True:
+            try:
+                item = await self._tts_queue.get()
+            except asyncio.CancelledError:
+                raise
+            try:
+                if item is None:
+                    break
+                turn_id, text = item
+                if str(turn_id) in self._cancelled_turns:
+                    continue
+                await self._run_tts_sentence(turn_id, text)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                try:
+                    self._record("error", None, message=repr(exc), stage="tts")
+                except Exception:
+                    pass
+                await self._send({"type": "error", "message": str(exc), "stage": "tts"})
+            finally:
+                self._tts_queue.task_done()
+
+    async def _run_tts_sentence(self, turn_id: str, text: str) -> None:
+        if str(turn_id) in self._cancelled_turns:
+            return
+        assert self.tts is not None
         self._record("tts_request", None, turn_id=turn_id, text=text)
         n_chunks = 0
         n_bytes = 0
@@ -1085,6 +1140,8 @@ class SessionOrchestrator:
             self.llm.cancel(turn_id)
         if turn_id and self.tts is not None:
             self.tts.cancel(turn_id)
+        if turn_id:
+            self._cancelled_turns.add(str(turn_id))
         task = self._agent_task
         self._agent_task = None
         if task is not None and not task.done():
