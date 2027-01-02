@@ -776,6 +776,8 @@ class FasterWhisperASR(ASRAdapter):
         self.model_size = model_size
         self.device = device
         self.compute_type = compute_type
+        # 会话时间轴 session_start.asr 记录此名称：让证据看得出 ASR 是否用了 GPU（CPU=慢）
+        self.name = "faster-whisper-%s/%s/%s" % (model_size, device, compute_type)
         self.language = language
         self.partial_interval_ms = int(partial_interval_ms)
         self.max_buffer_ms = int(max_buffer_ms)

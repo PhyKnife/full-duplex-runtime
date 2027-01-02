@@ -220,6 +220,15 @@ class TestP7GpuGateScript(unittest.TestCase):
         self.assertEqual(args.asr_device, "cuda")
         self.assertEqual(args.asr_compute_type, "int8_float16")
 
+    def test_asr_name_includes_device_for_evidence(self):
+        # 证据报告来自 session_start.asr；名字应能看出 device/compute（不加载模型）
+        from runtime.audio.adapters import FasterWhisperASR
+
+        asr = FasterWhisperASR(model_size="small", device="cuda", compute_type="int8_float16")
+        self.assertIn("small", asr.name)
+        self.assertIn("cuda", asr.name)
+        self.assertIn("int8_float16", asr.name)
+
 
 if __name__ == "__main__":
     unittest.main()
