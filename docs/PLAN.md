@@ -220,6 +220,8 @@
 
 | Case E 复测通过（2027-01-02，本地） | 会话 `p7-20270102-163910-e7e385`（ptt+stub VAD/ASR+`tts_mode=piper`，含 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64`）：**align `--strict` 通过**（`vad_asr_end` n=3 最大 0ms、`decision_audio_lag` n=3 最大 0ms、`playback_order` 6/6、`playback_position` n=2 最大 0ms）、审计 0 error（3 回合）。无缝排程验证：t1 音频 3645.6ms、播放 started→ended 3876ms（修复前 3819.8ms 历时 8146ms），t3 3668.8ms/3993ms；`ended position_ms` 3646/3669（偏差 0.4/0.2ms）；t2 客户端停止回合（position 1652ms、stopped、client_stop）按口径跳过。解耦验证：t1 两句 `tts_text` 1870/1871ms 连续发出、`llm_done` 在最后 chunk 后（4086ms）。**用户确认 Case E 通过**；记录 `reports/p7_audio_report.md` §24；下一项 Case F（Android Chrome + `adb reverse`） |
 
+| Case F Android/HarmonyOS Chrome 通过（2027-01-02，真机） | 会话 `p7-20270102-165633-3ac309`：设备 HUAWEI MatePad 11.5''S、HarmonyOS 4.2.0.166 / Android 12、Chrome 109.0.5414.118（UA `X11; Linux x86_64 … Chrome/109.0.0.0`）；`adb` 正常（`adb reverse tcp:8000 tcp:8000` + 手机 `http://localhost:8000/`），服务端默认 ptt + stub VAD/ASR + 浏览器 TTS。**align 通过（含不适用项）**：`vad_asr_end` n=3 最大 0ms、`decision_audio_lag` n=3 最大 7ms、`playback_order` 12/12、`playback_position` 不适用；审计 3 回合、0 bargein、0 error；log_hash `407ce2070f41ec1093e77939807c3a97680419f9cbb05e5d2c55785e46f318f1`（1058 条记录）。3 轮 PTT 全链路完成（3/3 `agent_turn_end=completed`）、无串话/重复；用户确认 PTT 正常。duplex/AEC 可选未做；`adb reverse --remove tcp:8000` 清理待用户确认。记录 `reports/p7_audio_report.md` §25；下一项 Case G（iPhone HTTPS + mkcert） |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

@@ -305,3 +305,11 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - **无缝播放验证**：t1 音频 chunk 累计 3645.6ms，`playback_event started→ended` 历时 3876ms（修复前同一会话为 3819.8ms 音频历时 8146ms）；t3 为 3668.8ms 音频历时 3993ms；`ended position_ms` 分别为 3646/3669（偏差 0.4/0.2ms）。t2 为客户端“停止播放/打断”回合（`stopped` pos=1652ms、`agent_turn_end=stopped`、`client_stop`），按口径跳过，停止在同一毫秒内生效。
 - **TTS/LLM 解耦验证**：t1 的 `tts_text` “Hello.” 与 “This is…” 在 1870/1871ms 连续发出（不再等待首句合成完成），`tts_done` 依次在 3170/4086ms，`llm_done` 在最后一块之后（4086ms）。
 - **用户确认 Case E 通过。** 旧会话 `p7-20270102-162831-4d079a` 保留为修复前证据（对齐工具修复后重跑 `--strict` 已通过）。下一项 Case F（Android `adb reverse`）。
+
+## 25. 2027-01-02 Case F Android/HarmonyOS Chrome（`p7-20270102-165633-3ac309`）通过
+
+- 设备：HUAWEI MatePad 11.5''S，HarmonyOS 4.2.0.166 / Android 12，Chrome 109.0.5414.118（浏览器 UA 上报 `X11; Linux x86_64 … Chrome/109.0.0.0 Safari/537.36`）；用户确认 `adb` 正常、PTT 正常。
+- 会话配置：ptt + stub VAD/ASR + timing-head-v0.1 + 浏览器 TTS；log_hash `407ce2070f41ec1093e77939807c3a97680419f9cbb05e5d2c55785e46f318f1`，1058 条记录（`session_end` 摘要 n_records=1057）；3 回合、0 bargein、0 次护栏让出、0 error。
+- **对齐通过（含不适用项）**：`timeline_integrity` 通过、`vad_asr_end` n=3 最大 **0ms**（阈值 150ms）、`decision_audio_lag` n=3 最大 **7ms**（阈值 150ms）、`playback_order` 通过（12/12）、`playback_position` 不适用（浏览器 SpeechSynthesis）。
+- **PTT 全链路**：3 轮按住-松开均产生 `vad speech_start/speech_end` → `asr_committed`（stub 固定“你好，请介绍一下你自己。”）→ `agent_turn_start` → `llm_token`/`tts_text` → 浏览器 TTS 播放 → `agent_turn_end=completed`（3/3）；时间轴无重复抢话/串话、无 error；`client_event audio_end` 3 次。
+- 备注：duplex/AEC 为可选项，本次**未做**（仅 PTT，符合 Case F 通过标准）；默认 stub 服务端（ptt + stub VAD/ASR + 浏览器 TTS）；用户确认通过。下一项 Case G（iPhone Safari HTTPS + mkcert）。
