@@ -88,6 +88,56 @@ class AsrEvent:
     text: str = ""
     words: list[AsrWord] = field(default_factory=list)
     language: str | None = None
+    raw_last_word_end_ms: int | None = None  # 能量校正前的末词 end（审计用）
+    energy_refined: bool = False
+
+
+def refine_last_word_end(
+    pcm16k: bytes,
+    base_ms: int,
+    end_ms_abs: int,
+    *,
+    energy_floor: float = 0.015,
+    max_extend_ms: int = 300,
+    frame_ms: int = 20,
+) -> int:
+    """ASR 末词 end 的能量校正（只向后延伸，最多 max_extend_ms）。
+
+    背景（2027-01-02 手动 Case C 录音诊断）：真实中文语音下 faster-whisper base 的末词
+    end 系统性偏早约 120–165ms，而末词之后仍有明显语音能量。这里以 20ms 帧 RMS、
+    噪声自适应门槛（max(energy_floor, 2.5*P10)）把末词 end 延伸到连续语音能量尾；
+    只延伸不缩短，若末词 end 已落在静音帧则不改。原始 end 会记录到时间轴
+    (`raw_last_word_end_ms`/`energy_refined`) 供审计。对齐阈值与口径不变。
+    """
+    import numpy as np
+
+    if not pcm16k or max_extend_ms <= 0 or frame_ms <= 0:
+        return int(end_ms_abs)
+    samples = np.frombuffer(pcm16k, dtype=np.int16).astype(np.float32) / 32768.0
+    n = int(SAMPLE_RATE * frame_ms / 1000)
+    if n <= 0:
+        return int(end_ms_abs)
+    n_frames = len(samples) // n
+    if n_frames <= 0:
+        return int(end_ms_abs)
+    rms = np.sqrt(np.mean(samples[: n_frames * n].reshape(n_frames, n) ** 2, axis=1))
+    noise = float(np.percentile(rms, 10))
+    floor = max(float(energy_floor), 2.5 * noise)
+    idx = int((int(end_ms_abs) - int(base_ms)) // frame_ms)
+    if idx < 0 or idx >= n_frames:
+        return int(end_ms_abs)
+    if rms[idx] < floor:
+        return int(end_ms_abs)
+    max_end_abs = int(end_ms_abs) + int(max_extend_ms)
+    last = idx
+    j = idx + 1
+    while j < n_frames and int(base_ms + (j + 1) * frame_ms) <= max_end_abs:
+        if rms[j] < floor:
+            break
+        last = j
+        j += 1
+    refined = int(base_ms + (last + 1) * frame_ms)
+    return max(int(end_ms_abs), refined)
 
 
 # --------------------------------------------------------------------------- #
@@ -713,7 +763,9 @@ class FasterWhisperASR(ASRAdapter):
         source = self.model_dir or self.model_size
         self._model = WhisperModel(source, device=self.device, compute_type=self.compute_type, **kwargs)
 
-    def _transcribe(self, seg: list[tuple[int, bytes]]) -> tuple[str, list[AsrWord], str | None]:
+    def _transcribe(
+        self, seg: list[tuple[int, bytes]]
+    ) -> tuple[str, list[AsrWord], str | None, int | None, bool]:
         import numpy as np
 
         self._load()
@@ -747,7 +799,16 @@ class FasterWhisperASR(ASRAdapter):
                     )
                 )
         lang = getattr(info, "language", None)
-        return "".join(texts).strip(), words, lang
+        raw_last_end = None
+        refined = False
+        if words:
+            raw_last_end = int(words[-1].end_ms)
+            new_end = refine_last_word_end(pcm, base_ms, raw_last_end)
+            if new_end > raw_last_end:
+                last = words[-1]
+                words[-1] = AsrWord(last.text, last.start_ms, new_end, last.prob)
+                refined = True
+        return "".join(texts).strip(), words, lang, raw_last_end, refined
 
     def _trim(self, seg: list[tuple[int, bytes]]) -> list[tuple[int, bytes]]:
         if not seg:
@@ -770,11 +831,14 @@ class FasterWhisperASR(ASRAdapter):
                 seg, _start_t, last_t = self._buf._segment, self._buf._speech_start_t, self._buf._last_speech_t
                 if seg:
                     self._load()
-                    text, words, lang = self._transcribe(seg)
+                    text, words, lang, raw_last_end, refined = self._transcribe(seg)
                     if text:
                         event_t = words[-1].end_ms if words else int(last_t or t_ms)
                         events.append(
-                            AsrEvent("partial", int(t_ms), int(event_t), text=text, words=words, language=lang)
+                            AsrEvent(
+                                "partial", int(t_ms), int(event_t), text=text, words=words,
+                                language=lang, raw_last_word_end_ms=raw_last_end, energy_refined=refined,
+                            )
                         )
         elif was_active and not speech:
             events.append(self._commit(t_ms))
@@ -786,9 +850,12 @@ class FasterWhisperASR(ASRAdapter):
         if not seg:
             return AsrEvent("committed", int(t_ms), int(last_t), text="", words=[])
         self._load()
-        text, words, lang = self._transcribe(seg)
+        text, words, lang, raw_last_end, refined = self._transcribe(seg)
         event_t = words[-1].end_ms if words else int(last_t)
-        return AsrEvent("committed", int(t_ms), int(event_t), text=text, words=words, language=lang)
+        return AsrEvent(
+            "committed", int(t_ms), int(event_t), text=text, words=words, language=lang,
+            raw_last_word_end_ms=raw_last_end, energy_refined=refined,
+        )
 
     def flush(self, t_ms: int) -> list[AsrEvent]:
         if not self._buf.active:

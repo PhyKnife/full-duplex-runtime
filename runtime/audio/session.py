@@ -481,6 +481,8 @@ class SessionOrchestrator:
             words=words,
             n_words=len(words),
             language=ev.language,
+            raw_last_word_end_ms=getattr(ev, "raw_last_word_end_ms", None),
+            energy_refined=bool(getattr(ev, "energy_refined", False)),
         )
         await self._send(
             {
@@ -489,6 +491,8 @@ class SessionOrchestrator:
                 "words": words,
                 "t_ms": int(ev.event_t_ms),
                 "language": ev.language,
+                "raw_last_word_end_ms": getattr(ev, "raw_last_word_end_ms", None),
+                "energy_refined": bool(getattr(ev, "energy_refined", False)),
             }
         )
 

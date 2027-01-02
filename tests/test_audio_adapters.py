@@ -24,6 +24,7 @@ from runtime.audio.adapters import (  # noqa: E402
     create_vad,
     frame_duration_ms,
     pcm16_rms,
+    refine_last_word_end,
 )
 
 
@@ -172,6 +173,28 @@ class TestSileroVADStateMachine(unittest.TestCase):
         self.assertGreaterEqual(start.t_ms, 0)
         self.assertGreater(end.t_ms, start.t_ms)
         self.assertGreaterEqual(end.detect_t_ms, end.t_ms)
+
+
+class TestEnergyWordEndRefine(unittest.TestCase):
+    def test_extends_to_voiced_tail(self):
+        pcm = tone_frame(20, amp=0.3) * 10 + silence(20) * 10  # 200ms 语音 + 200ms 静音
+        base = 1000
+        # Whisper 末词 end 落在语音中段（流内 60ms）→ 应延伸到语音能量尾（200ms）
+        refined = refine_last_word_end(pcm, base, base + 60, max_extend_ms=300)
+        self.assertEqual(refined, base + 200)
+
+    def test_does_not_extend_from_silence(self):
+        pcm = tone_frame(20, amp=0.3) * 5 + silence(20) * 10  # 100ms 语音 + 静音
+        base = 1000
+        # 末词 end 已在静音帧（120ms）→ 不向后寻找新语音
+        self.assertEqual(refine_last_word_end(pcm, base, base + 120, max_extend_ms=300), base + 120)
+
+    def test_caps_extension(self):
+        # 800ms 连续语音 + 400ms 静音（静音占比足够让 P10 噪声估计落在静音上）
+        pcm = tone_frame(20, amp=0.3) * 40 + silence(20) * 20
+        base = 1000
+        refined = refine_last_word_end(pcm, base, base + 60, max_extend_ms=300)
+        self.assertEqual(refined, base + 60 + 300)
 
 
 class _EnergySileroModel:
