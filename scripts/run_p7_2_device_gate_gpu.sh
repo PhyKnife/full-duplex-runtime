@@ -15,6 +15,7 @@
 #   P7_GATE_PULL=0         不 git pull
 #   P7_GATE_SKIP_GPU_ENV=1 跳过 scripts/setup_gpu_env.sh（torch 已就绪时自动跳过安装）
 #   P7_AUTO_DOWNLOAD=0     4B 模型缺失时不自动下载（默认 1 自动尝试下载）
+#   P7_GATE_SETUP_TIMEOUT_S=1800  单步准备（torch/P7 依赖/模型下载）的超时秒数
 #   P7_TTS=browser|piper   默认 browser；piper 需 .cache 下声音模型（setup 会下载）
 #   P7_ASR_MODEL=small     默认 small（4090 推荐）；安装/校验 faster-whisper 模型
 #   P7_PORT=8000           监听 127.0.0.1:PORT（默认仅本机，不暴露公网）
@@ -49,6 +50,29 @@ echo "P7.2 真机门禁（4090 + 4B + 真实 VAD/ASR）  phase=${PHASE}  tts=${T
 echo "文档：docs/P7_2_DEVICE_GATE.md（操作/回传/判定口径）；日志：.cache/p7/gate/"
 echo "================================================================"
 
+# ---------- 0. 先确认是 GPU 主机（避免在无 GPU 机器上误清理/安装 torch） ----------
+if ! command -v nvidia-smi >/dev/null 2>&1 || ! nvidia-smi -L >/dev/null 2>&1; then
+  echo "错误：未检测到可用 GPU（nvidia-smi 不可用）；本脚本仅用于 GPU 主机/新 GPU 镜像。" >&2
+  echo "      无 GPU 的本机请勿执行本脚本（setup_gpu_env.sh 会清理旧 torch 并尝试安装 CUDA 版 torch）。" >&2
+  exit 1
+fi
+
+SETUP_TIMEOUT="${P7_GATE_SETUP_TIMEOUT_S:-1800}"
+run_setup() {  # 带超时执行准备步骤；失败/超时给出可操作提示
+  local label="$1"; shift
+  set +e
+  timeout "$SETUP_TIMEOUT" "$@"
+  local rc=$?
+  set -e
+  if [ "$rc" -eq 124 ]; then
+    echo "错误：${label} 超时（${SETUP_TIMEOUT}s）。可增大 P7_GATE_SETUP_TIMEOUT_S 重试；环境已就绪可设 P7_GATE_SKIP_SETUP=1（或只跳过 torch：P7_GATE_SKIP_GPU_ENV=1）" >&2
+    exit 1
+  elif [ "$rc" -ne 0 ]; then
+    echo "错误：${label} 失败（rc=${rc}），见上方输出" >&2
+    exit 1
+  fi
+}
+
 # ---------- 1. 新镜像准备（可跳过） ----------
 if [ "${P7_GATE_SKIP_SETUP:-0}" != "1" ]; then
   echo "== 1/5 同步代码 / 安装 GPU+P7 依赖 / 模型 =="
@@ -57,14 +81,16 @@ if [ "${P7_GATE_SKIP_SETUP:-0}" != "1" ]; then
       echo "git pull 失败：检查网络/SSH；已有代码可设 P7_GATE_PULL=0 跳过（新镜像请先 git clone）" >&2; exit 1; }
   fi
   if [ "${P7_GATE_SKIP_GPU_ENV:-0}" != "1" ]; then
-    bash scripts/setup_gpu_env.sh || { echo "setup_gpu_env.sh 失败（见上方输出）" >&2; exit 1; }
+    echo "== 安装 torch/CUDA（CUDA 版 torch + nvidia-* 依赖通常需下载约 1–3GB、耗时数分钟） =="
+    echo "   终端暂时没有输出≠卡死；可另开终端看：ps aux | grep pip ; du -sh .cache/vendor"
+    echo "   已有系统/镜像 CUDA torch 可设 P7_GATE_SKIP_GPU_ENV=1 跳过；网络慢可设 TORCH_INDEX_URL=<可达的 PyTorch 轮子镜像>；单步超时 ${SETUP_TIMEOUT}s（P7_GATE_SETUP_TIMEOUT_S）"
+    run_setup "setup_gpu_env.sh" bash scripts/setup_gpu_env.sh
   fi
-  P7_DEPS="${P7_DEPS:-full}" P7_ASR_MODEL="$ASR_MODEL" bash scripts/setup_p7_env.sh || {
-    echo "setup_p7_env.sh 失败（见上方输出；可检查网络/镜像源）" >&2; exit 1; }
+  run_setup "setup_p7_env.sh" env P7_DEPS="${P7_DEPS:-full}" P7_ASR_MODEL="$ASR_MODEL" bash scripts/setup_p7_env.sh
   if [ ! -f "$MODEL/config.json" ]; then
     if [ "${P7_AUTO_DOWNLOAD:-1}" = "1" ]; then
       echo "4B 模型缺失，下载到 $MODEL ..."
-      MODEL_DIR="$MODEL" bash scripts/download_model.sh || { echo "4B 模型下载失败" >&2; exit 1; }
+      run_setup "download_model.sh" env MODEL_DIR="$MODEL" bash scripts/download_model.sh
     else
       echo "缺少 4B 模型: $MODEL（设 P7_AUTO_DOWNLOAD=1 或 MODEL_DIR=$MODEL bash scripts/download_model.sh）" >&2
       exit 1

@@ -43,6 +43,9 @@ class TestP7GpuGateScript(unittest.TestCase):
             "P7_GATE_PULL",
             "P7_AUTO_DOWNLOAD",
             "P7_PORT",
+            "P7_GATE_SETUP_TIMEOUT_S",
+            "未检测到可用 GPU",
+            "run_setup",
         ):
             self.assertIn(needle, self.text, "脚本缺少关键步骤: " + needle)
 
@@ -56,6 +59,20 @@ class TestP7GpuGateScript(unittest.TestCase):
         self.assertIn("run_p7_2_device_gate_gpu.sh [check|ptt|duplex]", self.text)
         self.assertIn(".cache/p7/gate", self.text)
         self.assertIn("docs/P7_2_DEVICE_GATE.md", self.text)
+
+    def test_gpu_guard_runs_before_any_install(self):
+        # 无 GPU 的本机必须在任何安装/清理前退出（setup_gpu_env.sh 会清理旧 torch）
+        guard = self.text.index("未检测到可用 GPU")
+        setup = self.text.index("run_setup \"setup_gpu_env.sh\"")
+        self.assertLess(guard, setup, "GPU 检查应先于 setup_gpu_env.sh")
+
+    def test_torch_install_shows_progress_and_has_timeout(self):
+        # setup_gpu_env.sh 不应再用 --quiet 静默下载（CUDA torch 1–3GB 看起来像卡住），且应有 pip 超时/重试
+        setup_gpu = (ROOT / "scripts" / "setup_gpu_env.sh").read_text(encoding="utf-8")
+        self.assertNotIn("--quiet", setup_gpu)
+        self.assertIn("--timeout 60 --retries 3", setup_gpu)
+        self.assertIn("不代表卡死", setup_gpu)
+        self.assertIn("P7_GATE_SKIP_GPU_ENV", setup_gpu)
 
 
 if __name__ == "__main__":

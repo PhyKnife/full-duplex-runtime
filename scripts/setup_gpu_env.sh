@@ -16,6 +16,9 @@ else
   echo "nvidia-smi 不可用（无 GPU 或驱动受限）"
 fi
 echo "python: $(python3 --version 2>&1)"
+if [ -z "$DRIVER_CUDA" ]; then
+  echo "提示：未识别到驱动 CUDA 版本（本机可能没有 GPU）；下面会按默认 PyPI 安装 torch（体积较大）。仅 CPU 本机测试请设 SKIP_TORCH=1。"
+fi
 
 check_cuda_system() { python3 -c "import torch; assert torch.cuda.is_available()" >/dev/null 2>&1; }
 check_cuda_vendor() { PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 -c "import torch; assert torch.cuda.is_available()" >/dev/null 2>&1; }
@@ -53,13 +56,17 @@ if [ "$need_install" = "1" ]; then
       esac
     fi
     echo "安装 $TORCH_SPEC（index: ${TORCH_INDEX_URL:-默认 PyPI}）..."
+    echo "提示：CUDA 版 torch + nvidia-* 依赖通常需下载约 1–3GB、耗时数分钟；终端暂时没有输出不代表卡死。"
+    echo "      可另开终端查看：ps aux | grep pip ; du -sh .cache/vendor"
+    echo "      网络慢/不可达可设 TORCH_INDEX_URL=<可达的 PyTorch 轮子镜像>（需匹配 CUDA 版本）或配置代理；"
+    echo "      GPU 镜像已装好 CUDA torch 时可设 P7_GATE_SKIP_GPU_ENV=1 跳过本脚本。"
+    PIP_COMMON=(--disable-pip-version-check --timeout 60 --retries 3 --target "$VENDOR")
     if [ -n "$TORCH_INDEX_URL" ]; then
-      python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" \
-        --extra-index-url "$TORCH_INDEX_URL" "$TORCH_SPEC"
+      python3 -m pip install "${PIP_COMMON[@]}" --extra-index-url "$TORCH_INDEX_URL" "$TORCH_SPEC"
     else
-      python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" "$TORCH_SPEC"
+      python3 -m pip install "${PIP_COMMON[@]}" "$TORCH_SPEC"
     fi
-    python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" transformers accelerate
+    python3 -m pip install "${PIP_COMMON[@]}" transformers accelerate
   fi
 fi
 
