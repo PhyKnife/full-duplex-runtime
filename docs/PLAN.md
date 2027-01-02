@@ -237,6 +237,8 @@
 
 | 浏览器服务端 PCM 抖动端到端探测（2027-01-02，headless Chromium+本地注入） | `web/p7/app.js` 增加 `window.P7_WS_URL` 测试注入点（默认同源 /ws）；`tools/p7_browser_e2e.py` 新增 `browser_pcm_playback` 场景（服务端 Piper PCM + ServerPcmPlayer WebAudio）与 `--net-*`（拉起 `p8_jitter_proxy.py`；点“结束会话”等待 `session_end`；代理一端结束后 2s 排空修复 `transport_lost` 竞态）；新增 `scripts/run_p7_browser_pcm_probe.sh` 与 1 项单测。结果（每会话 1 轮，n=3）：基线 gap 539.2/469.2/520.6ms；注入 50ms+0–30ms+250ms/2s gap 450.9/433.1/425.2ms；全通过、`playback_position` 通过、无 transport_lost。非真实网络/扬声器听感，不替代 P7.1/P7.2 正式门禁；报告 `reports/p7_browser_pcm_{baseline,jitter}_report.md`、`p7_browser_e2e_report.md`（4 场景全过） |
 
+| 浏览器断网/手动重连与全量注入 E2E（2027-01-02，headless Chromium+本地代理） | `p8_jitter_proxy.py` 增 `--cut-after-ms N`（默认只切第一个连接；模拟网络中断）；`p7_browser_e2e.py` 增 `browser_network_drop`（代理断链→降级提示/清播放队列/不自动重试/保持未连接→手动重连获得新 session_id→1 轮 PTT 完成→正常 session_end；首会话 transport_lost、恢复会话无 transport_lost）；新增 2 项单测。全量浏览器 E2E 5 场景：基线 5/5 通过（44.6s）、注入 50ms+0–30ms+250ms/2s 下 5/5 通过（50.3s）；报告 `reports/p7_browser_e2e_report.md`、`p7_browser_e2e_jitter_report.md`、`p7_browser_network_drop_report.md`。仍为伪媒体/本地模拟，不替代 P7.1/P7.2 正式门禁 |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

@@ -43,13 +43,14 @@ from runtime.audio.timeline import load_timeline, verify_timeline  # noqa: E402
 from tools.align_audio_timeline import check_timeline, overall  # noqa: E402
 from tools.p7_smoke import free_port, wait_health  # noqa: E402
 
-SCENARIOS = ("browser_ptt", "browser_aec_duplex", "browser_disconnect", "browser_pcm_playback")
+SCENARIOS = ("browser_ptt", "browser_aec_duplex", "browser_disconnect", "browser_pcm_playback", "browser_network_drop")
 LIMITATIONS = [
     "本报告是 headless Chromium + 伪麦克风（合成 440Hz WAV）+ 服务端 stub VAD/ASR/LLM 的自动端到端结果；"
     "不是真实桌面 Chrome 麦克风/扬声器、安静房间 AEC、Android/iPhone 人工验收。",
     "浏览器 AEC 回环检查在伪音频下只验证协议/记录/UI 更新；通过与否不代表真实声学回声消除效果。",
     "浏览器以 SpeechSynthesis/TTS 协议自动回执；真实设备播放、停播波形时刻与人工听感仍需 P7.1 人工验收。",
     "`browser_pcm_playback` 使用服务端 Piper PCM + WebAudio（`ServerPcmPlayer`）；headless Chromium 下仍不是真实扬声器听感/真实网络，`playback_wall`/`playback_gap` 仅作相对比较（含调度/运行时开销）。",
+    "`browser_network_drop` 通过本地代理在 `--net-cut-after-ms`（默认 2500ms）后主动断开 WebSocket（模拟网络中断，非真实网络丢包/断网）；随后手动重连并用新会话跑 1 轮 PTT，验证降级与重连恢复。",
     "仍不能替代 P7.1/P7.2 真实设备正式门禁；不得用本报告声明语音 MVP 门禁通过。",
 ]
 
@@ -107,13 +108,19 @@ def _server_args(scenario: str, port: int, session_dir: Path) -> list[str]:
             "--llm-reply", "Hello. This is a local streaming text to speech test.",
             "--llm-chunk-delay-ms", "0", "--llm-chunk-chars", "64",
         ]
+    elif scenario == "browser_network_drop":
+        cmd += [
+            "--mode", "ptt",
+            "--llm-reply", "好的，我听到了。",
+            "--llm-chunk-delay-ms", "10", "--llm-chunk-chars", "2",
+        ]
     return cmd
 
 
 def _net_active(args: argparse.Namespace) -> bool:
     return any(
         float(getattr(args, name, 0) or 0) > 0
-        for name in ("net_delay_ms", "net_jitter_ms", "net_burst_pause_ms")
+        for name in ("net_delay_ms", "net_jitter_ms", "net_burst_pause_ms", "net_cut_after_ms")
     )
 
 
@@ -124,6 +131,7 @@ def _net_profile(args: argparse.Namespace) -> dict[str, Any]:
         "jitter_ms": float(getattr(args, "net_jitter_ms", 0.0) or 0.0),
         "burst_every_ms": float(getattr(args, "net_burst_every_ms", 0.0) or 0.0),
         "burst_pause_ms": float(getattr(args, "net_burst_pause_ms", 0.0) or 0.0),
+        "cut_after_ms": float(getattr(args, "net_cut_after_ms", 0.0) or 0.0),
     }
 
 
@@ -260,6 +268,44 @@ def _run_browser_scenario(scenario: str, port: int, wav: Path,
             result["assistant"] = page.inner_text("#assistant")
             result["playback_status_after"] = page.inner_text("#playbackStatus")
             result["log"] = page.inner_text("#log")
+        elif scenario == "browser_network_drop":
+            old_sid = result["session_id"]
+            page.wait_for_function(
+                "document.getElementById('hint').textContent.includes('连接已断开')", timeout=15000
+            )
+            result["drop_hint"] = page.inner_text("#hint")
+            result["pill_after_drop"] = page.inner_text("#pillConn")
+            page.wait_for_timeout(2500)
+            result["pill_after_wait"] = page.inner_text("#pillConn")
+            page.click("#btnConnect")
+            page.wait_for_function(
+                "old => document.getElementById('pillConn').textContent.includes('已连接')"
+                " && !document.getElementById('pillConn').textContent.includes(old)",
+                arg=old_sid, timeout=20000,
+            )
+            result["reconnected"] = True
+            result["session_id_before_drop"] = old_sid
+            result["session_id"] = _session_id_from_pill(page)
+            page.wait_for_timeout(400)
+            page.dispatch_event("#btnTalk", "pointerdown")
+            page.wait_for_timeout(1400)
+            page.dispatch_event("#btnTalk", "pointerup")
+            page.wait_for_function(
+                "document.getElementById('transcript').textContent.includes('你好，请介绍一下你自己。')",
+                timeout=20000,
+            )
+            page.wait_for_function(
+                "document.getElementById('assistant').textContent.includes('好的，我听到了。')",
+                timeout=20000,
+            )
+            page.wait_for_function(
+                "document.getElementById('log').textContent.includes('agent_turn_end')",
+                timeout=30000,
+            )
+            page.wait_for_timeout(600)
+            result["transcript"] = page.inner_text("#transcript")
+            result["assistant"] = page.inner_text("#assistant")
+            result["log"] = page.inner_text("#log")
         elif scenario == "browser_disconnect":
             state["stop_server"]()
             page.wait_for_function(
@@ -386,6 +432,24 @@ def analyze_e2e(scenario: str, session_dir: Path, browser_result: dict[str, Any]
             ("playback_position_pass",
              any(c.get("name") == "playback_position" and c.get("status") == "通过" for c in align_checks)),
         ]
+    if scenario == "browser_network_drop":
+        log = str(b.get("log", ""))
+        drop_hint = str(b.get("drop_hint", ""))
+        checks += [
+            ("disconnect_hint_shown", "连接已断开" in drop_hint),
+            ("playback_queue_cleared_hint", "清空缓冲队列" in drop_hint),
+            ("no_auto_retry_hint", "不会自动重试" in drop_hint),
+            ("stays_disconnected", "未连接" in str(b.get("pill_after_wait", ""))),
+            ("manual_reconnect_new_session",
+             bool(b.get("reconnected"))
+             and bool(b.get("session_id")) and b.get("session_id") != b.get("session_id_before_drop")),
+            ("recovered_audio_capture_started", "音频采集已启动" in log),
+            ("recovered_vad_events", int(counts.get("vad", 0)) >= 2),
+            ("recovered_asr_committed", int(counts.get("asr_committed", 0)) >= 1),
+            ("recovered_transcript_visible", "你好，请介绍一下你自己。" in str(b.get("transcript", ""))),
+            ("recovered_assistant_reply_visible", "好的，我听到了。" in str(b.get("assistant", ""))),
+            ("recovered_agent_turn_completed", "agent_turn_end" in log and "status=completed" in log),
+        ]
     row["checks"] = [{"name": n, "ok": bool(ok)} for n, ok in checks]
     row["ok"] = all(ok for _, ok in checks)
     return row
@@ -410,6 +474,10 @@ def run_scenario(scenario: str, args: argparse.Namespace, wav: Path, ts: str) ->
     browser_result: dict[str, Any] = {}
     error: str | None = None
     net_profile = _net_profile(args)
+    if scenario == "browser_network_drop":
+        if net_profile["cut_after_ms"] <= 0:
+            net_profile["cut_after_ms"] = 2500.0
+        net_profile["active"] = True
     proxy_proc: subprocess.Popen | None = None
     proxy_log_fh: Any = None
     try:
@@ -428,6 +496,7 @@ def run_scenario(scenario: str, args: argparse.Namespace, wav: Path, ts: str) ->
                     "--jitter-ms", str(net_profile["jitter_ms"]),
                     "--burst-every-ms", str(net_profile["burst_every_ms"] or 2000.0),
                     "--burst-pause-ms", str(net_profile["burst_pause_ms"]),
+                    "--cut-after-ms", str(net_profile.get("cut_after_ms") or 0.0),
                 ],
                 cwd=str(ROOT), env=env, stdout=proxy_log_fh, stderr=subprocess.STDOUT,
                 start_new_session=True,
@@ -535,6 +604,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--net-jitter-ms", type=float, default=0.0, help="本地抖动代理单方向随机抖动上限（毫秒）")
     ap.add_argument("--net-burst-every-ms", type=float, default=2000.0, help="突发停顿周期（毫秒）")
     ap.add_argument("--net-burst-pause-ms", type=float, default=0.0, help="每个周期的突发停顿窗口（毫秒）")
+    ap.add_argument("--net-cut-after-ms", type=float, default=0.0,
+                    help="代理建立连接后 N ms 主动断开（模拟网络中断；browser_network_drop 默认 2500）")
     args = ap.parse_args(argv)
     started = time.monotonic()
     ts = time.strftime("%Y%m%d-%H%M%S")

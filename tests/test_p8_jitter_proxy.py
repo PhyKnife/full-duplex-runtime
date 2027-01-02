@@ -134,5 +134,56 @@ class TestJitterProxyForwarding(unittest.IsolatedAsyncioTestCase):
             await server.wait_closed()
 
 
+    async def test_cut_after_ms_closes_connection(self):
+        async def echo(ws):
+            async for msg in ws:
+                await ws.send(msg)
+
+        server = await serve(echo, "127.0.0.1", 0, max_size=None)
+        upstream_port = server.sockets[0].getsockname()[1]
+        import socket as _socket
+
+        s = _socket.socket()
+        s.bind(("127.0.0.1", 0))
+        proxy_port = s.getsockname()[1]
+        s.close()
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(ROOT / ".cache" / "vendor") + os.pathsep + str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        proc = subprocess.Popen(
+            [sys.executable, str(ROOT / "tools" / "p8_jitter_proxy.py"),
+             "--listen-port", str(proxy_port), "--upstream-port", str(upstream_port),
+             "--delay-ms", "0", "--jitter-ms", "0", "--burst-pause-ms", "0",
+             "--cut-after-ms", "150"],
+            cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        try:
+            for _ in range(100):
+                try:
+                    r, w = await asyncio.open_connection("127.0.0.1", proxy_port)
+                    w.close()
+                    await w.wait_closed()
+                    break
+                except OSError:
+                    await asyncio.sleep(0.05)
+            closed = False
+            async with connect("ws://127.0.0.1:%d/ws" % proxy_port, max_size=None) as ws:
+                try:
+                    for _ in range(50):
+                        msg = await asyncio.wait_for(ws.recv(), timeout=0.2)
+                        if msg is None:
+                            break
+                except Exception:
+                    closed = True
+            self.assertTrue(closed, "cut-after-ms 到点后连接应被断开")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            server.close()
+            await server.wait_closed()
+
+
 if __name__ == "__main__":
     unittest.main()

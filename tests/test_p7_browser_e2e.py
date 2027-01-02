@@ -48,6 +48,11 @@ class TestBrowserE2EHelpers(unittest.TestCase):
         cmd = _server_args("browser_disconnect", 8000, Path("/tmp/sessions"))
         self.assertEqual(cmd[cmd.index("--mode") + 1], "ptt")
 
+    def test_network_drop_args_ptt(self):
+        cmd = _server_args("browser_network_drop", 8000, Path("/tmp/sessions"))
+        self.assertEqual(cmd[cmd.index("--mode") + 1], "ptt")
+        self.assertEqual(cmd[cmd.index("--tts") + 1], "browser")
+
     def test_pcm_playback_args_piper(self):
         cmd = _server_args("browser_pcm_playback", 8000, Path("/tmp/sessions"))
         self.assertEqual(cmd[cmd.index("--mode") + 1], "ptt")

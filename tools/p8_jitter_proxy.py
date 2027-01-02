@@ -10,6 +10,7 @@ WebSocket/TCP 语义下不丢消息；本代理只延迟/成簇转发消息（�
 用法：
   python3 tools/p8_jitter_proxy.py --listen-port 9100 --upstream-port 9000 \
       --delay-ms 50 --jitter-ms 30 --burst-every-ms 2000 --burst-pause-ms 250
+  # 可选 --cut-after-ms N：仅第一个连接在 N ms 后被断开（模拟网络中断）
 """
 from __future__ import annotations
 
@@ -34,6 +35,9 @@ class JitterConfig:
     jitter_ms: float = 0.0
     burst_every_ms: float = 2000.0
     burst_pause_ms: float = 0.0
+    cut_after_ms: float = 0.0  # >0：连接建立后 N ms 主动断开（模拟网络中断）
+    cut_first_connection_only: bool = True  # 默认只切第一个连接（用于断线→手动重连场景，不重复切新会话）
+    _cut_done: bool = False
 
     @property
     def upstream_uri(self) -> str:
@@ -111,7 +115,30 @@ async def _handler(ws, cfg: JitterConfig) -> None:
         async with connect(cfg.upstream_uri, max_size=None, ping_interval=None) as upstream:
             t1 = asyncio.create_task(_relay(ws, upstream, cfg, start))
             t2 = asyncio.create_task(_relay(upstream, ws, cfg, start))
-            done, pending = await asyncio.wait({t1, t2}, return_when=asyncio.FIRST_COMPLETED)
+            cut_task = None
+            should_cut = cfg.cut_after_ms > 0 and (
+                not cfg.cut_first_connection_only or not cfg._cut_done
+            )
+            if should_cut:
+                cfg._cut_done = True
+
+                async def _cut() -> None:
+                    await asyncio.sleep(cfg.cut_after_ms / 1000.0)
+                    try:
+                        await ws.close(code=1011, reason="simulated_network_cut")
+                    except Exception:
+                        pass
+                    try:
+                        await upstream.close()
+                    except Exception:
+                        pass
+
+                cut_task = asyncio.create_task(_cut())
+            try:
+                done, pending = await asyncio.wait({t1, t2}, return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                if cut_task is not None and not cut_task.done():
+                    cut_task.cancel()
             for task in done:
                 try:
                     task.result()
@@ -158,12 +185,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--jitter-ms", type=float, default=0.0, help="单方向随机抖动上限（0..jitter 毫秒，均匀）")
     ap.add_argument("--burst-every-ms", type=float, default=2000.0, help="突发停顿周期（毫秒）")
     ap.add_argument("--burst-pause-ms", type=float, default=0.0, help="每个周期的突发停顿窗口（毫秒）")
+    ap.add_argument("--cut-after-ms", type=float, default=0.0, help="连接建立后 N ms 主动断开（模拟网络中断；0=关闭）")
     args = ap.parse_args(argv)
     cfg = JitterConfig(
         host=args.host, listen_port=args.listen_port,
         upstream_host=args.upstream_host, upstream_port=args.upstream_port,
         delay_ms=args.delay_ms, jitter_ms=args.jitter_ms,
         burst_every_ms=args.burst_every_ms, burst_pause_ms=args.burst_pause_ms,
+        cut_after_ms=args.cut_after_ms,
     )
     try:
         asyncio.run(serve_proxy(cfg))

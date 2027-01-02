@@ -1,6 +1,6 @@
 # P7 浏览器伪媒体自动端到端报告（headless Chromium + fake audio）
 
-> 生成：2027-01-02T10:05:29Z；浏览器：161.0.8219.4；Playwright：1.66.1；场景：browser_ptt / browser_aec_duplex / browser_disconnect / browser_pcm_playback；**总体：通过**
+> 生成：2027-01-02T10:10:56Z；浏览器：161.0.8219.4；Playwright：1.66.1；场景：browser_ptt / browser_aec_duplex / browser_disconnect / browser_pcm_playback / browser_network_drop；**总体：通过**
 > 定位：无需人工/真实设备的浏览器链路自动验证；**不替代** P7.1 人工验收与 P7.2 真实设备正式门禁。
 
 ## 限制（务必阅读）
@@ -9,6 +9,7 @@
 - 浏览器 AEC 回环检查在伪音频下只验证协议/记录/UI 更新；通过与否不代表真实声学回声消除效果。
 - 浏览器以 SpeechSynthesis/TTS 协议自动回执；真实设备播放、停播波形时刻与人工听感仍需 P7.1 人工验收。
 - `browser_pcm_playback` 使用服务端 Piper PCM + WebAudio（`ServerPcmPlayer`）；headless Chromium 下仍不是真实扬声器听感/真实网络，`playback_wall`/`playback_gap` 仅作相对比较（含调度/运行时开销）。
+- `browser_network_drop` 通过本地代理在 `--net-cut-after-ms`（默认 2500ms）后主动断开 WebSocket（模拟网络中断，非真实网络丢包/断网）；随后手动重连并用新会话跑 1 轮 PTT，验证降级与重连恢复。
 - 仍不能替代 P7.1/P7.2 真实设备正式门禁；不得用本报告声明语音 MVP 门禁通过。
 
 ## 场景检查
@@ -19,15 +20,17 @@
 | browser_aec_duplex | 通过 | 通过/通过/通过（含不适用项） | no_page_error=通过；connected=通过；timeline_exists=通过；timeline_verified=通过；session_audit_ok=通过；align_not_failed=通过；mode_duplex=通过；aec_probe_recorded=通过；aec_result_recorded=通过；aec_result_logged=通过；aec_pill_updated=通过 |
 | browser_disconnect | 通过 | 通过/通过/通过（含不适用项） | no_page_error=通过；connected=通过；timeline_exists=通过；timeline_verified=通过；session_audit_ok=通过；align_not_failed=通过；disconnect_hint_shown=通过；playback_queue_cleared_hint=通过；no_auto_retry_hint=通过；stays_disconnected=通过 |
 | browser_pcm_playback | 通过 | 通过/通过/通过 | no_page_error=通过；connected=通过；timeline_exists=通过；timeline_verified=通过；session_audit_ok=通过；align_not_failed=通过；tts_mode_piper=通过；transcript_visible=通过；assistant_reply_visible=通过；tts_text=通过；tts_chunks_present=通过；agent_turn_completed=通过；playback_started_reported=通过；playback_ended_reported=通过；playback_position_pass=通过 |
+| browser_network_drop | 通过 | 通过/通过/通过（含不适用项） | no_page_error=通过；connected=通过；timeline_exists=通过；timeline_verified=通过；session_audit_ok=通过；align_not_failed=通过；disconnect_hint_shown=通过；playback_queue_cleared_hint=通过；no_auto_retry_hint=通过；stays_disconnected=通过；manual_reconnect_new_session=通过；recovered_audio_capture_started=通过；recovered_vad_events=通过；recovered_asr_committed=通过；recovered_transcript_visible=通过；recovered_assistant_reply_visible=通过；recovered_agent_turn_completed=通过 |
 
 ## 会话明细
 
 | 场景 | session_id | 记录数 | 错误 |
 |---|---|---|---|
-| browser_ptt | p7-20270102-180455-764307 | 182 |  |
-| browser_aec_duplex | p7-20270102-180509-1f927e | 86 |  |
-| browser_disconnect | p7-20270102-180514-1a19d4 | 5 |  |
-| browser_pcm_playback | p7-20270102-180519-c86087 | 236 |  |
+| browser_ptt | p7-20270102-181011-5f089f | 183 |  |
+| browser_aec_duplex | p7-20270102-181024-1cd5f2 | 86 |  |
+| browser_disconnect | p7-20270102-181029-81330e | 5 |  |
+| browser_pcm_playback | p7-20270102-181036-92acbc | 232 |  |
+| browser_network_drop | p7-20270102-181052-d79f7c | 96 |  |
 
 ## 复现
 
