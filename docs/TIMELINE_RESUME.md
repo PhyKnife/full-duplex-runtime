@@ -300,3 +300,10 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 定位：t1 完整播放位置 3820ms vs chunk 累计 3819.8ms（0.2ms，正常）；t2 为客户端“停止播放/打断”回合（stopped pos 1574ms、`agent_turn_end=stopped`、`client_event client_stop`），旧对齐只跳过 bargein/tts_cancel 回合，误把停止回合按整段 3668.8ms 比对 → 2095ms。另 `ServerPcmPlayer` 逐 40ms 块等 `onended` 再 `now+20ms` 排下一块 → 每块 ~20ms 空隙（96 块≈1.9s），语音断续；且 `_emit_sentence` 在 LLM 循环里等待 Piper 整句合成，阻塞后续 token → 句间 ~2.3s 停顿。
 - 修复：① 对齐跳过 `agent_turn_end` 为 stopped/cancelled 的回合（阈值 100ms 未改；全部被打断时记“不适用”）；② `web/p7/playback.js` ServerPcmPlayer 改无缝排程（nextStartTime 累加、一次排完、ended/stopped 语义不变）；③ 服务端 TTS 句子队列 + `_tts_worker`（LLM 不阻塞，chunks 保持顺序，`llm_done` 仍最后发出）。
 - 验证：全仓 **191 项单测（1 skipped）**通过（新增对齐 2 项、Node 播放器测试、TTS 解耦测试）；`--scenario tts_piper` 冒烟通过（`smoke-tts_piper-20270102-163441`：playback_position 0ms、align --strict 通过）、真实冒烟、P8/P9 stub、浏览器 E2E 通过。旧会话重跑 align 已通过；音质需重启服务端后人工复听，复测可加 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64` 排除 stub LLM 节奏；首句冷加载 Piper 约 1.5s。
+
+## 2027-01-02 追加：Case E 复测通过（`p7-20270102-163910-e7e385`）
+
+- 会话：ptt + stub VAD/ASR + `tts_mode=piper`（含 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64`）；log_hash `cfd0534840c6cb2bd3eee1b86ea3b2f38b84322606ace1348f92d36ce318c82c`，595 条记录；3 回合、0 bargein、0 error。
+- **align `--strict` 通过**：`vad_asr_end` n=3 最大 0ms、`decision_audio_lag` n=3 最大 0ms、`playback_order` 6/6、`playback_position` n=2 最大 0ms（t2 客户端停止回合同口径跳过）。
+- **修复验证**：t1 音频 3645.6ms、播放 started→ended 3876ms（修复前 3819.8ms 音频历时 8146ms）；t3 3668.8ms 音频历时 3993ms → 无缝排程生效。t1 两句 `tts_text` 在 1870/1871ms 连续发出，`llm_done` 在最后 chunk 后（4086ms）→ LLM/TTS 解耦生效。t2 点击“停止播放/打断”在 position 1652ms 立即 stopped。
+- 用户确认 Case E 通过；前一会话 `162831-4d079a` 保留为修复前证据。下一项 Case F（Android Chrome + `adb reverse`）。

@@ -218,6 +218,8 @@
 
 | Case E 服务端 Piper TTS 修复（2027-01-02，本地） | 会话 `p7-20270102-162831-4d079a`（ptt+stub VAD/ASR+`tts_mode=piper`，702 条记录）：用户 align `playback_position` 未通过（n=2 最大 2095ms）。定位：t1 完整播放 3820ms vs chunk 3819.8ms（0.2ms 正常）；t2 是客户端“停止播放/打断”回合（stopped 1574ms、`agent_turn_end=stopped`、`client_stop`），旧对齐只跳过 bargein/tts_cancel 回合而误计入整段比对。语音质量差：`ServerPcmPlayer` 逐 40ms 块等 `onended` 再 `now+20ms` 排下一块 → 每块 ~20ms 空隙（96 块≈1.9s）断续；且 `_emit_sentence` 在 LLM 循环内 await Piper 整句合成阻塞后续 token → 句间 ~2.3s 停顿。修复：① 对齐跳过 stopped/cancelled 回合（阈值 100ms 未改；全部被打断记“不适用”）；② playback.js 无缝排程（nextStartTime 累加）；③ 服务端 TTS 句子队列 + `_tts_worker`（LLM 不阻塞、chunks 有序、`llm_done` 仍在最后一块后）。新增对齐 2 项、Node 播放器测试与 TTS 解耦测试；全仓 191 项（1 skipped）通过；`tts_piper` 冒烟（align --strict 通过、playback_position 0ms）、真实冒烟、P8/P9 stub、浏览器 E2E 通过。记录 `reports/p7_audio_report.md` §23；旧会话重跑 align 已通过，音质需重启后人工复听 |
 
+| Case E 复测通过（2027-01-02，本地） | 会话 `p7-20270102-163910-e7e385`（ptt+stub VAD/ASR+`tts_mode=piper`，含 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64`）：**align `--strict` 通过**（`vad_asr_end` n=3 最大 0ms、`decision_audio_lag` n=3 最大 0ms、`playback_order` 6/6、`playback_position` n=2 最大 0ms）、审计 0 error（3 回合）。无缝排程验证：t1 音频 3645.6ms、播放 started→ended 3876ms（修复前 3819.8ms 历时 8146ms），t3 3668.8ms/3993ms；`ended position_ms` 3646/3669（偏差 0.4/0.2ms）；t2 客户端停止回合（position 1652ms、stopped、client_stop）按口径跳过。解耦验证：t1 两句 `tts_text` 1870/1871ms 连续发出、`llm_done` 在最后 chunk 后（4086ms）。**用户确认 Case E 通过**；记录 `reports/p7_audio_report.md` §24；下一项 Case F（Android Chrome + `adb reverse`） |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

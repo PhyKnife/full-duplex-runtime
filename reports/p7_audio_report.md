@@ -297,3 +297,11 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
   3. `runtime/audio/session.py`：服务端 TTS 增加句子队列 + `_tts_worker` 后台 worker（按入队顺序合成/发送，保持音频块顺序）；`_run_llm_turn` 在发 `llm_done` 前 `await _tts_queue.join()`，保持“llm_done 之后不再有 tts_chunk”的客户端约定（服务端 PCM 播放器据此判断整轮播放结束）；`_cancel_agent` 标记取消回合，worker 跳过其排队句子。
 - 验证：新增单测——对齐（客户端停止回合跳过、全部被打断记不适用）2 项；Node 单测 `tests/js/test_playback_pcm.js`（5×40ms 块全部排程且首尾相接、晚到块从当前时间起播、取消上报已播位置并停止所有源；`tests/test_p7_playback_js.py` 调用，无 node 时跳过）；TTS 解耦（下一句 tts_text 在首句 tts_done 之前发出、两句仍按序完成、`llm_done` 在最后一块之后）。全仓 **191 项单测（1 skipped）**通过；`--scenario tts_piper` 冒烟通过（`smoke-tts_piper-20270102-163441`：align `--strict` 通过、`playback_position` 0ms、`playback_order` 2/2）、真实冒烟、P8/P9 stub 门禁、浏览器伪媒体 E2E 均通过。
 - 说明：旧会话时间轴不追溯，重跑 align 已通过；音质与句间停顿需**重启服务端**（新 JS + 服务端代码）后人工复听。首句冷启动含 Piper 模型加载约 1.5s（模型加载延迟，非音质问题）；stub LLM 默认 `80ms/2字符` 的文本流节奏也可能被感知为句间等待，复测听感时可加 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64` 排除该项影响。`playback_position` 阈值 100ms 与对齐口径未改。
+
+## 24. 2027-01-02 Case E 复测通过（`p7-20270102-163910-e7e385`）
+
+- 会话配置：ptt + stub VAD/ASR + timing-head-v0.1 + `tts_mode=piper`（复测命令含 `P7_LLM_CHUNK_DELAY_MS=0 P7_LLM_CHUNK_CHARS=64`，stub LLM 立即给出整句）；log_hash `cfd0534840c6cb2bd3eee1b86ea3b2f38b84322606ace1348f92d36ce318c82c`，595 条记录；3 回合、0 bargein、0 error。
+- **align `--strict` 通过**：`vad_asr_end` n=3 最大 0ms、`decision_audio_lag` n=3 最大 0ms、`playback_order` 6/6、`playback_position` n=2 最大 0ms（阈值 100ms）。
+- **无缝播放验证**：t1 音频 chunk 累计 3645.6ms，`playback_event started→ended` 历时 3876ms（修复前同一会话为 3819.8ms 音频历时 8146ms）；t3 为 3668.8ms 音频历时 3993ms；`ended position_ms` 分别为 3646/3669（偏差 0.4/0.2ms）。t2 为客户端“停止播放/打断”回合（`stopped` pos=1652ms、`agent_turn_end=stopped`、`client_stop`），按口径跳过，停止在同一毫秒内生效。
+- **TTS/LLM 解耦验证**：t1 的 `tts_text` “Hello.” 与 “This is…” 在 1870/1871ms 连续发出（不再等待首句合成完成），`tts_done` 依次在 3170/4086ms，`llm_done` 在最后一块之后（4086ms）。
+- **用户确认 Case E 通过。** 旧会话 `p7-20270102-162831-4d079a` 保留为修复前证据（对齐工具修复后重跑 `--strict` 已通过）。下一项 Case F（Android `adb reverse`）。
