@@ -157,12 +157,25 @@ class _FakeSileroModel:
         pass
 
 
+class _AlwaysHighProbModel:
+    """不论能量都返回高概率（验证起点能量门槛用）。"""
+
+    def __call__(self, x, sr):
+        return 0.95
+
+    def reset_states(self):
+        pass
+
+
 class TestSileroVADStateMachine(unittest.TestCase):
     def test_state_machine_with_fake_model(self):
         vad = SileroVAD(threshold=0.5, min_speech_ms=200, min_silence_ms=300, model=_FakeSileroModel())
         events = []
         t = 0
-        for _ in range(30):  # 1.2s
+        for _ in range(10):  # 400ms 语音（高能量，满足起点能量门槛）
+            t += 40
+            events += vad.push(tone_frame(40), t)
+        for _ in range(15):  # 600ms 静音 → speech_end
             t += 40
             events += vad.push(silence(40), t)
         kinds = [e.kind for e in events]
@@ -173,6 +186,23 @@ class TestSileroVADStateMachine(unittest.TestCase):
         self.assertGreaterEqual(start.t_ms, 0)
         self.assertGreater(end.t_ms, start.t_ms)
         self.assertGreaterEqual(end.detect_t_ms, end.t_ms)
+
+    def test_low_energy_silence_does_not_start_speech(self):
+        """Silero 概率再高，能量低于门槛的近静音也不应触发语音段（避免 ASR 对静音幻听）。"""
+        vad = SileroVAD(threshold=0.5, min_speech_ms=200, min_silence_ms=300,
+                        energy_floor=0.015, model=_AlwaysHighProbModel())
+        events = []
+        t = 0
+        for _ in range(15):  # 600ms 静音
+            t += 40
+            events += vad.push(silence(40), t)
+        kinds = [e.kind for e in events]
+        self.assertNotIn("speech_start", kinds)
+        self.assertNotIn("speech_end", kinds)
+        for _ in range(10):  # 400ms 语音
+            t += 40
+            events += vad.push(tone_frame(40), t)
+        self.assertIn("speech_start", [e.kind for e in events])
 
 
 class TestEnergyWordEndRefine(unittest.TestCase):

@@ -47,7 +47,7 @@ exec python3 -m runtime.audio.server \
   --llm-chunk-delay-ms "${P7_LLM_CHUNK_DELAY_MS:-80}" \
   --llm-chunk-chars "${P7_LLM_CHUNK_CHARS:-2}" \
   --asr "${P7_ASR:-stub}" --asr-model "${P7_ASR_MODEL:-base}" \
-  --asr-language "${P7_ASR_LANGUAGE:-}" --asr-partial-ms "${P7_ASR_PARTIAL_MS:-600}" \
+  --asr-language "${P7_ASR_LANGUAGE:-}" --asr-partial-ms "${P7_ASR_PARTIAL_MS:-1500}" \
   --stub-asr-phrase "${P7_STUB_ASR_PHRASE:-你好，请介绍一下你自己。}" \
   --vad "${P7_VAD:-stub}" --vad-threshold "${P7_VAD_THRESHOLD:-0.5}" \
   --tts "${P7_TTS:-browser}" \

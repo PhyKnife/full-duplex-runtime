@@ -361,8 +361,10 @@ class SileroVAD(VADAdapter):
             prob = self._model_prob(chunk)
             self._last_prob = prob
             energy = pcm16_rms(chunk)
-            is_speech = prob >= self.threshold
-            if is_speech and energy >= self.energy_floor:
+            # 起点/持续都要求“概率≥阈值 且 能量≥floor”：低能量近静音（静音/回声/噪声）即使
+            # Silero 概率偏高也不应触发语音段，否则会把静音喂给 ASR 造成幻听文本。
+            is_speech = prob >= self.threshold and energy >= self.energy_floor
+            if is_speech:
                 self._last_voiced_ms = chunk_end_ms
             if not self._speaking:
                 if is_speech:

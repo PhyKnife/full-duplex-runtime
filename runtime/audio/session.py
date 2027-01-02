@@ -168,6 +168,10 @@ class SessionOrchestrator:
                 self._wav.setframerate(16000)
             except Exception:
                 self._wav = None
+        # ---- 会话音频采样时钟（用于把 VAD 声学事件换算到墙钟，避免双工长会话漂移） ----
+        self._audio_clock_anchor_ms: int | None = None
+        self._audio_elapsed_ms = 0
+        self._audio_now_ms: int | None = None
 
     # ------------------------------------------------------------------ #
     # 时间轴/消息发送
@@ -182,6 +186,14 @@ class SessionOrchestrator:
         rec = self.recorder.record(record_type, t, **fields)
         self._last_record_t = t
         return rec
+
+    def _advance_audio_clock(self, t_ms: int, frame_ms: int) -> None:
+        """维护与 VAD 同源的音频采样时钟（每段音频流首个 VAD 帧为锚点）。"""
+        if self._audio_clock_anchor_ms is None:
+            self._audio_clock_anchor_ms = int(t_ms) - int(frame_ms)
+            self._audio_elapsed_ms = 0
+        self._audio_elapsed_ms += int(frame_ms)
+        self._audio_now_ms = self._audio_clock_anchor_ms + self._audio_elapsed_ms
 
     async def _send(self, obj: dict[str, Any]) -> None:
         try:
@@ -359,14 +371,16 @@ class SessionOrchestrator:
                 self._aec_probe["frames"].append(frame)
                 return
             self._record("frame", t_ms, n_bytes=len(frame), ms=len(frame) // 2 * 1000 // 16000)
+            self._advance_audio_clock(t_ms, len(frame) // 2 * 1000 // 16000)
+            asr_t = self._audio_now_ms if self._audio_now_ms is not None else t_ms
             for ev in self.vad.push(frame, t_ms):
                 await self._handle_vad_event(ev, t_ms)
             speech = self.user_speaking
             if self._asr_async:
                 assert self._asr_queue is not None
-                self._asr_queue.put_nowait(("push", frame, t_ms, speech))
+                self._asr_queue.put_nowait(("push", frame, asr_t, speech))
             else:
-                for ev in self.asr.push(frame, t_ms, speech=speech):
+                for ev in self.asr.push(frame, asr_t, speech=speech):
                     await self._handle_asr_event(ev, t_ms)
 
     async def _asr_worker(self) -> None:
@@ -399,6 +413,11 @@ class SessionOrchestrator:
 
     async def _handle_vad_event(self, ev: VadEvent, t_ms: int) -> None:
         detect = int(ev.detect_t_ms or t_ms)
+        # VAD 的 event_t_ms 是音频采样时钟；换算到墙钟（用当前帧“墙钟-采样时钟”漂移补偿），
+        # 让持续说话时长（sustained_user_speech 护栏）在双工长会话漂移下不被放大。
+        drift = 0
+        if self._audio_now_ms is not None:
+            drift = int(t_ms) - int(self._audio_now_ms)
         self._record(
             "vad",
             t_ms,
@@ -425,18 +444,19 @@ class SessionOrchestrator:
         if ev.kind == "speech_start":
             self._utterance_seq += 1
             self.user_speaking = True
-            self.user_speech_start_ms = int(ev.t_ms)
+            self.user_speech_start_ms = int(ev.t_ms) + drift
             self.user_partial_text = ""
         elif ev.kind == "speech_end":
             self.user_speaking = False
             # ready 窗口从“检测到说完”起算（CPU ASR 检测延迟不应吃掉接话窗口）
             self.last_user_end_ms = detect
             self.user_speech_start_ms = None
+            asr_t = self._audio_now_ms if self._audio_now_ms is not None else t_ms
             if self._asr_async:
                 assert self._asr_queue is not None
-                self._asr_queue.put_nowait(("flush", b"", t_ms, False))
+                self._asr_queue.put_nowait(("flush", b"", asr_t, False))
             else:
-                for asr_ev in self.asr.flush(t_ms):
+                for asr_ev in self.asr.flush(asr_t):
                     await self._handle_asr_event(asr_ev, t_ms)
 
     async def _handle_asr_event(self, ev: AsrEvent, t_ms: int) -> None:
@@ -504,15 +524,19 @@ class SessionOrchestrator:
             self._record("client_event", t_ms, event="audio_end", source=source)
             for ev in self.vad.flush(t_ms):
                 await self._handle_vad_event(ev, t_ms)
+            asr_t = self._audio_now_ms if self._audio_now_ms is not None else int(t_ms)
             if self._asr_async:
                 assert self._asr_queue is not None
-                self._asr_queue.put_nowait(("flush", b"", t_ms, False))
+                self._asr_queue.put_nowait(("flush", b"", asr_t, False))
                 await self._asr_queue.join()
             else:
-                for ev in self.asr.flush(t_ms):
+                for ev in self.asr.flush(asr_t):
                     await self._handle_asr_event(ev, t_ms)
             self.user_speaking = False
             self.user_speech_start_ms = None
+            self._audio_clock_anchor_ms = None
+            self._audio_elapsed_ms = 0
+            self._audio_now_ms = None
         await self.tick(t_ms)
 
     # ------------------------------------------------------------------ #

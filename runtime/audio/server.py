@@ -480,7 +480,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--asr-model", default="base")
     ap.add_argument("--asr-compute-type", default="int8")
     ap.add_argument("--asr-language", default="", help="留空自动检测（中英混合建议 zh 或 en）")
-    ap.add_argument("--asr-partial-ms", type=int, default=600)
+    ap.add_argument("--asr-partial-ms", type=int, default=1500,
+                    help="流式 ASR partial 间隔（毫秒）；CPU 演示默认 1500 以减少分块转写抢占")
     ap.add_argument("--vad", default="stub", help="stub | silero")
     ap.add_argument("--vad-threshold", type=float, default=0.5)
     ap.add_argument("--vad-min-silence-ms", type=int, default=300)
