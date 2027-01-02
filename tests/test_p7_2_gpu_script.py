@@ -6,6 +6,7 @@
 """
 import json
 import os
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -13,6 +14,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "run_p7_2_device_gate_gpu.sh"
+
+
+def _write_safetensors(path: Path, data_len: int = 4) -> None:
+    """写一个最小合法 safetensors 文件（8 字节头长度 + JSON 头 + 数据）。"""
+    header = json.dumps({
+        "w": {"dtype": "F16", "shape": [data_len // 2], "data_offsets": [0, data_len]}
+    }).encode("utf-8")
+    path.write_bytes(struct.pack("<Q", len(header)) + header + b"\x00" * data_len)
 
 
 class TestP7GpuGateScript(unittest.TestCase):
@@ -96,7 +105,7 @@ class TestP7GpuGateScript(unittest.TestCase):
         self.assertIn("snapshot_download", download)
 
     def test_download_model_check_mode_completeness(self):
-        # config.json 存在 ≠ 模型完整：需权重分片齐全、大小与 index 一致、tokenizer 存在；
+        # config.json 存在 ≠ 模型完整：需权重分片齐全、safetensors 文件长度符合头部声明、tokenizer 存在；
         # 残留 .incomplete 只告警（旧实现会误报完整模型为不完整）
         script = ROOT / "scripts" / "download_model.sh"
         with tempfile.TemporaryDirectory() as td:
@@ -113,7 +122,7 @@ class TestP7GpuGateScript(unittest.TestCase):
             r = check()
             self.assertNotEqual(r.returncode, 0, "仅 config.json 应判为不完整")
             self.assertIn("权重", r.stdout)
-            (d / "model.safetensors").write_bytes(b"x")
+            _write_safetensors(d / "model.safetensors")
             self.assertNotEqual(check().returncode, 0, "缺 tokenizer 应判为不完整")
             (d / "tokenizer.json").write_text("{}", encoding="utf-8")
             self.assertEqual(check().returncode, 0)
@@ -123,20 +132,30 @@ class TestP7GpuGateScript(unittest.TestCase):
             r = check()
             self.assertEqual(r.returncode, 0, "残留 .incomplete 不应判为不完整: " + r.stdout + r.stderr)
             self.assertIn("不据此判失败", r.stdout)
-            # index 模式：缺分片/总大小不足 → 不完整；补齐 → 完整
+            # index 模式：metadata.total_size 不可作为文件大小判据（官方 Qwen3-4B 的 total_size 比
+            # 实际分片文件之和大 609552 字节）；改用 safetensors 头/数据长度校验
             (d / "model.safetensors").unlink()
             (d / "model.safetensors.index.json").write_text(json.dumps({
-                "metadata": {"total_size": 10},
+                "metadata": {"total_size": 99999999999},
                 "weight_map": {
                     "a": "model-00001-of-00002.safetensors",
                     "b": "model-00002-of-00002.safetensors",
                 },
             }), encoding="utf-8")
-            (d / "model-00001-of-00002.safetensors").write_bytes(b"12345")
+            _write_safetensors(d / "model-00001-of-00002.safetensors")
             r = check()
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("model-00002-of-00002.safetensors", r.stdout)
-            (d / "model-00002-of-00002.safetensors").write_bytes(b"12345")
+            _write_safetensors(d / "model-00002-of-00002.safetensors")
+            r = check()
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            # 分片被截断（如中断/损坏）→ 头声明的数据长度超过文件大小 → 判不完整
+            shard2 = d / "model-00002-of-00002.safetensors"
+            shard2.write_bytes(shard2.read_bytes()[:-1])
+            r = check()
+            self.assertNotEqual(r.returncode, 0, "截断分片应判为不完整")
+            self.assertIn("文件不完整", r.stdout)
+            _write_safetensors(shard2)
             self.assertEqual(check().returncode, 0)
 
     def test_setup_p7_env_installs_base_runtime_deps(self):

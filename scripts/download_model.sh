@@ -8,33 +8,71 @@ export PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}"
 MODEL_ID="${MODEL_ID:-Qwen/Qwen3-4B-Instruct-2507}"
 MODEL_DIR="${MODEL_DIR:-$ROOT/.cache/models/Qwen3-4B-Instruct-2507}"
 
-model_complete() {  # 完整性判据：config + 权重分片齐全 + 分片总大小与 index 一致 + tokenizer；残留 .incomplete 只告警
+model_complete() {  # 完整性判据：config + 分片存在 + safetensors 头/数据长度校验 + tokenizer；残留 .incomplete 只告警
   local d="$1"
   local inc=""
   [ -f "$d/config.json" ] || { echo "缺少 config.json"; return 1; }
-  if [ -f "$d/model.safetensors.index.json" ]; then
-    python3 - "$d" <<'PY' || return 1
-import json, pathlib, sys
+  python3 - "$d" <<'PY' || return 1
+import json, pathlib, struct, sys
+
+def check_shard(p):
+    try:
+        size = p.stat().st_size
+        with open(p, "rb") as f:
+            head = f.read(8)
+            if len(head) != 8:
+                return False, "文件过短"
+            n = struct.unpack("<Q", head)[0]
+            if n <= 0 or n > 100_000_000:
+                return False, "safetensors 头长度异常"
+            raw = f.read(n)
+        try:
+            hdr = json.loads(raw.decode("utf-8"))
+        except Exception:
+            return False, "safetensors 头不是合法 JSON"
+        end = 0
+        for k, v in hdr.items():
+            if k == "__metadata__":
+                continue
+            off = v.get("data_offsets") or [0, 0]
+            end = max(end, int(off[1]))
+    except Exception as exc:
+        return False, "读取失败: %r" % (exc,)
+    expected = 8 + n + end
+    if size < expected:
+        return False, "文件不完整: %d < %d 字节" % (size, expected)
+    return True, size
+
 d = pathlib.Path(sys.argv[1])
-idx = json.loads((d / "model.safetensors.index.json").read_text(encoding="utf-8"))
-shards = sorted(set((idx.get("weight_map") or {}).values()))
-bad = [s for s in shards if not (d / s).is_file() or (d / s).stat().st_size == 0]
+index_file = d / "model.safetensors.index.json"
+if index_file.is_file():
+    idx = json.loads(index_file.read_text(encoding="utf-8"))
+    shards = sorted(set((idx.get("weight_map") or {}).values()))
+    if not shards:
+        print("index 未引用任何权重分片")
+        sys.exit(1)
+else:
+    shards = sorted(p.name for p in d.glob("*.safetensors"))
+    if not shards:
+        print("缺少权重文件 *.safetensors")
+        sys.exit(1)
+bad = []
+total = 0
+for s in shards:
+    p = d / s
+    if not p.is_file():
+        bad.append("%s（缺失）" % s)
+        continue
+    ok, info = check_shard(p)
+    if ok:
+        total += info
+    else:
+        bad.append("%s（%s）" % (s, info))
 if bad:
-    print("缺少权重分片或为空: " + ", ".join(bad))
+    print("权重分片不完整: " + "; ".join(bad))
     sys.exit(1)
-total = (idx.get("metadata") or {}).get("total_size")
-got = sum((d / s).stat().st_size for s in shards)
-if total and got < int(total):
-    print("权重未下完: %d / %d 字节" % (got, int(total)))
-    sys.exit(1)
-print("权重分片齐全: %d 个, %d 字节" % (len(shards), got))
+print("权重分片齐全: %d 个, %d 字节（safetensors 头/数据长度校验通过）" % (len(shards), total))
 PY
-  else
-    if ! ls "$d"/*.safetensors >/dev/null 2>&1; then
-      echo "缺少权重文件 *.safetensors"
-      return 1
-    fi
-  fi
   if [ ! -f "$d/tokenizer.json" ] && [ ! -f "$d/tokenizer_config.json" ]; then
     echo "缺少 tokenizer 文件（tokenizer.json / tokenizer_config.json）"
     return 1
