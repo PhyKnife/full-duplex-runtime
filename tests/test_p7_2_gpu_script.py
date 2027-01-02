@@ -62,6 +62,9 @@ class TestP7GpuGateScript(unittest.TestCase):
             "download_model.sh --check",
             "silero_vad",
             "faster_whisper",
+            "P7_GATE_BIND_HOST",
+            'P7_HOST="$BIND_HOST"',
+            "0.0.0.0",
         ):
             self.assertIn(needle, self.text, "脚本缺少关键步骤: " + needle)
 

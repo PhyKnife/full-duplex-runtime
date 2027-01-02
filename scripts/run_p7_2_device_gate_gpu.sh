@@ -19,6 +19,7 @@
 #   P7_TTS=browser|piper   默认 browser；piper 需 .cache 下声音模型（setup 会下载）
 #   P7_ASR_MODEL=small     默认 small（4090 推荐）；安装/校验 faster-whisper 模型
 #   P7_PORT=8000           监听 127.0.0.1:PORT（默认仅本机，不暴露公网）
+#   P7_GATE_BIND_HOST=127.0.0.1|0.0.0.0  监听地址；用云平台隧道/端口映射（代理从实例外部连）时设 0.0.0.0
 #   P7_LLM_MODEL=/path/Qwen3-4B-Instruct-2507  P7_LLM_MAX_NEW_TOKENS=96  等
 #
 # 说明：不替代正式门禁；详细真机操作/回传见 docs/P7_2_DEVICE_GATE.md。服务日志在 .cache/p7/gate/。
@@ -42,6 +43,11 @@ MODEL="${P7_LLM_MODEL:-$ROOT/.cache/models/Qwen3-4B-Instruct-2507}"
 ASR_MODEL="${P7_ASR_MODEL:-small}"
 TTS="${P7_TTS:-browser}"
 PORT="${P7_PORT:-8000}"
+BIND_HOST="${P7_GATE_BIND_HOST:-127.0.0.1}"
+case "$BIND_HOST" in
+  127.0.0.1|0.0.0.0) ;;
+  *) echo "错误：P7_GATE_BIND_HOST 仅支持 127.0.0.1 或 0.0.0.0（当前: $BIND_HOST）" >&2; exit 2 ;;
+esac
 PIPER_MODEL="$ROOT/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx"
 mkdir -p "$ROOT/.cache/p7/gate"
 
@@ -172,7 +178,7 @@ env \
   P7_ASR=faster-whisper P7_ASR_MODEL="$ASR_MODEL" P7_ASR_LANGUAGE="${P7_ASR_LANGUAGE:-zh}" \
   P7_ASR_PARTIAL_MS="${P7_ASR_PARTIAL_MS:-1500}" \
   P7_TTS="$TTS" \
-  P7_HOST=127.0.0.1 P7_PORT="$PORT" \
+  P7_HOST="$BIND_HOST" P7_PORT="$PORT" \
   P7_POLICY="${P7_POLICY:-sft}" \
   "${MODE_ENV[@]}" \
   bash scripts/run_p7_demo.sh > "$LOG" 2>&1 &
@@ -228,11 +234,17 @@ PY
 
 # ---------- 5. 操作提示 ----------
 echo "== 4/5 服务已就绪 =="
+if [ "$BIND_HOST" = "127.0.0.1" ]; then
+  ACCESS_HINT="本机（Windows/桌面）建 SSH 隧道：
+    ssh -N -L ${PORT}:127.0.0.1:${PORT} <user>@<主机 IP> [-p SSH端口]
+  然后 Chrome 打开：http://127.0.0.1:${PORT}/"
+else
+  ACCESS_HINT="已绑定 ${BIND_HOST}（供云平台隧道/端口映射）：在平台隧道中把远端端口填 ${PORT}，用平台给出的地址访问。
+  注意：页面与 /ws 无鉴权；测完立刻 Ctrl-C 并关闭隧道，不要长期对公网开放。"
+fi
 cat <<MSG
-- 监听 127.0.0.1:${PORT}（默认仅本机，不公网暴露）。
-- 本机（Windows/桌面）建 SSH 隧道：
-    ssh -N -L ${PORT}:127.0.0.1:${PORT} <user>@<本机 IP>
-  然后 Chrome 打开：http://127.0.0.1:${PORT}/
+- 监听 ${BIND_HOST}:${PORT}（默认 127.0.0.1 仅本机，不公网暴露）。
+- ${ACCESS_HINT}
 - 按 docs/P7_2_DEVICE_GATE.md 执行阶段 ${PHASE} 的真机操作（PTT 3 轮 / duplex+AEC / 打断/附和/按钮）。
 - 结束后按 Ctrl-C 停服务；收集证据（在 GPU 主机另开终端）：
     PYTHONPATH=.cache/vendor:. python3 tools/align_audio_timeline.py --session .cache/p7/sessions/<session_id> [--strict]
