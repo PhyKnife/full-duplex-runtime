@@ -120,6 +120,20 @@ class TestStubASR(unittest.TestCase):
         self.assertEqual(last_end, 240)  # 最后语音帧结束
         self.assertGreaterEqual(committed.words[0].start_ms, 0)
 
+    def test_suppress_partial_buffers_for_final_commit(self):
+        """收尾期 suppress_partial=True：只缓冲不产出 partial，flush 仍可 committed 整段。"""
+        asr = StubASR(phrase="你好，请介绍一下你自己。", partial_step_ms=160, word_ms=180)
+        events = []
+        t = 0
+        for _ in range(20):  # 800ms 有声
+            t += 40
+            events += asr.push(tone_frame(40), t, speech=True, suppress_partial=True)
+        self.assertEqual([e.kind for e in events], [], "收尾期不应产出 partial")
+        t += 40
+        events = asr.flush(t)
+        self.assertEqual([e.kind for e in events], ["committed"])
+        self.assertTrue(events[0].text)
+
     def test_reset(self):
         asr = StubASR(phrase="abc def")
         asr.push(tone_frame(40), 40, speech=True)

@@ -1,0 +1,90 @@
+{
+  "definition": "墙钟口径：VAD speech_end detect_t（duplex 含约300ms尾静默）或 PTT audio_end 释放时刻 → 首个 playback_event started；不使用 event_t_ms（音频采样时钟）。",
+  "note": "真实设备 P7.1 会话证据；LLM 均为 stub；非 P7.2 正式门禁。",
+  "all_vad_detect_to_first_audio": {
+    "n": 17,
+    "p50_ms": 1844.0,
+    "p95_ms": 3074.0,
+    "min_ms": 292,
+    "max_ms": 3382
+  },
+  "ptt_release_to_first_audio": {
+    "n": 7,
+    "p50_ms": 1170.0,
+    "p95_ms": 3202.0,
+    "min_ms": 292,
+    "max_ms": 3382
+  },
+  "duplex_vad_detect_to_first_audio": {
+    "n": 9,
+    "p50_ms": 2268.0,
+    "p95_ms": 2787.0,
+    "min_ms": 1327,
+    "max_ms": 2997
+  },
+  "duplex_user_stop_estimate_add_ms": 300,
+  "per_session": {
+    "p7-20270102-151802-2ed4f2": {
+      "mode": "ptt",
+      "n_turns": 2,
+      "vad_detect_to_first_audio_ms": [
+        2782,
+        3382
+      ],
+      "ptt_release_to_first_audio_ms": [
+        2782,
+        3382
+      ]
+    },
+    "p7-20270102-161649-697313": {
+      "mode": "duplex",
+      "n_turns": 7,
+      "vad_detect_to_first_audio_ms": [
+        2276,
+        2268,
+        1327,
+        1554,
+        1844,
+        1780,
+        2472
+      ],
+      "ptt_release_to_first_audio_ms": []
+    },
+    "p7-20270102-162513-e4b76b": {
+      "mode": "duplex",
+      "n_turns": 2,
+      "vad_detect_to_first_audio_ms": [
+        2997,
+        2297
+      ],
+      "ptt_release_to_first_audio_ms": []
+    },
+    "p7-20270102-163910-e7e385": {
+      "mode": "ptt",
+      "n_turns": 3,
+      "vad_detect_to_first_audio_ms": [
+        1423,
+        322,
+        292
+      ],
+      "ptt_release_to_first_audio_ms": [
+        1423,
+        322,
+        292
+      ]
+    },
+    "p7-20270102-165633-3ac309": {
+      "mode": "ptt",
+      "n_turns": 3,
+      "vad_detect_to_first_audio_ms": [
+        1990,
+        859,
+        1170
+      ],
+      "ptt_release_to_first_audio_ms": [
+        859,
+        1170
+      ]
+    }
+  }
+}

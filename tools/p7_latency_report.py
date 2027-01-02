@@ -298,7 +298,7 @@ def render_report(result: dict[str, Any]) -> str:
                      "用于 P7.2 4B 冷/热 TTFT 初值；真实麦克风/扬声器的播放/打断、更多样本与最终门禁仍待补测。"
                      "所有延迟为毫秒；playback 为服务端观测（客户端上报到达服务端的时间），非客户端精确波形时刻。")
     else:
-        lines.append("> **口径**：本报告来自自动冒烟/脚本化客户端会话（`smoke-*`），不是 P7.2 正式门禁数字；"
+        lines.append("> **口径**：本报告由所选会话时间轴自动生成（可为自动冒烟或真实设备会话，按 `--include`/`--session` 决定），不是 P7.2 正式门禁数字；"
                      "最终数字需 4090 上的 Qwen3-4B（可选 P5 LoRA）、真实麦克风/扬声器与人工验收后补测。"
                      "所有延迟为毫秒；playback 为服务端观测（浏览器上报到达服务端的时间），非客户端精确波形时刻。")
     lines.append("")
@@ -359,6 +359,7 @@ def render_report(result: dict[str, Any]) -> str:
         lines.append("- 注意：本报告的 4B 会话没有 `ttft_ms_after_first_turn_ms`（旧版 1 轮测量），`ttft_ms` 含 4B 模型首次加载；请用 `--llm-turns 2`（`run_p7_4b_measure.sh` 默认）复测得到热 TTFT。")
     lines.append("- `tts_piper` 反映本机 CPU Piper 合成（22.05k→16k 重采样、40ms 分块）；`playback_position` 已验证 0ms 偏差（见对齐报告）。")
     lines.append("- `playback_started`/`first_audio_after_speech_end_event_ms` 的首播时刻由客户端 playback_event 上报；在自动脚本里是立即回执，真实浏览器/扬声器的实际首音频延迟需人工验收时另行测量并在 P7.2 报告中标注。")
+    lines.append("- **时钟口径注意**：`*_after_speech_end_event_ms` / `first_audio_after_speech_end_event_ms` 等以 `event_t_ms`（音频采样时钟）为起点再与墙钟事件相减；双工会话的采样时钟/墙钟会漂移（可达秒级），数值可能明显偏高/偏低，**不能直接当墙钟延迟**。墙钟口径请用 `speech_end_to_speak_decision_detect_ms`、`playback_started_ms`，或用墙钟事件（VAD `detect_t_ms` → 首 `playback started`）另算。")
     lines.append("- 打断响应（停播）在真实设备上应以客户端播放停止时刻为准；本报告的服务端观测值只作 CPU/协议基线。")
     lines.append("")
     lines.append("## 复现")

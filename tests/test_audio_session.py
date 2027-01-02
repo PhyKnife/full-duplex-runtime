@@ -51,7 +51,7 @@ class AudioSessionTestBase(unittest.IsolatedAsyncioTestCase):
                            phrase: str = "你好，请介绍一下你自己。",
                            llm: StubLLM | None = None, tts_mode: str = "browser",
                            vad: StubVAD | None = None, asr: StubASR | None = None,
-                           save_audio: bool = False):
+                           save_audio: bool = False, asr_async: bool = False):
         clock = FakeClock()
         transport = RecordingTransport()
         s = SessionOrchestrator(
@@ -68,6 +68,7 @@ class AudioSessionTestBase(unittest.IsolatedAsyncioTestCase):
                 aec_ok=aec_ok,
                 clock=clock,
                 save_audio=save_audio,
+                asr_async=asr_async,
             )
         )
         await s.start(t_ms=0)
@@ -505,6 +506,44 @@ class TestBackchannelAndVoicedGuard(AudioSessionTestBase):
                 self.assertTrue(guards(), "有声时长达到 600ms 后应让出")
                 self.assertFalse(s.agent_speaking)
                 await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestAsrFinalizeSuppression(AudioSessionTestBase):
+    async def test_queued_pushes_suppress_partial_after_audio_end(self):
+        """PTT 释放后排队中的 push 应 suppress_partial=True（避免 partial 转写拖慢 committed）。"""
+        with tempfile.TemporaryDirectory() as td:
+            flags = []
+
+            class RecordingASR(StubASR):
+                def push(self, frame, t_ms, speech=False, suppress_partial=False):
+                    flags.append(bool(suppress_partial))
+                    return super().push(
+                        frame, t_ms, speech=speech, suppress_partial=suppress_partial
+                    )
+
+            s, clock, transport = await self.make_session(
+                td, session_id="asr-finalize",
+                asr=RecordingASR(phrase="你好，请介绍一下你自己。"), asr_async=True,
+            )
+            try:
+                t = await self.feed(s, clock, tone_frames(320), 0)
+                t += 40
+                clock.now = t
+                await s.on_audio_end(t)
+                await asyncio.sleep(0.05)
+                self.assertTrue(flags, "ASR worker 应处理排队帧")
+                self.assertGreaterEqual(
+                    sum(flags), len(flags) - 1,
+                    "释放后的排队帧应带 suppress_partial=True",
+                )
+                recs = s.recorder.records
+                self.assertTrue(any(r.get("type") == "asr_committed" for r in recs))
+                await s.close(t + 100)
                 ok, msg = verify_timeline(s.recorder.records)
                 self.assertTrue(ok, msg)
             finally:

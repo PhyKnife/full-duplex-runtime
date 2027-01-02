@@ -118,6 +118,8 @@ class SessionOrchestrator:
         self._asr_async = bool(cfg.asr_async)
         self._asr_queue: asyncio.Queue | None = asyncio.Queue() if self._asr_async else None
         self._asr_worker_task: asyncio.Task | None = None
+        # 已入队但尚未处理完的 flush 数：>0 时后续排队的 push 只缓冲、不跑 partial 转写
+        self._asr_pending_flushes = 0
         # 服务端 TTS：LLM 句子进入队列，由独立 worker 顺序合成/发送；避免首句合成阻塞 LLM
         # 后续 token 的生成（否则句间会出现数秒停顿，听感像卡顿）。
         self._tts_queue: asyncio.Queue | None = (
@@ -410,9 +412,16 @@ class SessionOrchestrator:
             try:
                 kind, frame, t_ms, speech = item
                 if kind == "push":
-                    events = await asyncio.to_thread(self.asr.push, frame, t_ms, speech)
+                    events = await asyncio.to_thread(
+                        self.asr.push, frame, t_ms, speech,
+                        suppress_partial=self._asr_pending_flushes > 0,
+                    )
                 else:
-                    events = await asyncio.to_thread(self.asr.flush, t_ms)
+                    try:
+                        events = await asyncio.to_thread(self.asr.flush, t_ms)
+                    finally:
+                        if self._asr_pending_flushes > 0:
+                            self._asr_pending_flushes -= 1
                 for ev in events:
                     # 投递时间作为检测时间；词时间戳仍来自音频帧的真实会话时间
                     await self._handle_asr_event(ev, self._now())
@@ -467,6 +476,7 @@ class SessionOrchestrator:
             asr_t = self._audio_now_ms if self._audio_now_ms is not None else t_ms
             if self._asr_async:
                 assert self._asr_queue is not None
+                self._asr_pending_flushes += 1
                 self._asr_queue.put_nowait(("flush", b"", asr_t, False))
             else:
                 for asr_ev in self.asr.flush(asr_t):
@@ -546,6 +556,7 @@ class SessionOrchestrator:
             asr_t = self._audio_now_ms if self._audio_now_ms is not None else int(t_ms)
             if self._asr_async:
                 assert self._asr_queue is not None
+                self._asr_pending_flushes += 1
                 self._asr_queue.put_nowait(("flush", b"", asr_t, False))
                 await self._asr_queue.join()
                 emitted_commit = not self._utterance_pending_commit

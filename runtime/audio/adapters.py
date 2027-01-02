@@ -544,8 +544,14 @@ class ASRAdapter(abc.ABC):
     name = "asr-base"
 
     @abc.abstractmethod
-    def push(self, frame: bytes, t_ms: int, speech: bool = False) -> list[AsrEvent]:
-        """喂一帧；speech 表示 VAD 当前判定用户正在说话。"""
+    def push(
+        self, frame: bytes, t_ms: int, speech: bool = False, suppress_partial: bool = False
+    ) -> list[AsrEvent]:
+        """喂一帧；speech 表示 VAD 当前判定用户正在说话。
+
+        suppress_partial=True：只把帧缓冲进当前语音段、不产出 partial（PTT 释放/VAD 说完后
+        的收尾期用，避免排队中的 partial 转写拖慢最终 committed）。committed 仍由 flush 产出。
+        """
 
     @abc.abstractmethod
     def flush(self, t_ms: int) -> list[AsrEvent]:
@@ -709,7 +715,9 @@ class StubASR(ASRAdapter):
         text = _join_words(tokens[:k], phrase)
         return AsrEvent("partial", int(t_ms), int(voiced_end), text=text, words=[], language="stub")
 
-    def push(self, frame: bytes, t_ms: int, speech: bool = False) -> list[AsrEvent]:
+    def push(
+        self, frame: bytes, t_ms: int, speech: bool = False, suppress_partial: bool = False
+    ) -> list[AsrEvent]:
         events: list[AsrEvent] = []
         was_active = self._buf.active
         self._buf.push(frame, t_ms, speech)
@@ -724,7 +732,7 @@ class StubASR(ASRAdapter):
                 if start_t is not None and last_t is not None
                 else 0
             )
-            if (not was_active) or elapsed >= self._next_partial_ms:
+            if not suppress_partial and ((not was_active) or elapsed >= self._next_partial_ms):
                 ev = self._partial(t_ms)
                 if ev is not None:
                     events.append(ev)
@@ -850,14 +858,16 @@ class FasterWhisperASR(ASRAdapter):
             seg = seg[1:]
         return seg
 
-    def push(self, frame: bytes, t_ms: int, speech: bool = False) -> list[AsrEvent]:
+    def push(
+        self, frame: bytes, t_ms: int, speech: bool = False, suppress_partial: bool = False
+    ) -> list[AsrEvent]:
         events: list[AsrEvent] = []
         was_active = self._buf.active
         self._buf.push(frame, t_ms, speech)
         active = self._buf.active
         if active:
             self._buf._segment = self._trim(self._buf._segment)
-            if (not was_active) or t_ms >= self._next_partial_t:
+            if not suppress_partial and ((not was_active) or t_ms >= self._next_partial_t):
                 self._next_partial_t = t_ms + self.partial_interval_ms
                 seg, _start_t, last_t = self._buf._segment, self._buf._speech_start_t, self._buf._last_speech_t
                 if seg:
