@@ -41,7 +41,7 @@ P7_TTS=piper bash scripts/run_p7_2_device_gate_gpu.sh ptt   # 服务端 Piper PC
 **安装 torch 看起来“卡住”怎么办（2027-01-02 补充）**：`setup_gpu_env.sh` 会安装与驱动匹配的 CUDA torch（4090 典型 `torch==2.6.0+cu124`）及 nvidia-* 依赖，下载约 **1–3GB、通常数分钟**（慢网络下可能 10 分钟以上）。现在已移除 `--quiet`（pip 会显示下载进度），并在安装前打印提示；单步默认 1800s 超时（`P7_GATE_SETUP_TIMEOUT_S`），不会无限等待。
 - 另开终端确认是否在下载：`ps aux | grep pip`；`du -sh /tmp/pip-* ~/.cache/pip`（下载中会增长）；安装完成后再看 `du -sh .cache/vendor`。超过约 30 分钟仍无进展，按网络问题处理（Ctrl-C 后换镜像/代理）。
 - 镜像已有可用 CUDA torch（`python3 -c "import torch; print(torch.__version__, torch.cuda.is_available())"` 输出 True）：直接 `P7_GATE_SKIP_GPU_ENV=1 bash scripts/run_p7_2_device_gate_gpu.sh check` 跳过安装。
-- 网络慢/不可达：Python 依赖设 `PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple`；torch 轮子设 `TORCH_INDEX_URL`（验证可用示例：`https://mirror.sjtu.edu.cn/pytorch-wheels/cu124/`，按驱动 CUDA 换 `cu126`/`cu128` 等路径；只设 `TORCH_INDEX_URL` 时会按驱动自动补 `TORCH_SPEC`），或配置代理后重跑；也可 `TORCH_SPEC=torch==...` 覆盖 wheel 版本。
+- 网络慢/不可达：Python 依赖设 `PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/`；torch 轮子设 `TORCH_INDEX_URL`（验证可用示例：`https://mirror.sjtu.edu.cn/pytorch-wheels/cu124/`，按驱动 CUDA 换 `cu126`/`cu128` 等路径；只设 `TORCH_INDEX_URL` 时会按驱动自动补 `TORCH_SPEC`），或配置代理后重跑；也可 `TORCH_SPEC=torch==...` 覆盖 wheel 版本。
 - 无 GPU 的本机：脚本在**任何安装/清理前**就会报错退出（避免误删本地 `.cache/vendor` 的 torch）。
 
 ## 0. 4090 准备（一次性）

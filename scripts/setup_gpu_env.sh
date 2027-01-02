@@ -60,7 +60,7 @@ if [ "$need_install" = "1" ]; then
     echo "安装 $TORCH_SPEC（index: ${TORCH_INDEX_URL:-默认 PyPI}）..."
     echo "提示：CUDA 版 torch + nvidia-* 依赖通常需下载约 1–3GB、耗时数分钟；终端暂时没有输出不代表卡死。"
     echo "      可另开终端查看：ps aux | grep pip ; du -sh /tmp/pip-* ~/.cache/pip（下载中增长；装完后看 du -sh .cache/vendor）"
-    echo "      网络慢/不可达：Python 依赖可设 PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple；"
+    echo "      网络慢/不可达：Python 依赖可设 PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/；"
     echo "      torch 轮子可设 TORCH_INDEX_URL（例：https://mirror.sjtu.edu.cn/pytorch-wheels/cu124/，按驱动 CUDA 换 cu 路径）；"
     echo "      GPU 镜像已装好 CUDA torch 时可设 P7_GATE_SKIP_GPU_ENV=1 跳过本脚本。"
     PIP_COMMON=(--disable-pip-version-check --timeout 60 --retries 3 --target "$VENDOR")
