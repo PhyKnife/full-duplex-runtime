@@ -6,6 +6,7 @@
 """
 import os
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,6 +49,7 @@ class TestP7GpuGateScript(unittest.TestCase):
             "run_setup",
             "P7_GATE_SETUP_TIMEOUT_S:-7200",
             "-gt 0",
+            "download_model.sh --check",
         ):
             self.assertIn(needle, self.text, "脚本缺少关键步骤: " + needle)
 
@@ -89,6 +91,28 @@ class TestP7GpuGateScript(unittest.TestCase):
         download = (ROOT / "scripts" / "download_model.sh").read_text(encoding="utf-8")
         self.assertIn("断点续传", download)
         self.assertIn("snapshot_download", download)
+
+    def test_download_model_check_mode_completeness(self):
+        # config.json 存在 ≠ 模型完整：必须权重分片齐全且无 .incomplete 残片（HF 会先落盘 config.json）
+        script = ROOT / "scripts" / "download_model.sh"
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            env = dict(os.environ)
+            env["MODEL_DIR"] = str(d)
+
+            def check():
+                return subprocess.run(
+                    ["bash", str(script), "--check"], env=env, capture_output=True, text=True
+                )
+
+            (d / "config.json").write_text("{}", encoding="utf-8")
+            self.assertNotEqual(check().returncode, 0, "仅 config.json 应判为不完整")
+            (d / "model.safetensors").write_bytes(b"x")
+            self.assertEqual(check().returncode, 0)
+            inc = d / ".cache" / "huggingface" / "download"
+            inc.mkdir(parents=True)
+            (inc / "w.incomplete").write_bytes(b"x")
+            self.assertNotEqual(check().returncode, 0, ".incomplete 应判为不完整")
 
 
 if __name__ == "__main__":

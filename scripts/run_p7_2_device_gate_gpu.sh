@@ -91,9 +91,9 @@ if [ "${P7_GATE_SKIP_SETUP:-0}" != "1" ]; then
     run_setup "setup_gpu_env.sh" bash scripts/setup_gpu_env.sh
   fi
   run_setup "setup_p7_env.sh" env P7_DEPS="${P7_DEPS:-full}" P7_ASR_MODEL="$ASR_MODEL" bash scripts/setup_p7_env.sh
-  if [ ! -f "$MODEL/config.json" ]; then
+  if ! MODEL_DIR="$MODEL" bash scripts/download_model.sh --check >/dev/null 2>&1; then
     if [ "${P7_AUTO_DOWNLOAD:-1}" = "1" ]; then
-      echo "4B 模型缺失，下载到 $MODEL ..."
+      echo "4B 模型缺失或不完整，下载/续传到 $MODEL ..."
       run_setup "download_model.sh" env MODEL_DIR="$MODEL" bash scripts/download_model.sh
     else
       echo "缺少 4B 模型: $MODEL（设 P7_AUTO_DOWNLOAD=1 或 MODEL_DIR=$MODEL bash scripts/download_model.sh）" >&2
@@ -124,8 +124,8 @@ if not torch.cuda.is_available():
 print("torch", torch.__version__, "| GPU", torch.cuda.get_device_name(0),
       "| VRAM GB", round(torch.cuda.get_device_properties(0).total_memory / 1024 ** 3, 1))
 PY
-if [ ! -f "$MODEL/config.json" ]; then
-  echo "错误：缺少 4B 模型：$MODEL（P7_AUTO_DOWNLOAD=1 下载或手动放置；模型不进 Git）" >&2
+if ! MODEL_DIR="$MODEL" bash scripts/download_model.sh --check >/dev/null 2>&1; then
+  echo "错误：缺少或不完整的 4B 模型：$MODEL（P7_AUTO_DOWNLOAD=1 下载或手动放置；模型不进 Git；上次中断可重跑续传）" >&2
   exit 1
 fi
 if [ "$ASR_MODEL" != "stub" ] && ! ls -d "$ROOT/.cache/models/faster-whisper"/*"$ASR_MODEL"* >/dev/null 2>&1; then
