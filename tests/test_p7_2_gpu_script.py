@@ -4,6 +4,7 @@
 健康摘要注入不依赖 herestring（曾因 `python3 - <<'PY' <<<"$HEALTH"` 被覆盖而报错）。
 不运行脚本（需要 GPU/模型/网络）。
 """
+import json
 import os
 import subprocess
 import tempfile
@@ -95,7 +96,8 @@ class TestP7GpuGateScript(unittest.TestCase):
         self.assertIn("snapshot_download", download)
 
     def test_download_model_check_mode_completeness(self):
-        # config.json 存在 ≠ 模型完整：必须权重分片齐全且无 .incomplete 残片（HF 会先落盘 config.json）
+        # config.json 存在 ≠ 模型完整：需权重分片齐全、大小与 index 一致、tokenizer 存在；
+        # 残留 .incomplete 只告警（旧实现会误报完整模型为不完整）
         script = ROOT / "scripts" / "download_model.sh"
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
@@ -108,13 +110,34 @@ class TestP7GpuGateScript(unittest.TestCase):
                 )
 
             (d / "config.json").write_text("{}", encoding="utf-8")
-            self.assertNotEqual(check().returncode, 0, "仅 config.json 应判为不完整")
+            r = check()
+            self.assertNotEqual(r.returncode, 0, "仅 config.json 应判为不完整")
+            self.assertIn("权重", r.stdout)
             (d / "model.safetensors").write_bytes(b"x")
+            self.assertNotEqual(check().returncode, 0, "缺 tokenizer 应判为不完整")
+            (d / "tokenizer.json").write_text("{}", encoding="utf-8")
             self.assertEqual(check().returncode, 0)
             inc = d / ".cache" / "huggingface" / "download"
             inc.mkdir(parents=True)
             (inc / "w.incomplete").write_bytes(b"x")
-            self.assertNotEqual(check().returncode, 0, ".incomplete 应判为不完整")
+            r = check()
+            self.assertEqual(r.returncode, 0, "残留 .incomplete 不应判为不完整: " + r.stdout + r.stderr)
+            self.assertIn("不据此判失败", r.stdout)
+            # index 模式：缺分片/总大小不足 → 不完整；补齐 → 完整
+            (d / "model.safetensors").unlink()
+            (d / "model.safetensors.index.json").write_text(json.dumps({
+                "metadata": {"total_size": 10},
+                "weight_map": {
+                    "a": "model-00001-of-00002.safetensors",
+                    "b": "model-00002-of-00002.safetensors",
+                },
+            }), encoding="utf-8")
+            (d / "model-00001-of-00002.safetensors").write_bytes(b"12345")
+            r = check()
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("model-00002-of-00002.safetensors", r.stdout)
+            (d / "model-00002-of-00002.safetensors").write_bytes(b"12345")
+            self.assertEqual(check().returncode, 0)
 
     def test_setup_p7_env_installs_base_runtime_deps(self):
         # 新镜像缺 numpy：语音依赖用 --no-deps 安装不会补依赖，需显式补齐

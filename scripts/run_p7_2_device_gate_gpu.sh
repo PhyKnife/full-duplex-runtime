@@ -133,7 +133,7 @@ for mod in ("numpy", "transformers", "silero_vad", "faster_whisper"):
         sys.exit(1)
 PY
 if ! MODEL_DIR="$MODEL" bash scripts/download_model.sh --check >/dev/null 2>&1; then
-  echo "错误：缺少或不完整的 4B 模型：$MODEL（P7_AUTO_DOWNLOAD=1 下载或手动放置；模型不进 Git；上次中断可重跑续传）" >&2
+  echo "错误：缺少或不完整的 4B 模型：$MODEL（用 MODEL_DIR=\"$MODEL\" bash scripts/download_model.sh --check 可看到具体缺失项；P7_AUTO_DOWNLOAD=1 运行续传；模型不进 Git）" >&2
   exit 1
 fi
 if [ "$ASR_MODEL" != "stub" ] && ! ls -d "$ROOT/.cache/models/faster-whisper"/*"$ASR_MODEL"* >/dev/null 2>&1; then
