@@ -14,6 +14,7 @@ from replay.audio_render import render_timeline  # noqa: E402
 from runtime.audio.online_ir import (  # noqa: E402
     ONLINE_LATENCY_BUDGET,
     build_semantic_state,
+    is_backchannel_text,
     online_decision_field_errors,
     semantic_state_hash,
 )
@@ -164,6 +165,14 @@ class TestOnlineIR(unittest.TestCase):
         self.assertEqual(user_cue_heuristic("嗯", user_speaking=True, speech_ms=300), "backchannel_cue")
         self.assertEqual(user_cue_heuristic("你好", user_speaking=True, speech_ms=5000), "long_monologue")
         self.assertEqual(user_cue_heuristic("你好", user_speaking=False, silence_ms=100), "pause")
+        # 重复/拼接的附和不因中文按字符切分（token 数 >2）被误判为需要回答
+        self.assertTrue(is_backchannel_text("嗯嗯"))
+        self.assertTrue(is_backchannel_text("嗯嗯嗯"))
+        self.assertTrue(is_backchannel_text("好的好的"))
+        self.assertTrue(is_backchannel_text("嗯嗯好的"))
+        self.assertTrue(is_backchannel_text("okok"))
+        self.assertFalse(is_backchannel_text("你好嗯嗯"))
+        self.assertFalse(is_backchannel_text("好的，那请介绍一下你自己"))
 
     def test_semantic_state_fields(self):
         ss = build_semantic_state(

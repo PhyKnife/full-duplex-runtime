@@ -167,6 +167,14 @@ class VADAdapter(abc.ABC):
     def reset(self) -> None:
         pass
 
+    def last_voiced_audio_ms(self) -> int | None:
+        """当前语音段最近一个“有语音”块的结束时间（音频采样时钟）。
+
+        用于把“持续说话时长”限定为有声时长：VAD 的 min_silence 尾静默不应把短附和
+        放大到持续说话门槛（例如 448ms 的“嗯嗯嗯”+尾静默被算成 600ms）。
+        """
+        return None
+
 
 class StubVAD(VADAdapter):
     """能量阈值 VAD（测试与无依赖降级用）。"""
@@ -248,6 +256,9 @@ class StubVAD(VADAdapter):
                         )
                     )
         return events
+
+    def last_voiced_audio_ms(self) -> int | None:
+        return None if self._last_speech_t is None else int(self._last_speech_t)
 
     def flush(self, t_ms: int) -> list[VadEvent]:
         events: list[VadEvent] = []
@@ -489,6 +500,9 @@ class SileroVAD(VADAdapter):
         self._stream_start_t = None
         self._samples_done = 0
         return events
+
+    def last_voiced_audio_ms(self) -> int | None:
+        return None if self._last_voiced_ms is None else int(round(self._last_voiced_ms))
 
     def reset(self) -> None:
         self._buf = b""

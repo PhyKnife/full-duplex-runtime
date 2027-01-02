@@ -257,3 +257,20 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
   2. **partial 到达更新触发事件**：`_handle_asr_event` 的 partial 分支把 `_last_audio_event` 更新为 `asr_partial`（带 `detect_t_ms`），修复 `decision_audio_lag` 把等待 ASR 文本的时间错误归因到 `vad_speech_end`（632ms）。按该会话时间轴推演：配合门控，speak 落在 committed（35318）后的 tick 35345，lag 27ms。
   3. **末词能量校正跨短低能量帧**：`refine_last_word_end(..., max_gap_ms=40)` 允许跳过 ≤40ms 低能量帧后再延伸。唯一超标对“你的功能是什麼?”：ASR raw 末词 end 32663、VAD end 32823；末词后 20ms 帧 RMS 0.0141 略低于 0.015 门槛挡住了延伸。按录音离线模拟 8 对偏差：36/12/48/32/36/24/4/24ms（该对→32799，偏差 24ms）。**150ms 阈值与对齐口径未改**（末词 end 与 VAD end 都参考语音能量尾、独立性下降，已在此前记录）。
 - 验证：全仓 **184 项单测（1 skipped）**通过；`--scenario real` 冒烟通过；P8/P9 stub 门禁通过；浏览器伪媒体 E2E（3 场景）通过。旧会话时间轴不追溯；需**重启服务端**后用新会话复测 D3/D4/D5。
+
+## 21. 2027-01-02 Case D 第四次会话（`p7-20270102-161649-697313`）验证与附和修复
+
+- 会话配置：duplex + silero-vad-onnx + faster-whisper-base + timing-head-v0.1 + 浏览器 TTS；AEC 回环 `passed=true`（`corr_max=0.0176`、`lag_ms=83.6`、`echo_ratio=0.0038`、`bargein_allowed=true`）；log_hash `48352922453da3260cd388b5919d8e05519e85af43ed6ebf5b0f7b45c8ff5ec2`，4167 条记录；审计通过（7 回合、2 次 bargein、2 次护栏让出、时间轴校验通过、0 error）。帧到达/采样时钟漂移 -785ms（正常帧音频 106.72s vs 墙钟 105.89s；45 帧 AEC 探测不参与 VAD/ASR 与采样时钟）。
+- **对齐通过（上一轮三处修复后首次）**：`timeline_integrity` 通过、`vad_asr_end` n=8 最大 **28ms**（阈值 150ms）、`decision_audio_lag` n=7 最大 **101ms**（阈值 150ms）、`playback_order` 通过（18/18）、`playback_position` 不适用（浏览器 SpeechSynthesis）。
+- **D4 修复验证**：7 个 `agent_turn_start` 的用户文本都等于当前 committed 文本（如“你好,这里是中国”“你觉得黄莱士和肯德基应该吃哪一个”）；上一轮“回复慢一拍”未再出现。
+- **D3 打断**：t=13171 持续非附和说话（`speech_ms=640`，后续 committed “等等先停一场,我需要补充一下”）正确触发 bargein；时间轴含 `bargein`/`tts_cancel`/`agent_turn_end=cancelled`；两次 bargein 的 `llm_in_progress=false`（LLM 已 `llm_done`，仅 TTS 播放被取消），故无 `llm_cancel` 属预期。
+- **D3 附和仍有一处未通过（本会话发现，已修待测）**：“好的”（commit 25922）未打断、未触发回复；但“嗯嗯嗯”（speech_start event_t 17470→speech_end 17918，**有声 448ms**）在 t=19381 触发 bargein（`speech_ms=600`），且 committed “嗯嗯嗯” 触发了一轮回复（t=20304 `我听到你说“嗯嗯嗯”`）。原因：
+  1. `is_backchannel_text("嗯嗯嗯")` 为 False：中文按字符切得 3 个 token，超过原 `len(toks) <= 2` 限制，被当成需要回答；
+  2. 护栏的附和判断回退到上一句 `last_user_text`（“等等先停一场,我需要补充一下”，非附和），当前话语 partial 未到时误判；
+  3. 持续说话时长按音频经过时间计算，把 448ms 有声 + 152ms 尾静默（VAD `min_silence` 前 hangover）凑到 600ms 门槛。
+- **修复**：
+  1. `runtime/audio/online_ir.py` `is_backchannel_text` 支持重复/拼接附和：token ≤4 且全为附和词，或去标点后可由附和词完整拼成且长度 ≤8（如“嗯嗯嗯/好的好的/嗯嗯好的/okok”）；
+  2. `runtime/audio/session.py` 护栏只用当前话语 `user_partial_text` 判附和，不再回退上一句 `last_user_text`；
+  3. `runtime/audio/adapters.py` VAD 基类/Stub/Silero 增加 `last_voiced_audio_ms()`；会话 `user_speech_ms` 改用“最近有声块结束 − 语音起点”（**有声时长**），尾静默不再计入 600ms 门槛。
+- 验证：新增 3 项单测（重复附和识别；`last_voiced_audio_ms` 不含尾静默；会话护栏按有声时长 + 重复附和 partial 不误让出、非附和持续说话仍让出）；全仓 **187 项单测（1 skipped）**通过；真实 VAD/ASR 冒烟、P8/P9 stub 门禁、浏览器伪媒体 E2E 回归通过。
+- 说明：若用户连续“嗯”到**有声时长 ≥600ms** 且 partial 尚未到达，仍可能先让出（随后 committed 为附和时不回复）；真实打断短句（如“等等，先停一下”）仍按有声 ≥600ms 让出。本会话另有识别质量问题（如“这里是麦冬牢”），属 faster-whisper 识别不准确，不是管线问题。旧会话时间轴不追溯；需**重启服务端**后用新会话复测 D3 附和项（align/D4/D5 本次已通过）。

@@ -690,7 +690,19 @@ class SessionOrchestrator:
         # 2) 在线语义状态（与 IR 同字段 + 启发式）
         if self.user_speaking and self.user_speech_start_ms is not None:
             speech_now = self._audio_now_ms if self._audio_now_ms is not None else t
-            user_speech_ms = max(0, int(speech_now) - int(self.user_speech_start_ms))
+            elapsed = max(0, int(speech_now) - int(self.user_speech_start_ms))
+            user_speech_ms = elapsed
+            voiced_end = None
+            get_voiced = getattr(self.vad, "last_voiced_audio_ms", None)
+            if callable(get_voiced):
+                voiced_end = get_voiced()
+            if voiced_end is not None and int(voiced_end) >= int(self.user_speech_start_ms):
+                # 持续说话时长按“有声”时长算：尾静默（VAD min_silence 前）不计入，
+                # 避免短附和“嗯嗯嗯”被放大到 600ms 门槛而误让出。
+                user_speech_ms = max(
+                    0,
+                    min(int(voiced_end), int(speech_now)) - int(self.user_speech_start_ms),
+                )
         else:
             user_speech_ms = 0
         silence_ms = max(0, t - self.last_user_end_ms) if self.last_user_end_ms is not None else 0
@@ -737,9 +749,11 @@ class SessionOrchestrator:
             and self.user_speaking
             and action == "speak"
             and user_speech_ms >= int(self.cfg.bargein_min_user_ms)
-            and not is_backchannel_text(self.user_partial_text or self.last_user_text)
+            and not is_backchannel_text(self.user_partial_text)
         ):
-            # 中文短打断/持续说话护栏：SFT 头对中文片段可能仍判 speak；持续非附和的用户说话 → 让出
+            # 中文短打断/持续说话护栏：SFT 头对中文片段可能仍判 speak；持续非附和的用户说话 → 让出。
+            # 只用“当前话语”的 partial 判附和（不能用上一句 last_user_text：上一句非附和会让
+            # 本句的“嗯嗯嗯”被误让出，上一句是附和又会推迟本句真实打断）。
             action = "hold"
             conf = 0.5
             info["fallback_used"] = True

@@ -346,6 +346,17 @@ class TestSaveAudioDebug(AudioSessionTestBase):
                 if not s._closed:
                     await s.close(clock.now + 1000)
 
+    async def test_save_audio_off_by_default(self):
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport = await self.make_session(td, session_id="wav-off")
+            try:
+                t = await self.feed(s, clock, tone_frames(80), 0)
+                await s.close(t + 100)
+                self.assertFalse((Path(td) / "wav-off" / "audio.wav").exists())
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
 
 class TestSustainedSpeechGuardUsesAudioClock(AudioSessionTestBase):
     async def test_guard_not_triggered_by_wall_clock_drift(self):
@@ -423,13 +434,79 @@ class TestUtteranceCommitGate(AudioSessionTestBase):
                 if not s._closed:
                     await s.close(clock.now + 1000)
 
-    async def test_save_audio_off_by_default(self):
+
+class TestBackchannelAndVoicedGuard(AudioSessionTestBase):
+    async def test_repeated_backchannel_does_not_interrupt(self):
+        """重复附和“嗯嗯嗯”不应触发 sustained_user_speech 让出（partial 文本即附和）。"""
         with tempfile.TemporaryDirectory() as td:
-            s, clock, transport = await self.make_session(td, session_id="wav-off")
+            long_reply = "这是一段很长的回复，用来验证重复附和不打断代理。"
+            s, clock, transport = await self.make_session(
+                td, session_id="bc-repeat", mode="duplex", aec_ok=True, policy="rule",
+                asr=StubASR(phrases=["你好，请介绍一下你自己。", "嗯嗯嗯"]),
+                llm=StubLLM(reply=long_reply, first_delay_ms=0, chunk_delay_ms=1000, chunk_chars=1),
+            )
             try:
-                t = await self.feed(s, clock, tone_frames(80), 0)
-                await s.close(t + 100)
-                self.assertFalse((Path(td) / "wav-off" / "audio.wav").exists())
+                await self.user_turn(s, clock, 0)
+                await asyncio.sleep(0.02)
+                self.assertTrue(s.agent_speaking, "第一句应触发代理说话")
+                for _ in range(16):  # 640ms 有声的“嗯嗯嗯”
+                    clock.now += 40
+                    await s.push_audio(tone_frames(40)[0], clock.now)
+                    await s.tick(clock.now)
+                guards = [
+                    d for d in s.decision_records()
+                    if d.get("fallback_reason") == "sustained_user_speech"
+                ]
+                self.assertFalse(guards, "重复附和（嗯嗯嗯）不应触发 sustained_user_speech 让出")
+                self.assertTrue(s.agent_speaking, "重复附和不应打断代理")
+                await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+    async def test_guard_uses_voiced_ms_not_trailing_silence(self):
+        """448ms 量级的短语音 + 尾静默不应被算成持续说话 600ms 而误让出。"""
+        with tempfile.TemporaryDirectory() as td:
+            long_reply = "这是一段很长的回复，用来验证尾静默不计入持续说话时长。"
+            s, clock, transport = await self.make_session(
+                td, session_id="voiced-guard", mode="duplex", aec_ok=True, policy="rule",
+                vad=StubVAD(min_silence_ms=1000),
+                llm=StubLLM(reply=long_reply, first_delay_ms=0, chunk_delay_ms=1000, chunk_chars=1),
+            )
+            try:
+                await self.user_turn(s, clock, 0)
+                await asyncio.sleep(0.02)
+                self.assertTrue(s.agent_speaking, "第一句应触发代理说话")
+
+                def guards():
+                    return [
+                        d for d in s.decision_records()
+                        if d.get("fallback_reason") == "sustained_user_speech"
+                    ]
+
+                for _ in range(10):  # 400ms 有声
+                    clock.now += 40
+                    await s.push_audio(tone_frames(40)[0], clock.now)
+                    await s.tick(clock.now)
+                self.assertFalse(guards(), "有声 400ms 不应触发让出")
+                for _ in range(10):  # 400ms 尾静默（<1000ms min_silence，仍在同一语音段）
+                    clock.now += 40
+                    await s.push_audio(silence_frames(40)[0], clock.now)
+                    await s.tick(clock.now)
+                self.assertFalse(guards(), "尾静默不应把持续说话时长算到 600ms")
+                for _ in range(10):  # 恢复说话 → 有声时长继续累计并超过 600ms
+                    clock.now += 40
+                    await s.push_audio(tone_frames(40)[0], clock.now)
+                    await s.tick(clock.now)
+                    if guards():
+                        break
+                self.assertTrue(guards(), "有声时长达到 600ms 后应让出")
+                self.assertFalse(s.agent_speaking)
+                await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
             finally:
                 if not s._closed:
                     await s.close(clock.now + 1000)

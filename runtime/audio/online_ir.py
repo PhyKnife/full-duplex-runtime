@@ -58,14 +58,35 @@ def _text_tokens(text: str) -> list[str]:
 
 
 def is_backchannel_text(text: str) -> bool:
-    """是否只是简短附和（不需要代理继续回答）。"""
+    """是否只是简短附和（不需要代理继续回答）。
+
+    除了单个附和词（嗯、好的、ok 等），也覆盖重复/拼接形式（嗯嗯嗯、好的好的、okok、
+    嗯嗯好的）：中文按字符切分时“嗯嗯嗯”token 数为 3，不能因此被当成需要回答的内容。
+    """
     text = (text or "").strip().lower()
     if not text:
         return False
     if text in _BACKCHANNEL_WORDS:
         return True
     toks = _text_tokens(text)
-    return bool(toks) and len(toks) <= 2 and all(t in _BACKCHANNEL_WORDS for t in toks)
+    if bool(toks) and len(toks) <= 4 and all(t in _BACKCHANNEL_WORDS for t in toks):
+        return True
+    # 去掉常见标点/空白后，检查能否完全由附和词拼成（如“嗯嗯好的”“好的好的”“okok”）
+    stripped = "".join(
+        ch for ch in text if ch not in " \t\n\r，,。.！!？?、；;：:"
+    )
+    if not stripped or len(stripped) > 8:
+        return False
+    n = len(stripped)
+    reachable = [False] * (n + 1)
+    reachable[0] = True
+    for i in range(n):
+        if not reachable[i]:
+            continue
+        for word in _BACKCHANNEL_WORDS:
+            if stripped.startswith(word, i):
+                reachable[i + len(word)] = True
+    return reachable[n]
 
 
 def requires_response_heuristic(

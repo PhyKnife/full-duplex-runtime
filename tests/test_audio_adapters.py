@@ -76,6 +76,28 @@ class TestStubVAD(unittest.TestCase):
         self.assertEqual(events[1].detect_t_ms, 100)
 
 
+class TestVADVoicedDuration(unittest.TestCase):
+    def test_stub_voiced_end_excludes_trailing_silence(self):
+        """持续说话时长按最后“有声”块计：尾静默不推进 voiced 时长（避免短附和放大到 600ms）。"""
+        vad = StubVAD(min_speech_ms=160, min_silence_ms=1000)
+        events = []
+        t = 0
+        for _ in range(10):  # 400ms 有声
+            t += 40
+            events += vad.push(tone_frame(40), t)
+        self.assertEqual(vad.last_voiced_audio_ms(), 400)
+        for _ in range(10):  # 400ms 尾静默（未达 min_silence，仍在同一语音段）
+            t += 40
+            events += vad.push(silence(40), t)
+        self.assertEqual(vad.last_voiced_audio_ms(), 400, "尾静默不应推进 voiced 时长")
+        self.assertIn("speech_start", [e.kind for e in events])
+        self.assertNotIn("speech_end", [e.kind for e in events])
+        for _ in range(5):  # 恢复说话 → voiced 推进
+            t += 40
+            events += vad.push(tone_frame(40), t)
+        self.assertEqual(vad.last_voiced_audio_ms(), 1000)
+
+
 class TestStubASR(unittest.TestCase):
     def test_partial_and_committed_words(self):
         asr = StubASR(phrase="你好，世界。", word_ms=100, partial_step_ms=100)
