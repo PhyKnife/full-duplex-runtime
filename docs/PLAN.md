@@ -230,6 +230,9 @@
 
 | 服务端 Piper TTS 会话预加载（2027-01-02，本地） | 问题：Piper 模型在首轮首次合成时懒加载（约 1.2–1.5s），抬高首轮首音频延迟；修复：`runtime/audio/server.py` 新增 `preload_tts_adapter()`，`make_session` 在 `session_ready` 前 `_load()`（失败不阻断）。验证：新增 1 项单测；全仓 196 项（1 skipped）通过；`tts_piper` 冒烟 `first_tts_chunk_ms` 2401→720ms（同场景改动前后）、`tts_total_ms` 3341→1625ms，对齐/播放全部通过。报告 §28 |
 
+| 延迟工具墙钟首音频指标（2027-01-02，本地） | `tools/p7_latency_report.py` 新增墙钟口径指标 `speech_end_detect_to_first_audio_ms`（VAD detect_t→首 playback started）与 `ptt_release_to_first_audio_ms`（PTT audio_end 释放→首音频），并补充 event_t 音频时钟≠墙钟警告；更新测试断言；`reports/p7_2_real_device_evidence_metrics.json` 重新生成（墙钟 p50 1844/p95 3074ms；PTT 释放 p50 1170/p95 3202ms；duplex 检测 p50 2268/p95 2787ms）；以后 4090+真机门禁直接出正确口径数字 |
+| P9 会话清理工具与合规自评清单（2027-01-02，本地） | 新增 `tools/p7_cleanup_sessions.py`（默认 dry-run；只处理 `.cache/p7/sessions` 直接子目录；拒绝 `..`/路径分隔符/符号链接；`--apply` 必须搭配 `--older-than-days` 或 `--session`）+ `tests/test_p7_cleanup.py` 4 项；本地现状 221 会话/46.8MB，`--older-than-days 14` dry-run 0 个（未删除任何文件）。新增 `docs/P9_COMPLIANCE_CHECKLIST.md`（公网部署/隐私合规自评：数据清单/采集同意/传输鉴权/保留清理/许可复核/8 项待人工评审问题；**待评审，不宣称通过**）；P9/P8/README 状态同步（P8 WebRTC/Opus 仍延后，前置条件改为取得真实网络抖动/丢包样本；P7.1 B–F 已通过、G 跳过）；全仓 200 项（1 skipped）通过，privacy_check 六项通过 |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

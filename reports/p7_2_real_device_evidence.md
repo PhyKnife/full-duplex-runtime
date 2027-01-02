@@ -43,7 +43,7 @@
 
 ### 2.1 墙钟口径首音频延迟（以此为准）
 
-数据文件：`reports/p7_2_real_device_evidence_wall_metrics.json`（逐会话明细；定义：VAD speech_end `detect_t`（duplex 已含约 300ms 结束静默）或 PTT `audio_end` 释放时刻（墙钟）→ 首个 `playback_event started`）。
+数据文件：`reports/p7_2_real_device_evidence_wall_metrics.json`（逐会话明细）与 `reports/p7_2_real_device_evidence_metrics.json` 的 `speech_end_detect_to_first_audio_ms` / `ptt_release_to_first_audio_ms` 指标（定义：VAD speech_end `detect_t`（duplex 已含约 300ms 结束静默）或 PTT `audio_end` 释放时刻（墙钟）→ 首个 `playback_event started`；`tools/p7_latency_report.py` 已内置墙钟口径指标）。
 
 | 指标 | n | p50 (ms) | p95 (ms) | min | max |
 |---|---|---|---|---|---|

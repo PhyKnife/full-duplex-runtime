@@ -28,6 +28,7 @@ def _good_session(td: str) -> Path:
                               "vad": "stub", "asr": "stub", "llm": "stub", "tts_mode": "browser"}),
         (100, "vad", {"kind": "speech_start", "event_t_ms": 80, "detect_t_ms": 100, "prob": 0.9, "energy": 0.2}),
         (500, "vad", {"kind": "speech_end", "event_t_ms": 400, "detect_t_ms": 500, "prob": 0.0, "energy": 0.0}),
+        (520, "client_event", {"event": "audio_end", "source": "ptt_up"}),
         (540, "asr_committed", {"text": "hi", "event_t_ms": 400, "words": [{"text": "hi", "start_ms": 300, "end_ms": 400}],
                                  "n_words": 1, "language": "stub"}),
         (600, "decision", {"decision_id": "d1", "action": "speak", "state_before": "ready_to_speak",
@@ -85,6 +86,9 @@ class TestP7Latency(unittest.TestCase):
             self.assertEqual(m["tts_total_ms"], [100.0])
             self.assertEqual(m["playback_started_ms"], [120.0])
             self.assertEqual(m["first_audio_after_speech_end_event_ms"], [320.0])
+            # 墙钟口径：detect_t(500) → 首音频(720)；PTT 释放 audio_end(520) → 首音频(720)
+            self.assertEqual(m["speech_end_detect_to_first_audio_ms"], [220.0])
+            self.assertEqual(m["ptt_release_to_first_audio_ms"], [200.0])
             self.assertEqual(m["turn_duration_ms"], [250.0])
 
     def test_bargein_latency_only_for_user_speaking(self):

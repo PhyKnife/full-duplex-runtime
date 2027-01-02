@@ -48,7 +48,9 @@ METRIC_DESCRIPTIONS: dict[str, str] = {
     "first_tts_chunk_ms": "agent_turn_start → 首服务端 TTS chunk（含合成/重采样）",
     "tts_total_ms": "首 tts_request → 末 tts_done（服务端 TTS 总合成）",
     "playback_started_ms": "agent_turn_start → 首 playback_event started（服务端观测）",
-    "first_audio_after_speech_end_event_ms": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）",
+    "speech_end_detect_to_first_audio_ms": "VAD speech_end 检测（墙钟 detect_t；duplex 已含约 300ms 尾静默）→ 首 playback started（墙钟口径，不受音频采样时钟漂移影响）",
+    "ptt_release_to_first_audio_ms": "PTT 用户释放（client_event audio_end，墙钟）→ 首 playback started（仅 ptt 会话）",
+    "first_audio_after_speech_end_event_ms": "真实声学说完（event_t_ms 音频采样时钟）→ 首 playback started（服务端观测；跨时钟相减，双工漂移下会失真，勿作墙钟结论）",
     "first_audio_after_speech_end_event_ms_after_first_turn_ms": "同会话第 2 轮起 真实声学说完 → 首 playback started（热态）",
     "turn_duration_ms": "agent_turn_start → agent_turn_end",
     "turn_duration_ms_after_first_turn_ms": "同会话第 2 轮起回合时长（热态）",
@@ -203,6 +205,19 @@ def analyze_session(path: str | Path) -> dict[str, Any]:
                 if turn_index >= 1:
                     add("first_audio_after_speech_end_event_ms_after_first_turn_ms",
                         tm["first_audio_after_speech_end_event_ms"])
+                # 墙钟口径：VAD detect_t 与 playback t_ms 同为服务端墙钟（不受 event_t 采样时钟漂移影响）
+                tm["speech_end_detect_to_first_audio_ms"] = int(play["t_ms"]) - int(vs_end.get("detect_t_ms", vs_end["t_ms"]))
+                add("speech_end_detect_to_first_audio_ms", tm["speech_end_detect_to_first_audio_ms"])
+            if session["mode"] == "ptt":
+                releases = [
+                    r for r in records
+                    if r.get("type") == "client_event" and r.get("event") == "audio_end"
+                    and int(r.get("t_ms", -1)) <= t0
+                ]
+                if releases:
+                    rel = max(releases, key=lambda x: int(x["t_ms"]))
+                    tm["ptt_release_to_first_audio_ms"] = int(play["t_ms"]) - int(rel["t_ms"])
+                    add("ptt_release_to_first_audio_ms", tm["ptt_release_to_first_audio_ms"])
         if end is not None:
             tm["turn_duration_ms"] = int(end["t_ms"]) - t0
             add("turn_duration_ms", tm["turn_duration_ms"])

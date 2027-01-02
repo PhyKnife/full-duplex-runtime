@@ -1,5 +1,5 @@
 {
-  "created_at": "2027-01-02T09:26:31Z",
+  "created_at": "2027-01-02T09:49:43Z",
   "root": "/home/frankli/dsh-workspace/.cache/p7/sessions",
   "include": "smoke-*",
   "latest_per_scenario": false,
@@ -67,6 +67,14 @@
           2962.0,
           3598.0
         ],
+        "speech_end_detect_to_first_audio_ms": [
+          2782.0,
+          3382.0
+        ],
+        "ptt_release_to_first_audio_ms": [
+          2782.0,
+          3382.0
+        ],
         "turn_duration_ms": [
           14702.0,
           13728.0
@@ -95,6 +103,8 @@
           "first_tts_text_ms": 691,
           "playback_started_ms": 720,
           "first_audio_after_speech_end_event_ms": 2962,
+          "speech_end_detect_to_first_audio_ms": 2782,
+          "ptt_release_to_first_audio_ms": 2782,
           "turn_duration_ms": 14702
         },
         {
@@ -107,6 +117,8 @@
           "first_tts_text_ms": 773,
           "playback_started_ms": 800,
           "first_audio_after_speech_end_event_ms": 3598,
+          "speech_end_detect_to_first_audio_ms": 3382,
+          "ptt_release_to_first_audio_ms": 3382,
           "turn_duration_ms": 13728
         }
       ]
@@ -225,6 +237,15 @@
           2032.0,
           2274.0
         ],
+        "speech_end_detect_to_first_audio_ms": [
+          2276.0,
+          2268.0,
+          1327.0,
+          1554.0,
+          1844.0,
+          1780.0,
+          2472.0
+        ],
         "turn_duration_ms": [
           4463.0,
           3548.0,
@@ -290,6 +311,7 @@
           "first_tts_text_ms": 1339,
           "playback_started_ms": 1386,
           "first_audio_after_speech_end_event_ms": 4176,
+          "speech_end_detect_to_first_audio_ms": 2276,
           "turn_duration_ms": 4463
         },
         {
@@ -302,6 +324,7 @@
           "first_tts_text_ms": 937,
           "playback_started_ms": 1005,
           "first_audio_after_speech_end_event_ms": 4008,
+          "speech_end_detect_to_first_audio_ms": 2268,
           "turn_duration_ms": 3548
         },
         {
@@ -314,6 +337,7 @@
           "first_tts_text_ms": 529,
           "playback_started_ms": 590,
           "first_audio_after_speech_end_event_ms": 2976,
+          "speech_end_detect_to_first_audio_ms": 1327,
           "turn_duration_ms": 12618
         },
         {
@@ -326,6 +350,7 @@
           "first_tts_text_ms": 691,
           "playback_started_ms": 755,
           "first_audio_after_speech_end_event_ms": 2768,
+          "speech_end_detect_to_first_audio_ms": 1554,
           "turn_duration_ms": 14722
         },
         {
@@ -338,6 +363,7 @@
           "first_tts_text_ms": 1010,
           "playback_started_ms": 1057,
           "first_audio_after_speech_end_event_ms": 2588,
+          "speech_end_detect_to_first_audio_ms": 1844,
           "turn_duration_ms": 16391
         },
         {
@@ -350,6 +376,7 @@
           "first_tts_text_ms": 610,
           "playback_started_ms": 641,
           "first_audio_after_speech_end_event_ms": 2032,
+          "speech_end_detect_to_first_audio_ms": 1780,
           "turn_duration_ms": 13869
         },
         {
@@ -362,6 +389,7 @@
           "first_tts_text_ms": 1662,
           "playback_started_ms": 1694,
           "first_audio_after_speech_end_event_ms": 2274,
+          "speech_end_detect_to_first_audio_ms": 2472,
           "turn_duration_ms": 5346
         }
       ]
@@ -438,6 +466,10 @@
           4566.0,
           3644.0
         ],
+        "speech_end_detect_to_first_audio_ms": [
+          2997.0,
+          2297.0
+        ],
         "turn_duration_ms": [
           6091.0,
           16202.0
@@ -475,6 +507,7 @@
           "first_tts_text_ms": 1989,
           "playback_started_ms": 2031,
           "first_audio_after_speech_end_event_ms": 4566,
+          "speech_end_detect_to_first_audio_ms": 2997,
           "turn_duration_ms": 6091
         },
         {
@@ -487,6 +520,7 @@
           "first_tts_text_ms": 938,
           "playback_started_ms": 990,
           "first_audio_after_speech_end_event_ms": 3644,
+          "speech_end_detect_to_first_audio_ms": 2297,
           "turn_duration_ms": 16202
         }
       ]
@@ -574,6 +608,16 @@
           432.0,
           319.0
         ],
+        "speech_end_detect_to_first_audio_ms": [
+          1423.0,
+          322.0,
+          292.0
+        ],
+        "ptt_release_to_first_audio_ms": [
+          1423.0,
+          322.0,
+          292.0
+        ],
         "turn_duration_ms": [
           5299.0,
           2306.0,
@@ -609,6 +653,8 @@
           "tts_total_ms": 2215,
           "playback_started_ms": 1423,
           "first_audio_after_speech_end_event_ms": 1415,
+          "speech_end_detect_to_first_audio_ms": 1423,
+          "ptt_release_to_first_audio_ms": 1423,
           "turn_duration_ms": 5299
         },
         {
@@ -623,6 +669,8 @@
           "tts_total_ms": 1160,
           "playback_started_ms": 322,
           "first_audio_after_speech_end_event_ms": 432,
+          "speech_end_detect_to_first_audio_ms": 322,
+          "ptt_release_to_first_audio_ms": 322,
           "turn_duration_ms": 2306
         },
         {
@@ -637,6 +685,8 @@
           "tts_total_ms": 1124,
           "playback_started_ms": 292,
           "first_audio_after_speech_end_event_ms": 319,
+          "speech_end_detect_to_first_audio_ms": 292,
+          "ptt_release_to_first_audio_ms": 292,
           "turn_duration_ms": 4285
         }
       ]
@@ -713,6 +763,11 @@
           885.0,
           1268.0
         ],
+        "speech_end_detect_to_first_audio_ms": [
+          1990.0,
+          859.0,
+          1170.0
+        ],
         "turn_duration_ms": [
           15178.0,
           14717.0,
@@ -730,6 +785,10 @@
           885.0,
           1268.0
         ],
+        "ptt_release_to_first_audio_ms": [
+          859.0,
+          1170.0
+        ],
         "turn_duration_ms_after_first_turn_ms": [
           14717.0,
           14483.0
@@ -746,6 +805,7 @@
           "first_tts_text_ms": 771,
           "playback_started_ms": 1983,
           "first_audio_after_speech_end_event_ms": 2119,
+          "speech_end_detect_to_first_audio_ms": 1990,
           "turn_duration_ms": 15178
         },
         {
@@ -758,6 +818,8 @@
           "first_tts_text_ms": 771,
           "playback_started_ms": 859,
           "first_audio_after_speech_end_event_ms": 885,
+          "speech_end_detect_to_first_audio_ms": 859,
+          "ptt_release_to_first_audio_ms": 859,
           "turn_duration_ms": 14717
         },
         {
@@ -770,6 +832,8 @@
           "first_tts_text_ms": 772,
           "playback_started_ms": 1170,
           "first_audio_after_speech_end_event_ms": 1268,
+          "speech_end_detect_to_first_audio_ms": 1170,
+          "ptt_release_to_first_audio_ms": 1170,
           "turn_duration_ms": 14483
         }
       ]
@@ -895,6 +959,24 @@
         "mean": 1042.2,
         "description": "agent_turn_start → 首 playback_event started（服务端观测）"
       },
+      "speech_end_detect_to_first_audio_ms": {
+        "n": 17,
+        "p50": 1844.0,
+        "p95": 3074.0,
+        "min": 292.0,
+        "max": 3382.0,
+        "mean": 1825.6,
+        "description": "VAD speech_end 检测（墙钟 detect_t；duplex 已含约 300ms 尾静默）→ 首 playback started（墙钟口径，不受音频采样时钟漂移影响）"
+      },
+      "ptt_release_to_first_audio_ms": {
+        "n": 7,
+        "p50": 1170.0,
+        "p95": 3202.0,
+        "min": 292.0,
+        "max": 3382.0,
+        "mean": 1461.4,
+        "description": "PTT 用户释放（client_event audio_end，墙钟）→ 首 playback started（仅 ptt 会话）"
+      },
       "first_audio_after_speech_end_event_ms": {
         "n": 17,
         "p50": 2588.0,
@@ -902,7 +984,7 @@
         "min": 319.0,
         "max": 4566.0,
         "mean": 2472.4,
-        "description": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）"
+        "description": "真实声学说完（event_t_ms 音频采样时钟）→ 首 playback started（服务端观测；跨时钟相减，双工漂移下会失真，勿作墙钟结论）"
       },
       "first_audio_after_speech_end_event_ms_after_first_turn_ms": {
         "n": 12,

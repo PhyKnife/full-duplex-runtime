@@ -332,3 +332,11 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 
 - 修复：`runtime/audio/server.py` 新增 `preload_tts_adapter()`，`make_session` 在 `session_ready` 之前加载 Piper 声音模型（失败不阻断），把约 1.2–1.5s 冷加载移出首轮回复；新增单测 1 项，全仓 **196 项（1 skipped）**通过。
 - 验证：`--scenario tts_piper` 冒烟 PASS（`smoke-tts_piper-20270102-174342`）：`first_tts_chunk_ms` 720ms（改动前同场景 2401ms/2057ms）、`tts_total_ms` 1625ms（前 3341ms）；对齐/播放全部通过；Case E 首轮冷加载延迟预期同幅降低（真实设备复测待做）。报告 `reports/p7_audio_report.md` §28。
+
+
+## 2027-01-02 追加：墙钟首音频指标入工具、P9 会话清理/合规自评清单、P8/P9 状态同步
+
+- **延迟工具墙钟指标**：`tools/p7_latency_report.py` 新增 `speech_end_detect_to_first_audio_ms`（VAD detect_t→首 playback started）与 `ptt_release_to_first_audio_ms`（PTT audio_end→首音频），并在报告与指标说明中标注 `event_t` 音频采样时钟≠墙钟的警告；`reports/p7_2_real_device_evidence_metrics.json` 重生成，墙钟结果与 `reports/p7_2_real_device_evidence_wall_metrics.json` 一致（VAD 说完检测→首音频 n=17 p50 1844/p95 3074ms；PTT 释放→首音频 p50 1170/p95 3202ms；duplex 检测→首音频 p50 2268/p95 2787ms）。以后 4090+真机门禁直接出正确口径。
+- **P9 本地运维/合规准备**：新增 `tools/p7_cleanup_sessions.py`（默认 dry-run，只处理 `.cache/p7/sessions` 直接子目录，拒绝遍历/符号链接，`--apply` 需显式过滤条件）+ `tests/test_p7_cleanup.py`（4 项）；本地现状 221 个会话/46.8MB（`--older-than-days 14` 匹配 0 个，未删除任何文件）。新增 `docs/P9_COMPLIANCE_CHECKLIST.md`（公网部署/隐私合规自评：数据清单/采集同意/传输与鉴权/存储保留与清理/`/metrics` 与审计/第三方许可/待人工评审问题），明确**待人工评审、不宣称通过**；P9.md 增 P9.0.6 范围与阻塞说明。
+- **P8 状态同步**：P7.1 人工验收 B–F 已通过、G 跳过；WebRTC/Opus 仍暂延后，新前置条件为取得真实网络抖动/丢包样本（真实设备 AEC 已通过）。
+- 全仓 **200 项单测（1 skipped）**通过（新增清理工具 4 项）；`audit/privacy_check.py` 六项仍通过（含信息项）。
