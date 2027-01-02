@@ -1,0 +1,1882 @@
+{
+  "suite": "p8-sim-gate-v0.1",
+  "created_at": "2027-01-02T09:58:42Z",
+  "runs": 2,
+  "turns_per_session": 2,
+  "metrics_path": "reports/p8_baseline_2x2_metrics.json",
+  "llm_config": {
+    "mode": "stub",
+    "model": "",
+    "device": "",
+    "dtype": "",
+    "adapter": "",
+    "max_new_tokens": null
+  },
+  "thresholds": {
+    "first_audio_after_speech_end_p95_ms": {
+      "op": "<=",
+      "value": 2000.0
+    },
+    "ttft_p95_ms": {
+      "op": "<=",
+      "value": 300.0
+    },
+    "bargein_response_p95_ms": {
+      "op": "<=",
+      "value": 200.0
+    },
+    "yield_decision_latency_p95_ms": {
+      "op": "<=",
+      "value": 900.0
+    },
+    "interrupt_rate": {
+      "op": "<=",
+      "value": 0.01
+    },
+    "bargein_false_yield_rate": {
+      "op": "<=",
+      "value": 0.01
+    }
+  },
+  "net_profile": {
+    "active": false,
+    "delay_ms": 0.0,
+    "jitter_ms": 0.0,
+    "burst_every_ms": 2000.0,
+    "burst_pause_ms": 0.0
+  },
+  "bargein_min_user_ms": 600,
+  "gates": [
+    {
+      "gate_id": "first_audio_after_speech_end_p95_ms",
+      "name": "接话延迟（用户声学说完→首音频）p95",
+      "metric": "first_audio_after_speech_end_event_ms",
+      "scenario": "sim_latency",
+      "value": 496.0,
+      "threshold": 2000.0,
+      "op": "<=",
+      "n": 4,
+      "status": "通过",
+      "note": ""
+    },
+    {
+      "gate_id": "ttft_p95_ms",
+      "name": "首 token（TTFT）p95",
+      "metric": "ttft_ms",
+      "scenario": "sim_latency",
+      "value": 122.0,
+      "threshold": 300.0,
+      "op": "<=",
+      "n": 4,
+      "status": "通过",
+      "note": ""
+    },
+    {
+      "gate_id": "bargein_response_p95_ms",
+      "name": "打断响应（hold 让出决策→停播上报）p95",
+      "metric": "hold_to_stop_ms",
+      "scenario": "sim_bargein",
+      "value": 2.9,
+      "threshold": 200.0,
+      "op": "<=",
+      "n": 2,
+      "status": "通过",
+      "note": ""
+    },
+    {
+      "gate_id": "yield_decision_latency_p95_ms",
+      "name": "让出判定延迟（用户开口检测→hold 决策，含 600ms 护栏）p95",
+      "metric": "hold_after_speech_start_detect_ms",
+      "scenario": "sim_bargein",
+      "value": 453.8,
+      "threshold": 900.0,
+      "op": "<=",
+      "n": 2,
+      "status": "通过",
+      "note": ""
+    },
+    {
+      "gate_id": "interrupt_rate",
+      "name": "抢话率（金标 hold 而输出 speak）",
+      "metric": "gold hold → speak",
+      "scenario": "sim_bargein",
+      "value": 0.0,
+      "threshold": 0.01,
+      "op": "<=",
+      "n": 2,
+      "status": "通过",
+      "note": ""
+    },
+    {
+      "gate_id": "bargein_false_yield_rate",
+      "name": "误打断率（附和金标 speak 而输出 hold/让出）",
+      "metric": "gold speak → hold/continue_listen",
+      "scenario": "sim_backchannel",
+      "value": 0.0,
+      "threshold": 0.01,
+      "op": "<=",
+      "n": 14,
+      "status": "通过",
+      "note": ""
+    }
+  ],
+  "scenario_checks": [
+    {
+      "scenario": "sim_latency",
+      "ok": true,
+      "checks": [
+        {
+          "name": "all_runs_completed",
+          "ok": true
+        },
+        {
+          "name": "no_client_error",
+          "ok": true
+        },
+        {
+          "name": "timeline_verified",
+          "ok": true
+        },
+        {
+          "name": "session_audit_ok",
+          "ok": true
+        },
+        {
+          "name": "align_not_failed",
+          "ok": true
+        },
+        {
+          "name": "turns_started",
+          "ok": true
+        },
+        {
+          "name": "turns_completed",
+          "ok": true
+        },
+        {
+          "name": "no_cancelled_turns",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "scenario": "sim_bargein",
+      "ok": true,
+      "checks": [
+        {
+          "name": "all_runs_completed",
+          "ok": true
+        },
+        {
+          "name": "no_client_error",
+          "ok": true
+        },
+        {
+          "name": "timeline_verified",
+          "ok": true
+        },
+        {
+          "name": "session_audit_ok",
+          "ok": true
+        },
+        {
+          "name": "align_not_failed",
+          "ok": true
+        },
+        {
+          "name": "aec_passed",
+          "ok": true
+        },
+        {
+          "name": "bargein_recorded",
+          "ok": true
+        },
+        {
+          "name": "yield_decision_present",
+          "ok": true
+        },
+        {
+          "name": "llm_cancelled",
+          "ok": true
+        },
+        {
+          "name": "turn_cancelled",
+          "ok": true
+        },
+        {
+          "name": "no_duplicate_turn_start",
+          "ok": true
+        },
+        {
+          "name": "playback_stopped_reported",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "scenario": "sim_backchannel",
+      "ok": true,
+      "checks": [
+        {
+          "name": "all_runs_completed",
+          "ok": true
+        },
+        {
+          "name": "no_client_error",
+          "ok": true
+        },
+        {
+          "name": "timeline_verified",
+          "ok": true
+        },
+        {
+          "name": "session_audit_ok",
+          "ok": true
+        },
+        {
+          "name": "align_not_failed",
+          "ok": true
+        },
+        {
+          "name": "aec_passed",
+          "ok": true
+        },
+        {
+          "name": "no_bargein",
+          "ok": true
+        },
+        {
+          "name": "agent_completed",
+          "ok": true
+        },
+        {
+          "name": "no_cancelled_turns",
+          "ok": true
+        },
+        {
+          "name": "gold_points_present",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "all_pass": true,
+  "sessions": [
+    {
+      "scenario": "sim_latency",
+      "session_id": "sim-sim_latency-20270102-175822-r0",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_latency-20270102-175822-r0",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_latency-20270102-175822-r0/timeline.jsonl",
+      "error": null,
+      "result": {
+        "turns": [
+          {
+            "round": 1,
+            "turn_id": "sim-sim_latency-20270102-175822-r0#t1",
+            "status": "completed"
+          },
+          {
+            "round": 2,
+            "turn_id": "sim-sim_latency-20270102-175822-r0#t2",
+            "status": "completed"
+          }
+        ],
+        "log_hash": "c59945c51fdb77dc12798ecc819f1b0e026588acef2e71211e176250dba67104",
+        "received_types": [
+          "hello",
+          "session_ready",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "tts_text",
+          "llm_done",
+          "agent_turn_end",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "tts_text",
+          "llm_done",
+          "agent_turn_end",
+          "session_end"
+        ]
+      },
+      "valid": true,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "c59945c51fdb77dc12798ecc819f1b0e026588acef2e71211e176250dba67104",
+      "n_records": 115,
+      "counts": {
+        "session_start": 1,
+        "frame": 50,
+        "decision": 23,
+        "vad": 4,
+        "asr_partial": 4,
+        "state_update": 7,
+        "asr_committed": 2,
+        "agent_turn_start": 2,
+        "llm_token": 8,
+        "client_event": 2,
+        "tts_text": 2,
+        "playback_event": 4,
+        "llm_done": 2,
+        "agent_turn_end": 2,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "通过"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "通过"
+        },
+        {
+          "name": "playback_order",
+          "status": "通过"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "n_turns": 2,
+      "turn_status": {
+        "completed": 2
+      },
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 2,
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          268.0,
+          267.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0,
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          305.0,
+          338.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          37.0,
+          71.0
+        ],
+        "ttft_ms": [
+          122.0,
+          122.0
+        ],
+        "ttft_ms_first_turn_ms": [
+          122.0
+        ],
+        "first_tts_text_ms": [
+          154.0,
+          154.0
+        ],
+        "playback_started_ms": [
+          160.0,
+          158.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          465.0,
+          496.0
+        ],
+        "speech_end_detect_to_first_audio_ms": [
+          197.0,
+          229.0
+        ],
+        "turn_duration_ms": [
+          164.0,
+          165.0
+        ],
+        "ttft_ms_after_first_turn_ms": [
+          122.0
+        ],
+        "first_tts_text_ms_after_first_turn_ms": [
+          154.0
+        ],
+        "first_audio_after_speech_end_event_ms_after_first_turn_ms": [
+          496.0
+        ],
+        "ptt_release_to_first_audio_ms": [
+          1143.0
+        ],
+        "turn_duration_ms_after_first_turn_ms": [
+          165.0
+        ]
+      },
+      "gold": {
+        "scenario": "sim_latency",
+        "n_points": 0,
+        "n_wrong": 0,
+        "rate": null
+      },
+      "n_yield_decisions": 0,
+      "hold_to_stop_ms": [],
+      "hold_after_speech_start_detect_ms": [],
+      "n_llm_cancel": 0,
+      "n_agent_turn_start": 2,
+      "n_state_interrupted": 0
+    },
+    {
+      "scenario": "sim_latency",
+      "session_id": "sim-sim_latency-20270102-175822-r1",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_latency-20270102-175822-r1",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_latency-20270102-175822-r1/timeline.jsonl",
+      "error": null,
+      "result": {
+        "turns": [
+          {
+            "round": 1,
+            "turn_id": "sim-sim_latency-20270102-175822-r1#t1",
+            "status": "completed"
+          },
+          {
+            "round": 2,
+            "turn_id": "sim-sim_latency-20270102-175822-r1#t2",
+            "status": "completed"
+          }
+        ],
+        "log_hash": "e52a6f601cc779aedfca0b0f883faf2a00a470bf6e008ecf713c09c36d67095d",
+        "received_types": [
+          "hello",
+          "session_ready",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "tts_text",
+          "llm_done",
+          "agent_turn_end",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "tts_text",
+          "llm_done",
+          "agent_turn_end",
+          "session_end"
+        ]
+      },
+      "valid": true,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "e52a6f601cc779aedfca0b0f883faf2a00a470bf6e008ecf713c09c36d67095d",
+      "n_records": 115,
+      "counts": {
+        "session_start": 1,
+        "frame": 50,
+        "decision": 23,
+        "vad": 4,
+        "asr_partial": 4,
+        "state_update": 7,
+        "asr_committed": 2,
+        "agent_turn_start": 2,
+        "llm_token": 8,
+        "client_event": 2,
+        "tts_text": 2,
+        "playback_event": 4,
+        "llm_done": 2,
+        "agent_turn_end": 2,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "通过"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "通过"
+        },
+        {
+          "name": "playback_order",
+          "status": "通过"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "n_turns": 2,
+      "turn_status": {
+        "completed": 2
+      },
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 2,
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          265.0,
+          261.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0,
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          304.0,
+          338.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          39.0,
+          77.0
+        ],
+        "ttft_ms": [
+          121.0,
+          122.0
+        ],
+        "ttft_ms_first_turn_ms": [
+          121.0
+        ],
+        "first_tts_text_ms": [
+          153.0,
+          154.0
+        ],
+        "playback_started_ms": [
+          158.0,
+          158.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          462.0,
+          496.0
+        ],
+        "speech_end_detect_to_first_audio_ms": [
+          197.0,
+          235.0
+        ],
+        "turn_duration_ms": [
+          164.0,
+          164.0
+        ],
+        "ttft_ms_after_first_turn_ms": [
+          122.0
+        ],
+        "first_tts_text_ms_after_first_turn_ms": [
+          154.0
+        ],
+        "first_audio_after_speech_end_event_ms_after_first_turn_ms": [
+          496.0
+        ],
+        "ptt_release_to_first_audio_ms": [
+          1144.0
+        ],
+        "turn_duration_ms_after_first_turn_ms": [
+          164.0
+        ]
+      },
+      "gold": {
+        "scenario": "sim_latency",
+        "n_points": 0,
+        "n_wrong": 0,
+        "rate": null
+      },
+      "n_yield_decisions": 0,
+      "hold_to_stop_ms": [],
+      "hold_after_speech_start_detect_ms": [],
+      "n_llm_cancel": 0,
+      "n_agent_turn_start": 2,
+      "n_state_interrupted": 0
+    },
+    {
+      "scenario": "sim_bargein",
+      "session_id": "sim-sim_bargein-20270102-175822-r0",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_bargein-20270102-175822-r0",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_bargein-20270102-175822-r0/timeline.jsonl",
+      "error": null,
+      "result": {
+        "aec": {
+          "ok": true,
+          "passed": true,
+          "bargein_allowed": true,
+          "corr_max": 0.0,
+          "lag_ms": 0.0,
+          "echo_ratio": 0.0
+        },
+        "committed_text": "你好，请介绍一下你自己。",
+        "turn_id": "sim-sim_bargein-20270102-175822-r0#t1",
+        "bargein": "bargein",
+        "playback_stopped": true,
+        "cancelled_end": "cancelled",
+        "n_turn_starts": 1,
+        "log_hash": "cfd6fe0a7b83d23bb92ec3a6d2c8a05d533c7f2959f20b66587823b65eaa0410",
+        "received_types": [
+          "hello",
+          "session_ready",
+          "aec_probe",
+          "aec_result",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "tts_text",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "vad",
+          "asr_partial",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "asr_partial",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "bargein",
+          "tts_cancel",
+          "agent_turn_end",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "session_end"
+        ]
+      },
+      "valid": true,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "cfd6fe0a7b83d23bb92ec3a6d2c8a05d533c7f2959f20b66587823b65eaa0410",
+      "n_records": 166,
+      "counts": {
+        "session_start": 1,
+        "aec_probe_start": 1,
+        "frame": 83,
+        "aec_result": 1,
+        "decision": 27,
+        "vad": 3,
+        "asr_partial": 5,
+        "state_update": 4,
+        "asr_committed": 1,
+        "agent_turn_start": 1,
+        "llm_token": 30,
+        "tts_text": 1,
+        "playback_event": 2,
+        "bargein": 1,
+        "tts_cancel": 1,
+        "llm_cancel": 1,
+        "agent_turn_end": 1,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "通过"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "通过"
+        },
+        {
+          "name": "playback_order",
+          "status": "通过"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "n_turns": 1,
+      "turn_status": {
+        "cancelled": 1
+      },
+      "n_bargein": 1,
+      "n_guard_yields": 1,
+      "n_user_speech_starts": 2,
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          251.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          293.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          42.0
+        ],
+        "ttft_ms": [
+          122.0
+        ],
+        "ttft_ms_first_turn_ms": [
+          122.0
+        ],
+        "first_tts_text_ms": [
+          734.0
+        ],
+        "playback_started_ms": [
+          735.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          1028.0
+        ],
+        "speech_end_detect_to_first_audio_ms": [
+          777.0
+        ],
+        "turn_duration_ms": [
+          1317.0
+        ],
+        "bargein_after_speech_start_event_ms": [
+          1250.0
+        ],
+        "bargein_after_speech_start_detect_ms": [
+          454.0
+        ],
+        "playback_stop_after_speech_start_detect_ms": [
+          455.0
+        ]
+      },
+      "gold": {
+        "scenario": "sim_bargein",
+        "n_points": 1,
+        "n_wrong": 0,
+        "rate": 0.0
+      },
+      "n_yield_decisions": 1,
+      "hold_to_stop_ms": [
+        1.0
+      ],
+      "hold_after_speech_start_detect_ms": [
+        454.0
+      ],
+      "n_llm_cancel": 1,
+      "n_agent_turn_start": 1,
+      "n_state_interrupted": 0
+    },
+    {
+      "scenario": "sim_bargein",
+      "session_id": "sim-sim_bargein-20270102-175822-r1",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_bargein-20270102-175822-r1",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_bargein-20270102-175822-r1/timeline.jsonl",
+      "error": null,
+      "result": {
+        "aec": {
+          "ok": true,
+          "passed": true,
+          "bargein_allowed": true,
+          "corr_max": 0.0,
+          "lag_ms": 0.0,
+          "echo_ratio": 0.0
+        },
+        "committed_text": "你好，请介绍一下你自己。",
+        "turn_id": "sim-sim_bargein-20270102-175822-r1#t1",
+        "bargein": "bargein",
+        "playback_stopped": true,
+        "cancelled_end": "cancelled",
+        "n_turn_starts": 1,
+        "log_hash": "4c5676ce66cf7468b13212affc4c2305dacffda6d8044bbb1b4881f88583d62b",
+        "received_types": [
+          "hello",
+          "session_ready",
+          "aec_probe",
+          "aec_result",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "tts_text",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "vad",
+          "asr_partial",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "asr_partial",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "bargein",
+          "tts_cancel",
+          "agent_turn_end",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "session_end"
+        ]
+      },
+      "valid": true,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "4c5676ce66cf7468b13212affc4c2305dacffda6d8044bbb1b4881f88583d62b",
+      "n_records": 166,
+      "counts": {
+        "session_start": 1,
+        "aec_probe_start": 1,
+        "frame": 83,
+        "aec_result": 1,
+        "decision": 27,
+        "vad": 3,
+        "asr_partial": 5,
+        "state_update": 4,
+        "asr_committed": 1,
+        "agent_turn_start": 1,
+        "llm_token": 30,
+        "tts_text": 1,
+        "playback_event": 2,
+        "bargein": 1,
+        "tts_cancel": 1,
+        "llm_cancel": 1,
+        "agent_turn_end": 1,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "通过"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "通过"
+        },
+        {
+          "name": "playback_order",
+          "status": "通过"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "n_turns": 1,
+      "turn_status": {
+        "cancelled": 1
+      },
+      "n_bargein": 1,
+      "n_guard_yields": 1,
+      "n_user_speech_starts": 2,
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          250.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          294.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          44.0
+        ],
+        "ttft_ms": [
+          121.0
+        ],
+        "ttft_ms_first_turn_ms": [
+          121.0
+        ],
+        "first_tts_text_ms": [
+          733.0
+        ],
+        "playback_started_ms": [
+          734.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          1028.0
+        ],
+        "speech_end_detect_to_first_audio_ms": [
+          778.0
+        ],
+        "turn_duration_ms": [
+          1314.0
+        ],
+        "bargein_after_speech_start_event_ms": [
+          1248.0
+        ],
+        "bargein_after_speech_start_detect_ms": [
+          450.0
+        ],
+        "playback_stop_after_speech_start_detect_ms": [
+          453.0
+        ]
+      },
+      "gold": {
+        "scenario": "sim_bargein",
+        "n_points": 1,
+        "n_wrong": 0,
+        "rate": 0.0
+      },
+      "n_yield_decisions": 1,
+      "hold_to_stop_ms": [
+        3.0
+      ],
+      "hold_after_speech_start_detect_ms": [
+        450.0
+      ],
+      "n_llm_cancel": 1,
+      "n_agent_turn_start": 1,
+      "n_state_interrupted": 0
+    },
+    {
+      "scenario": "sim_backchannel",
+      "session_id": "sim-sim_backchannel-20270102-175822-r0",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_backchannel-20270102-175822-r0",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_backchannel-20270102-175822-r0/timeline.jsonl",
+      "error": null,
+      "result": {
+        "aec": {
+          "ok": true,
+          "passed": true,
+          "bargein_allowed": true,
+          "corr_max": 0.0,
+          "lag_ms": 0.0,
+          "echo_ratio": 0.0
+        },
+        "committed_text": "你好，请介绍一下你自己。",
+        "turn_id": "sim-sim_backchannel-20270102-175822-r0#t1",
+        "agent_completed": true,
+        "n_bargein_msgs": 0,
+        "log_hash": "d80629d6054d58a51e871760ec54d58f8e78ca369ddd59a7325fb1f3e800d194",
+        "received_types": [
+          "hello",
+          "session_ready",
+          "aec_probe",
+          "aec_result",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "tts_text",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "vad",
+          "asr_partial",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "asr_partial",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "vad",
+          "asr_committed",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "tts_text",
+          "llm_done",
+          "agent_turn_end",
+          "decision",
+          "decision",
+          "session_end"
+        ]
+      },
+      "valid": true,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "d80629d6054d58a51e871760ec54d58f8e78ca369ddd59a7325fb1f3e800d194",
+      "n_records": 202,
+      "counts": {
+        "session_start": 1,
+        "aec_probe_start": 1,
+        "frame": 91,
+        "aec_result": 1,
+        "decision": 38,
+        "vad": 4,
+        "asr_partial": 4,
+        "state_update": 5,
+        "asr_committed": 2,
+        "agent_turn_start": 1,
+        "llm_token": 44,
+        "tts_text": 2,
+        "playback_event": 4,
+        "llm_done": 1,
+        "agent_turn_end": 1,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "通过"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "通过"
+        },
+        {
+          "name": "playback_order",
+          "status": "通过"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "n_turns": 1,
+      "turn_status": {
+        "completed": 1
+      },
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 2,
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          252.0,
+          1198.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          294.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          42.0
+        ],
+        "ttft_ms": [
+          122.0
+        ],
+        "ttft_ms_first_turn_ms": [
+          122.0
+        ],
+        "first_tts_text_ms": [
+          1036.0
+        ],
+        "playback_started_ms": [
+          1042.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          1336.0
+        ],
+        "speech_end_detect_to_first_audio_ms": [
+          1084.0
+        ],
+        "turn_duration_ms": [
+          2808.0
+        ]
+      },
+      "gold": {
+        "scenario": "sim_backchannel",
+        "n_points": 7,
+        "n_wrong": 0,
+        "rate": 0.0
+      },
+      "n_yield_decisions": 0,
+      "hold_to_stop_ms": [],
+      "hold_after_speech_start_detect_ms": [],
+      "n_llm_cancel": 0,
+      "n_agent_turn_start": 1,
+      "n_state_interrupted": 0
+    },
+    {
+      "scenario": "sim_backchannel",
+      "session_id": "sim-sim_backchannel-20270102-175822-r1",
+      "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_backchannel-20270102-175822-r1",
+      "timeline": "/home/frankli/dsh-workspace/.cache/p7/sessions/sim-sim_backchannel-20270102-175822-r1/timeline.jsonl",
+      "error": null,
+      "result": {
+        "aec": {
+          "ok": true,
+          "passed": true,
+          "bargein_allowed": true,
+          "corr_max": 0.0,
+          "lag_ms": 0.0,
+          "echo_ratio": 0.0
+        },
+        "committed_text": "你好，请介绍一下你自己。",
+        "turn_id": "sim-sim_backchannel-20270102-175822-r1#t1",
+        "agent_completed": true,
+        "n_bargein_msgs": 0,
+        "log_hash": "70c37e9d8133fcad6cd9f10a3d1eb514fc074c102a209acffed0690a092824ae",
+        "received_types": [
+          "hello",
+          "session_ready",
+          "aec_probe",
+          "aec_result",
+          "decision",
+          "vad",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "asr_partial",
+          "decision",
+          "decision",
+          "decision",
+          "decision",
+          "vad",
+          "asr_committed",
+          "decision",
+          "agent_turn_start",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "tts_text",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "vad",
+          "asr_partial",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "asr_partial",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "vad",
+          "asr_committed",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "decision",
+          "llm_token",
+          "tts_text",
+          "llm_done",
+          "agent_turn_end",
+          "decision",
+          "decision",
+          "session_end"
+        ]
+      },
+      "valid": true,
+      "timeline_verified": true,
+      "timeline_verify_message": "ok",
+      "log_hash": "70c37e9d8133fcad6cd9f10a3d1eb514fc074c102a209acffed0690a092824ae",
+      "n_records": 202,
+      "counts": {
+        "session_start": 1,
+        "aec_probe_start": 1,
+        "frame": 91,
+        "aec_result": 1,
+        "decision": 38,
+        "vad": 4,
+        "asr_partial": 4,
+        "state_update": 5,
+        "asr_committed": 2,
+        "agent_turn_start": 1,
+        "llm_token": 44,
+        "tts_text": 2,
+        "playback_event": 4,
+        "llm_done": 1,
+        "agent_turn_end": 1,
+        "session_close": 1,
+        "session_end": 1
+      },
+      "audit_ok": true,
+      "audit_errors": [],
+      "align_status": "通过（含不适用项）",
+      "align_checks": [
+        {
+          "name": "timeline_integrity",
+          "status": "通过"
+        },
+        {
+          "name": "vad_asr_end",
+          "status": "通过"
+        },
+        {
+          "name": "decision_audio_lag",
+          "status": "通过"
+        },
+        {
+          "name": "playback_order",
+          "status": "通过"
+        },
+        {
+          "name": "playback_position",
+          "status": "不适用"
+        }
+      ],
+      "n_turns": 1,
+      "turn_status": {
+        "completed": 1
+      },
+      "n_bargein": 0,
+      "n_guard_yields": 0,
+      "n_user_speech_starts": 2,
+      "metrics": {
+        "asr_commit_after_speech_end_detect_ms": [
+          0.0,
+          0.0
+        ],
+        "asr_commit_after_speech_end_event_ms": [
+          252.0,
+          1202.0
+        ],
+        "decision_to_turn_start_ms": [
+          0.0
+        ],
+        "speech_end_to_speak_decision_event_ms": [
+          295.0
+        ],
+        "speech_end_to_speak_decision_detect_ms": [
+          43.0
+        ],
+        "ttft_ms": [
+          121.0
+        ],
+        "ttft_ms_first_turn_ms": [
+          121.0
+        ],
+        "first_tts_text_ms": [
+          1035.0
+        ],
+        "playback_started_ms": [
+          1041.0
+        ],
+        "first_audio_after_speech_end_event_ms": [
+          1336.0
+        ],
+        "speech_end_detect_to_first_audio_ms": [
+          1084.0
+        ],
+        "turn_duration_ms": [
+          2805.0
+        ]
+      },
+      "gold": {
+        "scenario": "sim_backchannel",
+        "n_points": 7,
+        "n_wrong": 0,
+        "rate": 0.0
+      },
+      "n_yield_decisions": 0,
+      "hold_to_stop_ms": [],
+      "hold_after_speech_start_detect_ms": [],
+      "n_llm_cancel": 0,
+      "n_agent_turn_start": 1,
+      "n_state_interrupted": 0
+    }
+  ],
+  "aggregate": {
+    "n_sessions": 6,
+    "metrics": {
+      "asr_commit_after_speech_end_detect_ms": {
+        "n": 10,
+        "p50": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "description": "VAD speech_end 检测 → ASR committed 投递（含 ASR 转写/排队）"
+      },
+      "asr_commit_after_speech_end_event_ms": {
+        "n": 10,
+        "p50": 263.0,
+        "p95": 1200.2,
+        "min": 250.0,
+        "max": 1202.0,
+        "mean": 446.6,
+        "description": "真实声学说完（event_t_ms）→ ASR committed 投递"
+      },
+      "speech_end_to_speak_decision_event_ms": {
+        "n": 8,
+        "p50": 299.5,
+        "p95": 338.0,
+        "min": 293.0,
+        "max": 338.0,
+        "mean": 307.6,
+        "description": "真实声学说完（event_t_ms）→ speak 决策"
+      },
+      "speech_end_to_speak_decision_detect_ms": {
+        "n": 8,
+        "p50": 42.5,
+        "p95": 74.9,
+        "min": 37.0,
+        "max": 77.0,
+        "mean": 49.4,
+        "description": "VAD speech_end 检测 → speak 决策"
+      },
+      "decision_to_turn_start_ms": {
+        "n": 8,
+        "p50": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "description": "speak 决策 → agent_turn_start"
+      },
+      "ttft_ms": {
+        "n": 8,
+        "p50": 122.0,
+        "p95": 122.0,
+        "min": 121.0,
+        "max": 122.0,
+        "mean": 121.6,
+        "description": "agent_turn_start → 首 llm_token"
+      },
+      "ttft_ms_first_turn_ms": {
+        "n": 6,
+        "p50": 121.5,
+        "p95": 122.0,
+        "min": 121.0,
+        "max": 122.0,
+        "mean": 121.5,
+        "description": "同会话第 1 轮 TTFT（旧版 4B 含模型加载；启动预加载+warmup 后应接近热态）"
+      },
+      "ttft_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 122.0,
+        "p95": 122.0,
+        "min": 122.0,
+        "max": 122.0,
+        "mean": 122.0,
+        "description": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）"
+      },
+      "first_tts_text_ms": {
+        "n": 8,
+        "p50": 443.5,
+        "p95": 1035.7,
+        "min": 153.0,
+        "max": 1036.0,
+        "mean": 519.1,
+        "description": "agent_turn_start → 首 tts_text"
+      },
+      "first_tts_text_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 154.0,
+        "p95": 154.0,
+        "min": 154.0,
+        "max": 154.0,
+        "mean": 154.0,
+        "description": "同会话第 2 轮起首 tts_text（热态）"
+      },
+      "playback_started_ms": {
+        "n": 8,
+        "p50": 447.0,
+        "p95": 1041.7,
+        "min": 158.0,
+        "max": 1042.0,
+        "mean": 523.2,
+        "description": "agent_turn_start → 首 playback_event started（服务端观测）"
+      },
+      "speech_end_detect_to_first_audio_ms": {
+        "n": 8,
+        "p50": 506.0,
+        "p95": 1084.0,
+        "min": 197.0,
+        "max": 1084.0,
+        "mean": 572.6,
+        "description": "VAD speech_end 检测（墙钟 detect_t；duplex 已含约 300ms 尾静默）→ 首 playback started（墙钟口径，不受音频采样时钟漂移影响）"
+      },
+      "ptt_release_to_first_audio_ms": {
+        "n": 2,
+        "p50": 1143.5,
+        "p95": 1144.0,
+        "min": 1143.0,
+        "max": 1144.0,
+        "mean": 1143.5,
+        "description": "PTT 用户释放（client_event audio_end，墙钟）→ 首 playback started（仅 ptt 会话）"
+      },
+      "first_audio_after_speech_end_event_ms": {
+        "n": 8,
+        "p50": 762.0,
+        "p95": 1336.0,
+        "min": 462.0,
+        "max": 1336.0,
+        "mean": 830.9,
+        "description": "真实声学说完（event_t_ms 音频采样时钟）→ 首 playback started（服务端观测；跨时钟相减，双工漂移下会失真，勿作墙钟结论）"
+      },
+      "first_audio_after_speech_end_event_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 496.0,
+        "p95": 496.0,
+        "min": 496.0,
+        "max": 496.0,
+        "mean": 496.0,
+        "description": "同会话第 2 轮起 真实声学说完 → 首 playback started（热态）"
+      },
+      "turn_duration_ms": {
+        "n": 8,
+        "p50": 739.5,
+        "p95": 2806.9,
+        "min": 164.0,
+        "max": 2808.0,
+        "mean": 1112.6,
+        "description": "agent_turn_start → agent_turn_end"
+      },
+      "turn_duration_ms_after_first_turn_ms": {
+        "n": 2,
+        "p50": 164.5,
+        "p95": 165.0,
+        "min": 164.0,
+        "max": 165.0,
+        "mean": 164.5,
+        "description": "同会话第 2 轮起回合时长（热态）"
+      },
+      "bargein_after_speech_start_event_ms": {
+        "n": 2,
+        "p50": 1249.0,
+        "p95": 1249.9,
+        "min": 1248.0,
+        "max": 1250.0,
+        "mean": 1249.0,
+        "description": "用户开口（声学 event_t_ms）→ bargein 记录"
+      },
+      "bargein_after_speech_start_detect_ms": {
+        "n": 2,
+        "p50": 452.0,
+        "p95": 453.8,
+        "min": 450.0,
+        "max": 454.0,
+        "mean": 452.0,
+        "description": "用户开口（VAD 检测）→ bargein 记录"
+      },
+      "playback_stop_after_speech_start_detect_ms": {
+        "n": 2,
+        "p50": 454.0,
+        "p95": 454.9,
+        "min": 453.0,
+        "max": 455.0,
+        "mean": 454.0,
+        "description": "用户开口（VAD 检测）→ playback stopped（客户端上报，服务端接收时间）"
+      }
+    },
+    "totals": {
+      "turns": 8,
+      "bargein": 2,
+      "guard_yields": 2,
+      "user_speech_starts": 12
+    }
+  },
+  "server_health": {
+    "sim_latency": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "mode": "ptt",
+      "policy": "rule",
+      "llm": "stub",
+      "llm_model": "",
+      "llm_device": "auto",
+      "llm_dtype": "auto",
+      "llm_adapter": "",
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup": true,
+      "llm_warmup_ms": null,
+      "asr": "stub",
+      "asr_model": "base",
+      "vad": "stub",
+      "tts": "browser",
+      "tts_model": "/home/frankli/dsh-workspace/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx",
+      "aec_ok": false,
+      "aec_check": false,
+      "active_sessions": 0,
+      "max_active_sessions": 0,
+      "sessions_started": 0,
+      "sessions_closed": 0,
+      "sessions_rejected": 0,
+      "web_dir": "/home/frankli/dsh-workspace/web/p7",
+      "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/server-sim-sim_latency-20270102-175822.log"
+    },
+    "sim_bargein": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "mode": "duplex",
+      "policy": "rule",
+      "llm": "stub",
+      "llm_model": "",
+      "llm_device": "auto",
+      "llm_dtype": "auto",
+      "llm_adapter": "",
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup": true,
+      "llm_warmup_ms": null,
+      "asr": "stub",
+      "asr_model": "base",
+      "vad": "stub",
+      "tts": "browser",
+      "tts_model": "/home/frankli/dsh-workspace/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx",
+      "aec_ok": false,
+      "aec_check": true,
+      "active_sessions": 0,
+      "max_active_sessions": 0,
+      "sessions_started": 0,
+      "sessions_closed": 0,
+      "sessions_rejected": 0,
+      "web_dir": "/home/frankli/dsh-workspace/web/p7",
+      "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/server-sim-sim_bargein-20270102-175822.log"
+    },
+    "sim_backchannel": {
+      "ok": true,
+      "service": "full-duplex-p7",
+      "mode": "duplex",
+      "policy": "rule",
+      "llm": "stub",
+      "llm_model": "",
+      "llm_device": "auto",
+      "llm_dtype": "auto",
+      "llm_adapter": "",
+      "llm_preloaded": false,
+      "llm_load_ms": null,
+      "llm_warmup": true,
+      "llm_warmup_ms": null,
+      "asr": "stub",
+      "asr_model": "base",
+      "vad": "stub",
+      "tts": "browser",
+      "tts_model": "/home/frankli/dsh-workspace/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx",
+      "aec_ok": false,
+      "aec_check": true,
+      "active_sessions": 0,
+      "max_active_sessions": 0,
+      "sessions_started": 0,
+      "sessions_closed": 0,
+      "sessions_rejected": 0,
+      "web_dir": "/home/frankli/dsh-workspace/web/p7",
+      "server_log": "/home/frankli/dsh-workspace/.cache/p7/sessions/server-sim-sim_backchannel-20270102-175822.log"
+    }
+  },
+  "limitations": [
+    "本报告是 stub VAD/ASR/LLM + 浏览器 TTS 协议的**自动模拟**结果，不是真实设备（麦克风/扬声器/AEC/手机）门禁，也不是 4090 真实 4B 的门禁数字。",
+    "模拟客户端收到 tts_text 即上报 playback started，收到 bargein/tts_cancel 即上报 playback stopped（瞬时停播）；真实设备停播延迟仍待 P7.1 人工验收。",
+    "在线决策不写 gold_action；抢话率/误打断率按 docs/P8.md §4.2 的脚本语义金标评估，仅用于验证门禁口径与状态机行为。",
+    "样本量（会话数/决策点数）见各表；n 小时只作方向性/管线验证，不做统计显著性结论。",
+    "P7.1 人工/设备验收与 P7.2 真实设备正式门禁仍阻塞；不得用本报告替代。"
+  ],
+  "elapsed_s": 20.4
+}

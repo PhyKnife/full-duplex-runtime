@@ -118,6 +118,38 @@ def server_args(scenario: str, port: int, session_dir: Path, args: argparse.Name
     return cmd
 
 
+def _net_active(args: argparse.Namespace) -> bool:
+    return any(
+        float(getattr(args, name, 0) or 0) > 0
+        for name in ("net_delay_ms", "net_jitter_ms", "net_burst_pause_ms")
+    )
+
+
+def _net_profile(args: argparse.Namespace) -> dict[str, Any]:
+    active = _net_active(args)
+    return {
+        "active": active,
+        "delay_ms": float(getattr(args, "net_delay_ms", 0.0) or 0.0),
+        "jitter_ms": float(getattr(args, "net_jitter_ms", 0.0) or 0.0),
+        "burst_every_ms": float(getattr(args, "net_burst_every_ms", 0.0) or 0.0),
+        "burst_pause_ms": float(getattr(args, "net_burst_pause_ms", 0.0) or 0.0),
+    }
+
+
+def _wait_port(port: int, proc: subprocess.Popen, timeout: float = 10.0) -> None:
+    import socket as _socket
+    deadline = time.monotonic() + float(timeout)
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError("抖动代理提前退出 code=%s" % proc.returncode)
+        try:
+            with _socket.create_connection(("127.0.0.1", int(port)), timeout=0.2):
+                return
+        except OSError:
+            time.sleep(0.05)
+    raise TimeoutError("抖动代理端口未就绪: %s" % port)
+
+
 async def _aec_check_quiet(client: WsClient) -> dict[str, Any]:
     """duplex 前置：静音麦克风做 AEC 回环检查（应通过并启用打断判定）。"""
     await client.send_json({"type": "aec_check_start"})
@@ -339,13 +371,38 @@ def run_scenario(scenario: str, args: argparse.Namespace, ts: str, expected_ids:
         server_args(scenario, port, root, args), cwd=str(ROOT), env=env,
         stdout=log_fh, stderr=subprocess.STDOUT, start_new_session=True,
     )
+    proxy_proc: subprocess.Popen | None = None
+    proxy_log_fh: Any = None
     health: dict[str, Any] = {}
     try:
         health = wait_health(port, proc, timeout=args.timeout)
+        connect_port = port
+        if _net_active(args):
+            proxy_port = free_port()
+            proxy_log_path = base_dir / ("proxy-sim-%s-%s.log" % (scenario, ts))
+            proxy_log_fh = open(proxy_log_path, "w", encoding="utf-8")
+            proxy_proc = subprocess.Popen(
+                [
+                    sys.executable, str(ROOT / "tools" / "p8_jitter_proxy.py"),
+                    "--listen-port", str(proxy_port), "--upstream-port", str(port),
+                    "--delay-ms", str(float(getattr(args, "net_delay_ms", 0.0) or 0.0)),
+                    "--jitter-ms", str(float(getattr(args, "net_jitter_ms", 0.0) or 0.0)),
+                    "--burst-every-ms", str(float(getattr(args, "net_burst_every_ms", 2000.0) or 2000.0)),
+                    "--burst-pause-ms", str(float(getattr(args, "net_burst_pause_ms", 0.0) or 0.0)),
+                ],
+                cwd=str(ROOT), env=env, stdout=proxy_log_fh, stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            _wait_port(proxy_port, proxy_proc, timeout=min(10.0, float(args.timeout)))
+            connect_port = proxy_port
+            health["net_proxy"] = {
+                "listen_port": proxy_port, "upstream_port": port,
+                "log": str(proxy_log_path), **_net_profile(args),
+            }
         for run_index, session_id in enumerate(expected_ids):
             args.run_index = run_index
             try:
-                res = asyncio.run(asyncio.wait_for(run_client(scenario, port, session_id, args), timeout=args.timeout))
+                res = asyncio.run(asyncio.wait_for(run_client(scenario, connect_port, session_id, args), timeout=args.timeout))
                 results[session_id] = res
             except Exception as exc:
                 errors[session_id] = repr(exc)
@@ -354,16 +411,24 @@ def run_scenario(scenario: str, args: argparse.Namespace, ts: str, expected_ids:
             errors.setdefault(session_id, "server: " + repr(exc))
         health = {"error": repr(exc)}
     finally:
-        try:
-            if proc.poll() is None:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait(timeout=5)
-        except Exception:
-            pass
+        for p_, label in ((proxy_proc, "proxy"), (proc, "server")):
+            if p_ is None:
+                continue
+            try:
+                if p_.poll() is None:
+                    p_.terminate()
+                    try:
+                        p_.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        p_.kill()
+                        p_.wait(timeout=5)
+            except Exception:
+                pass
+        if proxy_log_fh is not None:
+            try:
+                proxy_log_fh.close()
+            except Exception:
+                pass
         log_fh.close()
     health["server_log"] = str(log_path)
     return health
@@ -669,6 +734,12 @@ def render_report(metrics: dict[str, Any]) -> str:
                      metrics.get("created_at"), scope, " / ".join(SCENARIOS), int(metrics.get("runs", 0)),
                      int(metrics.get("turns_per_session", 0))))
     lines.append("> **总体：%s**" % ("通过" if metrics.get("all_pass") else "未通过"))
+    net = metrics.get("net_profile") or {}
+    if net.get("active"):
+        lines.append("> **网络注入（本地模拟，非真实网络）**：单向 delay=%sms + jitter=0..%sms + 每 %sms 停顿 %sms（WebSocket/TCP 不丢消息）；"
+                     "门禁阈值不变，注入下未通过用于量化余量，不能作为正式门禁结论。" % (
+                         net.get("delay_ms"), net.get("jitter_ms"),
+                         net.get("burst_every_ms"), net.get("burst_pause_ms")))
     lines.append("")
     lines.append("## 限制（务必阅读）")
     lines.append("")
@@ -754,6 +825,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llm-dtype", default="bfloat16")
     ap.add_argument("--llm-adapter", default="", help="可选 LoRA adapter 路径（仅 transformers）")
     ap.add_argument("--llm-max-new-tokens", type=int, default=128)
+    ap.add_argument("--net-delay-ms", type=float, default=0.0,
+                    help="本地抖动代理单方向固定延迟（毫秒；>0 才启用网络注入）")
+    ap.add_argument("--net-jitter-ms", type=float, default=0.0, help="本地抖动代理单方向随机抖动上限（毫秒）")
+    ap.add_argument("--net-burst-every-ms", type=float, default=2000.0, help="突发停顿周期（毫秒）")
+    ap.add_argument("--net-burst-pause-ms", type=float, default=0.0, help="每个周期的突发停顿窗口（毫秒）")
     args = ap.parse_args(argv)
     if args.llm != "stub":
         if not (Path(args.llm_model) / "config.json").exists():
@@ -800,6 +876,15 @@ def main(argv: list[str] | None = None) -> int:
         ]
     else:
         limitations = list(LIMITATIONS)
+    net_profile = _net_profile(args)
+    if net_profile["active"]:
+        limitations.insert(
+            0,
+            "**本地网络注入模拟（非真实网络样本）**：经 `tools/p8_jitter_proxy.py` 注入单向延迟 %sms + 抖动 0..%sms + 每 %sms 停顿 %sms（WebSocket/TCP 不丢消息）；"
+            "门禁阈值按原口径不变，注入下未通过用于量化余量，不能当作正式门禁结论。" % (
+                net_profile["delay_ms"], net_profile["jitter_ms"],
+                net_profile["burst_every_ms"], net_profile["burst_pause_ms"]),
+        )
     metrics = {
         "suite": "p8-sim-gate-v0.1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -815,6 +900,7 @@ def main(argv: list[str] | None = None) -> int:
             "max_new_tokens": args.llm_max_new_tokens if args.llm != "stub" else None,
         },
         "thresholds": THRESHOLDS,
+        "net_profile": net_profile,
         "bargein_min_user_ms": BARGEIN_MIN_USER_MS,
         "gates": gates,
         "scenario_checks": scenario_checks,

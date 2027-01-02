@@ -105,6 +105,7 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                    # 服务端 Piper TT
 - **断线降级/心跳**：服务端断开/发送失败/空闲超时 → 取消生成、停 TTS、`transport_lost` + `session_close.reason`、`log_hash` 可复算（不记 `bargein`）；客户端 5s 心跳、15s 超时、断线停播清队列、重置为继续听、**手动重连（不自动重试）**。
 - **模拟用户门禁**：`bash scripts/run_p8_gate.sh`（CPU/stub，约 30–60s）→ 接话延迟 p95 508.4ms（≤2000）、TTFT p95 123.0ms（≤300）、打断响应（hold→停播上报）p95 6.7ms（≤200）、让出判定延迟 p95 471.7ms（≤900）、抢话率 0/3、误打断率 0/18；会话审计/时间轴/对齐通过。
 - 新增服务端参数 `--idle-timeout-s`（默认 0）与 `--stub-asr-phrases`；单测 `tests/test_p8_reconnect.py`、`tests/test_p8_gate.py`，全仓 **156 项**通过。
+- **本地网络抖动注入探测**（2027-01-02，本地模拟、非真实网络）：`bash scripts/run_p8_network_probe.sh`（`tools/p8_jitter_proxy.py` 注入延迟/抖动/突发停顿）→ `reports/p8_network_probe_report.md`；基线 2×2 全过（接话 p95 496ms、打断 2.9ms、让出 454ms），50ms 单向+0–30ms 抖动+250ms/2s 停顿全过（671/151/523ms），120ms+0–80ms+600ms/3s 仅打断响应 332ms>200ms；WS/TCP 不丢消息、模拟用户/stub，**不替代真实网络/正式门禁**。
 - **限制**：以上是 stub VAD/ASR/LLM + 模拟客户端瞬时停播的自动结果，**不是真实设备或 4090 真实 4B 的门禁数字**；真实设备 P7.1 人工验收 B–F 已通过（G 由用户决定跳过）；真实设备/真实 VAD/ASR 的真机证据见 `reports/p7_2_real_device_evidence.md`；P7.2 正式门禁仍待 4090 4B+真机组合与更多样本；WebRTC/Opus 延后（`docs/P8.md` §2）。P9 产品化门禁本地自动部分已完成（语音 MVP 退出仍阻塞）。
 
 ## P9 产品化门禁（P9.0 本地自动部分已完成；语音 MVP 退出仍阻塞）

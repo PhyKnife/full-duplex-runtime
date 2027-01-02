@@ -233,6 +233,8 @@
 | 延迟工具墙钟首音频指标（2027-01-02，本地） | `tools/p7_latency_report.py` 新增墙钟口径指标 `speech_end_detect_to_first_audio_ms`（VAD detect_t→首 playback started）与 `ptt_release_to_first_audio_ms`（PTT audio_end 释放→首音频），并补充 event_t 音频时钟≠墙钟警告；更新测试断言；`reports/p7_2_real_device_evidence_metrics.json` 重新生成（墙钟 p50 1844/p95 3074ms；PTT 释放 p50 1170/p95 3202ms；duplex 检测 p50 2268/p95 2787ms）；以后 4090+真机门禁直接出正确口径数字 |
 | P9 会话清理工具与合规自评清单（2027-01-02，本地） | 新增 `tools/p7_cleanup_sessions.py`（默认 dry-run；只处理 `.cache/p7/sessions` 直接子目录；拒绝 `..`/路径分隔符/符号链接；`--apply` 必须搭配 `--older-than-days` 或 `--session`）+ `tests/test_p7_cleanup.py` 4 项；本地现状 221 会话/46.8MB，`--older-than-days 14` dry-run 0 个（未删除任何文件）。新增 `docs/P9_COMPLIANCE_CHECKLIST.md`（公网部署/隐私合规自评：数据清单/采集同意/传输鉴权/保留清理/许可复核/8 项待人工评审问题；**待评审，不宣称通过**）；P9/P8/README 状态同步（P8 WebRTC/Opus 仍延后，前置条件改为取得真实网络抖动/丢包样本；P7.1 B–F 已通过、G 跳过）；全仓 200 项（1 skipped）通过，privacy_check 六项通过 |
 
+| P8 本地网络抖动注入探测（2027-01-02，本地模拟，非真实网络） | 新增 `tools/p8_jitter_proxy.py`（双向延迟代理：固定延迟+随机抖动+周期突发停顿，独立 reader/sender 按到达时间排程、保序、关闭前排空）+ `tools/p8_sim_user.py --net-*` + `scripts/run_p8_network_probe.sh` + `tests/test_p8_jitter_proxy.py` 4 项；报告 `reports/p8_network_probe_report.md`、`p8_baseline_2x2_report.md`、`p8_network_probe_harsh_report.md`。结果：基线 2×2 全过（接话 p95 496ms、打断响应 2.9ms、让出 454ms）；50ms 单向+0–30ms 抖动+250ms/2s 停顿全过（671/151/523ms）；120ms+0–80ms+600ms/3s 仅打断响应 332ms>200ms 未通过（其余通过）。WS/TCP 不丢消息；客户端为模拟用户/stub；**非真实网络、不替代正式门禁、不改阈值**。
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

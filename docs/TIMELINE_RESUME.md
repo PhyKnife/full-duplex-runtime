@@ -340,3 +340,9 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - **P9 本地运维/合规准备**：新增 `tools/p7_cleanup_sessions.py`（默认 dry-run，只处理 `.cache/p7/sessions` 直接子目录，拒绝遍历/符号链接，`--apply` 需显式过滤条件）+ `tests/test_p7_cleanup.py`（4 项）；本地现状 221 个会话/46.8MB（`--older-than-days 14` 匹配 0 个，未删除任何文件）。新增 `docs/P9_COMPLIANCE_CHECKLIST.md`（公网部署/隐私合规自评：数据清单/采集同意/传输与鉴权/存储保留与清理/`/metrics` 与审计/第三方许可/待人工评审问题），明确**待人工评审、不宣称通过**；P9.md 增 P9.0.6 范围与阻塞说明。
 - **P8 状态同步**：P7.1 人工验收 B–F 已通过、G 跳过；WebRTC/Opus 仍暂延后，新前置条件为取得真实网络抖动/丢包样本（真实设备 AEC 已通过）。
 - 全仓 **200 项单测（1 skipped）**通过（新增清理工具 4 项）；`audit/privacy_check.py` 六项仍通过（含信息项）。
+
+
+### 2027-01-02 追加：P8 本地网络抖动注入探测（非真实网络）
+
+- 新增 `tools/p8_jitter_proxy.py`（独立 reader/sender 按“到达时间+延迟”发送，保序；延迟/抖动/周期突发停顿；关闭前先排空）+ `p8_sim_user.py --net-*` + `scripts/run_p8_network_probe.sh` + 4 项单测。报告：`reports/p8_baseline_2x2_report.md`、`reports/p8_network_probe_report.md`、`reports/p8_network_probe_harsh_report.md`。
+- 结果：基线 2×2 全过（接话 496ms/打断 2.9ms/让出 454ms，p95）；50ms 单向+0–30ms 抖动+250ms/2s 停顿全过（671/151/523ms，6 会话 27s）；120ms+0–80ms+600ms/3s 仅打断响应 332ms>200ms 未通过；抢话/误打断均 0%。结论：LAN 量级注入下 WS PCM16 仍有余量；打断响应对 RTT 敏感，WebRTC/Opus 不消除 RTT；仍缺真实网络丢包/抖动样本，非正式门禁。文档 `docs/P8.md` §9。
