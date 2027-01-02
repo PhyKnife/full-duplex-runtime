@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# 新 GPU 镜像一键准备 + 启动 P7.2 真机门禁服务（Qwen3-4B + 真实 VAD/ASR + Piper/浏览器 TTS）。
+# 用法（在 GPU 主机仓库根目录 /root/full-duplex-runtime）：
+#   bash scripts/run_p7_2_device_gate_gpu.sh check     # 只准备/检查环境与模型，不启动服务
+#   bash scripts/run_p7_2_device_gate_gpu.sh ptt       # 阶段 A：真机 PTT（默认；可先看 docs/P7_2_DEVICE_GATE.md）
+#   bash scripts/run_p7_2_device_gate_gpu.sh duplex    # 阶段 B：真机 duplex + AEC
+#   P7_TTS=piper bash scripts/run_p7_2_device_gate_gpu.sh ptt   # 服务端 Piper PCM 播放（可选）
+#
+# 新镜像首次（还没有仓库）：
+#   git clone https://github.com/PhyKnife/full-duplex-runtime.git /root/full-duplex-runtime
+#   cd /root/full-duplex-runtime && bash scripts/run_p7_2_device_gate_gpu.sh check
+#
+# 环境变量：
+#   P7_GATE_SKIP_SETUP=1   跳过 git pull / GPU+P7 依赖 / 模型下载（已准备好的镜像用）
+#   P7_GATE_PULL=0         不 git pull
+#   P7_GATE_SKIP_GPU_ENV=1 跳过 scripts/setup_gpu_env.sh（torch 已就绪时自动跳过安装）
+#   P7_AUTO_DOWNLOAD=0     4B 模型缺失时不自动下载（默认 1 自动尝试下载）
+#   P7_TTS=browser|piper   默认 browser；piper 需 .cache 下声音模型（setup 会下载）
+#   P7_ASR_MODEL=small     默认 small（4090 推荐）；安装/校验 faster-whisper 模型
+#   P7_PORT=8000           监听 127.0.0.1:PORT（默认仅本机，不暴露公网）
+#   P7_LLM_MODEL=/path/Qwen3-4B-Instruct-2507  P7_LLM_MAX_NEW_TOKENS=96  等
+#
+# 说明：不替代正式门禁；详细真机操作/回传见 docs/P7_2_DEVICE_GATE.md。服务日志在 .cache/p7/gate/。
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+PHASE="${1:-${P7_GATE_PHASE:-ptt}}"
+case "$PHASE" in
+  ptt|duplex|check) ;;
+  *) echo "用法: bash scripts/run_p7_2_device_gate_gpu.sh [check|ptt|duplex]" >&2; exit 2 ;;
+esac
+export PYTHONPATH="$ROOT/.cache/vendor:$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+export USE_HUB_KERNELS="${USE_HUB_KERNELS:-0}"
+export HF_HOME="${HF_HOME:-$ROOT/.cache/huggingface}"
+export HF_HUB_DISABLE_XET="${HF_HUB_DISABLE_XET:-1}"
+export HF_HUB_DISABLE_TELEMETRY="${HF_HUB_DISABLE_TELEMETRY:-1}"
+export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
+
+MODEL="${P7_LLM_MODEL:-$ROOT/.cache/models/Qwen3-4B-Instruct-2507}"
+ASR_MODEL="${P7_ASR_MODEL:-small}"
+TTS="${P7_TTS:-browser}"
+PORT="${P7_PORT:-8000}"
+PIPER_MODEL="$ROOT/.cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx"
+mkdir -p "$ROOT/.cache/p7/gate"
+
+echo "================================================================"
+echo "P7.2 真机门禁（4090 + 4B + 真实 VAD/ASR）  phase=${PHASE}  tts=${TTS}  asr=${ASR_MODEL}  port=${PORT}"
+echo "文档：docs/P7_2_DEVICE_GATE.md（操作/回传/判定口径）；日志：.cache/p7/gate/"
+echo "================================================================"
+
+# ---------- 1. 新镜像准备（可跳过） ----------
+if [ "${P7_GATE_SKIP_SETUP:-0}" != "1" ]; then
+  echo "== 1/5 同步代码 / 安装 GPU+P7 依赖 / 模型 =="
+  if [ "${P7_GATE_PULL:-1}" = "1" ]; then
+    git pull --rebase --autostash origin main || {
+      echo "git pull 失败：检查网络/SSH；已有代码可设 P7_GATE_PULL=0 跳过（新镜像请先 git clone）" >&2; exit 1; }
+  fi
+  if [ "${P7_GATE_SKIP_GPU_ENV:-0}" != "1" ]; then
+    bash scripts/setup_gpu_env.sh || { echo "setup_gpu_env.sh 失败（见上方输出）" >&2; exit 1; }
+  fi
+  P7_DEPS="${P7_DEPS:-full}" P7_ASR_MODEL="$ASR_MODEL" bash scripts/setup_p7_env.sh || {
+    echo "setup_p7_env.sh 失败（见上方输出；可检查网络/镜像源）" >&2; exit 1; }
+  if [ ! -f "$MODEL/config.json" ]; then
+    if [ "${P7_AUTO_DOWNLOAD:-1}" = "1" ]; then
+      echo "4B 模型缺失，下载到 $MODEL ..."
+      MODEL_DIR="$MODEL" bash scripts/download_model.sh || { echo "4B 模型下载失败" >&2; exit 1; }
+    else
+      echo "缺少 4B 模型: $MODEL（设 P7_AUTO_DOWNLOAD=1 或 MODEL_DIR=$MODEL bash scripts/download_model.sh）" >&2
+      exit 1
+    fi
+  fi
+else
+  echo "== 1/5 跳过环境准备（P7_GATE_SKIP_SETUP=1） =="
+fi
+
+# ---------- 2. 检查 GPU / 模型 ----------
+echo "== 2/5 检查 GPU/CUDA 与模型 =="
+if ! command -v nvidia-smi >/dev/null 2>&1 || ! nvidia-smi -L >/dev/null 2>&1; then
+  echo "错误：nvidia-smi 不可用（需要 GPU 主机运行 4B+真实 VAD/ASR；本脚本用于 4090/GPU 镜像）" >&2
+  exit 1
+fi
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
+python3 - <<'PY'
+import sys
+try:
+    import torch
+except Exception as exc:
+    print("错误：torch 不可用：%r（先运行 bash scripts/setup_gpu_env.sh）" % (exc,), file=sys.stderr)
+    sys.exit(1)
+if not torch.cuda.is_available():
+    print("错误：torch.cuda.is_available()=False（GPU 镜像/驱动/torch 不匹配；见 scripts/setup_gpu_env.sh）", file=sys.stderr)
+    sys.exit(1)
+print("torch", torch.__version__, "| GPU", torch.cuda.get_device_name(0),
+      "| VRAM GB", round(torch.cuda.get_device_properties(0).total_memory / 1024 ** 3, 1))
+PY
+if [ ! -f "$MODEL/config.json" ]; then
+  echo "错误：缺少 4B 模型：$MODEL（P7_AUTO_DOWNLOAD=1 下载或手动放置；模型不进 Git）" >&2
+  exit 1
+fi
+if [ "$ASR_MODEL" != "stub" ] && ! ls -d "$ROOT/.cache/models/faster-whisper"/*"$ASR_MODEL"* >/dev/null 2>&1; then
+  echo "错误：缺少 faster-whisper $ASR_MODEL 模型（运行 P7_ASR_MODEL=$ASR_MODEL bash scripts/setup_p7_env.sh 下载；.cache 不入库）" >&2
+  exit 1
+fi
+if [ "$TTS" = "piper" ] && [ ! -f "$PIPER_MODEL" ]; then
+  echo "错误：P7_TTS=piper 但缺少 Piper 声音模型：$PIPER_MODEL（运行 P7_ASR_MODEL=$ASR_MODEL bash scripts/setup_p7_env.sh 下载，或改用 P7_TTS=browser）" >&2
+  exit 1
+fi
+echo "模型就绪：4B=$MODEL | ASR=$ASR_MODEL | TTS=$TTS"
+if [ "$PHASE" = "check" ]; then
+  echo "环境/模型检查通过（未启动服务）。下一步：bash scripts/run_p7_2_device_gate_gpu.sh ptt 或 duplex"
+  exit 0
+fi
+
+# ---------- 3. 启动服务（仅本机监听；用 SSH 隧道给本机 Chrome） ----------
+echo "== 3/5 启动服务 =="
+LOG="$ROOT/.cache/p7/gate/p7_2_gate_${PHASE}_$(date +%Y%m%d-%H%M%S).log"
+MODE_ENV=("P7_MODE=ptt")
+if [ "$PHASE" = "duplex" ]; then
+  MODE_ENV=("P7_MODE=duplex" "P7_AEC_CHECK=1")
+fi
+env \
+  P7_LLM=qwen3-4b \
+  P7_LLM_MODEL="$MODEL" \
+  P7_LLM_DEVICE="${P7_LLM_DEVICE:-cuda}" \
+  P7_LLM_DTYPE="${P7_LLM_DTYPE:-bfloat16}" \
+  P7_LLM_MAX_NEW_TOKENS="${P7_LLM_MAX_NEW_TOKENS:-96}" \
+  P7_LLM_ADAPTER="${P7_LLM_ADAPTER:-}" \
+  P7_VAD=silero \
+  P7_ASR=faster-whisper P7_ASR_MODEL="$ASR_MODEL" P7_ASR_LANGUAGE="${P7_ASR_LANGUAGE:-zh}" \
+  P7_ASR_PARTIAL_MS="${P7_ASR_PARTIAL_MS:-1500}" \
+  P7_TTS="$TTS" \
+  P7_HOST=127.0.0.1 P7_PORT="$PORT" \
+  P7_POLICY="${P7_POLICY:-sft}" \
+  "${MODE_ENV[@]}" \
+  bash scripts/run_p7_demo.sh > "$LOG" 2>&1 &
+SERVER_PID=$!
+cleanup() {
+  if kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "正在停止服务（PID $SERVER_PID）..."
+    kill "$SERVER_PID" 2>/dev/null || true
+    for _ in 1 2 3 4 5; do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done
+    kill -9 "$SERVER_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT INT TERM
+echo "服务 PID=$SERVER_PID，日志：$LOG"
+echo "等待 /health 就绪（首次启动含模型加载/预热，最多 180s）..."
+
+# ---------- 4. 等服务就绪（检查 CUDA/preload） ----------
+HEALTH=""
+for i in $(seq 1 180); do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "错误：服务提前退出，日志尾部：" >&2
+    tail -80 "$LOG" >&2 || true
+    exit 1
+  fi
+  if HEALTH="$(PORT="$PORT" python3 - <<'PY' 2>/dev/null
+import json, os, sys, urllib.request
+try:
+    with urllib.request.urlopen("http://127.0.0.1:%s/health" % os.environ["PORT"], timeout=2) as resp:
+        d = json.loads(resp.read().decode("utf-8"))
+except Exception:
+    sys.exit(1)
+if not d.get("ok") or not d.get("llm_preloaded"):
+    sys.exit(2)
+print(json.dumps(d, ensure_ascii=False))
+PY
+)"; then
+    if [ -n "$HEALTH" ]; then break; fi
+  fi
+  sleep 1
+done
+if [ -z "$HEALTH" ]; then
+  echo "错误：等待 /health 超时；日志尾部：" >&2
+  tail -80 "$LOG" >&2 || true
+  exit 1
+fi
+HEALTH_JSON="$HEALTH" python3 - <<'PY'
+import json, os
+d = json.loads(os.environ.get("HEALTH_JSON") or "{}")
+print("健康检查：mode=%s llm=%s preloaded=%s load_ms=%s warmup_ms=%s vad=%s asr=%s(%s) tts=%s aec_check=%s active_sessions=%s" % (
+    d.get("mode"), d.get("llm"), d.get("llm_preloaded"), d.get("llm_load_ms"), d.get("llm_warmup_ms"),
+    d.get("vad"), d.get("asr"), d.get("asr_model"), d.get("tts"), d.get("aec_check"), d.get("active_sessions")))
+PY
+
+# ---------- 5. 操作提示 ----------
+echo "== 4/5 服务已就绪 =="
+cat <<MSG
+- 监听 127.0.0.1:${PORT}（默认仅本机，不公网暴露）。
+- 本机（Windows/桌面）建 SSH 隧道：
+    ssh -N -L ${PORT}:127.0.0.1:${PORT} <user>@<本机 IP>
+  然后 Chrome 打开：http://127.0.0.1:${PORT}/
+- 按 docs/P7_2_DEVICE_GATE.md 执行阶段 ${PHASE} 的真机操作（PTT 3 轮 / duplex+AEC / 打断/附和/按钮）。
+- 结束后按 Ctrl-C 停服务；收集证据（在 GPU 主机另开终端）：
+    PYTHONPATH=.cache/vendor:. python3 tools/align_audio_timeline.py --session .cache/p7/sessions/<session_id> [--strict]
+    PYTHONPATH=.cache/vendor:. python3 tools/p7_2_device_evidence.py \\
+      --session .cache/p7/sessions/<sidA> --session .cache/p7/sessions/<sidB> \\
+      --metrics reports/p7_2_device_gate_metrics.json --report reports/p7_2_device_gate_report.md \\
+      --title "4090+真机 phase=${PHASE}"
+- 把 session_id/log_hash、AEC 结果、align/证据报告、人工听感回传；费用/时长记 reports/demo_budget.md；停实例、关隧道。
+- 若换了新 GPU 镜像：重新执行本脚本（或 P7_GATE_SKIP_SETUP=1 跳过已就绪准备）；模型/依赖/录音只在 .cache，不入库。
+MSG
+echo "== 5/5 等待服务运行（Ctrl-C 停止） =="
+wait "$SERVER_PID"

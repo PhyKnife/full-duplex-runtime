@@ -242,6 +242,8 @@
 | P7.2 4090+真机执行清单与证据回收工具（2027-01-02，本地） | 新增 `docs/P7_2_DEVICE_GATE.md`（4090 启动 4B+真实 VAD/ASR+Piper/浏览器 TTS、Windows SSH 隧道、真机 PTT/duplex AEC/打断/附和/按钮、更多样本、结果回传与判定口径）；新增 `tools/p7_2_device_evidence.py`（会话组件/UA/AEC/align 非strict+strict/审计/墙钟延迟摘要；`--session` 多次、`--metrics`/`--report`）+ `tests/test_p7_2_device_evidence.py`；`docs/P7_2_RUNBOOK.md` 增 §7 移动/远程链路流量估算（上行 32KB/s、服务端 TTS 下行 32KB/s、决策 JSON 常驻约 3.1KB/s≈11MB/h；PTT 一轮 ~0.12MB(浏览器TTS)/~0.24MB(Piper)；duplex 10min ~21/30.7MB；最坏 1h 全双工+Piper ~241MB）。用户已租到 4090，待执行 |
 | P9 合规评审跳过（2027-01-02，用户决定） | 用户决定：本项目按**实验用项目**推进，跳过 P9 公网/隐私合规人工评审；不宣称合规通过、不用于公网/生产部署；自评清单 `docs/P9_COMPLIANCE_CHECKLIST.md` 保留为将来公网部署前的评审清单（状态已标注“已跳过评审（用户决定）”）。P9/P7.2 剩余阻塞：P7.2 正式门禁（4090 4B+真机+更多样本）、真实网络样本/WebRTC/Opus。README/HANDOFF/P9 同步 |
 
+| 新 GPU 镜像一键准备/启动 P7.2 真机门禁（2027-01-02，本地） | 新增 `scripts/run_p7_2_device_gate_gpu.sh`（`[check|ptt|duplex]`，默认 ptt）：`git pull`（可 `P7_GATE_PULL=0`）→ `scripts/setup_gpu_env.sh`（可 `P7_GATE_SKIP_GPU_ENV=1`）→ `P7_DEPS=full P7_ASR_MODEL=small scripts/setup_p7_env.sh` → 缺失时 `scripts/download_model.sh` 下载 4B（`P7_AUTO_DOWNLOAD=0` 可关闭）→ 检查 `nvidia-smi`/torch CUDA/4B/`faster-whisper` small/Piper → `P7_LLM=qwen3-4b P7_VAD=silero P7_ASR=faster-whisper P7_TTS=browser|piper P7_POLICY=sft P7_HOST=127.0.0.1` 启动服务（duplex 加 `P7_AEC_CHECK=1`），日志 `.cache/p7/gate/p7_2_gate_<phase>_<时间>.log`，最多等 180s 至 `/health` 的 `llm_preloaded=true` 并打印健康摘要/SSH 隧道/证据命令；`P7_GATE_SKIP_SETUP=1` 可跳过已就绪准备；`bash -n` 通过。同步 `docs/P7_2_DEVICE_GATE.md` §0、`docs/P7_2_RUNBOOK.md`、README；新增 `tests/test_p7_2_gpu_script.py`（脚本存在、可执行、`bash -n`、关键步骤与健康注入不含 `<<<` herestring 覆盖）。模型/依赖/录音仍只在 `.cache` 不入库；不替代正式门禁 |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

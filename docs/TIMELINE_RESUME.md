@@ -367,3 +367,9 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 新增 `tools/p7_2_device_evidence.py` + 单测（一次汇总多会话的组件/UA/AEC/align 非strict+strict/审计/墙钟指标，输出 MD+JSON，明确非正式门禁结论）。
 - 流量估算（现行 WS PCM16）：上行 32KB/s；服务端 TTS 下行 32KB/s；决策 JSON 常驻约 3.1KB/s（≈11MB/h）；PTT 每轮约 0.12MB（浏览器 TTS）/0.24MB（Piper）；duplex 10min 约 21/30.7MB；最坏 1h 全双工+Piper ≈241MB；`adb reverse` USB 不计蜂窝流量。
 - P9 合规评审：用户决定本项目按**实验用项目**推进，跳过该人工评审（不宣称通过/不用于生产；清单保留，将来公网部署仍需评审）。P9/P7.2 剩余阻塞只剩 P7.2 正式门禁与真实网络/WebRTC/Opus。
+
+### 2027-01-02 追加：新 GPU 镜像一键准备/启动 P7.2 真机门禁脚本
+
+- 新增 `scripts/run_p7_2_device_gate_gpu.sh`（可执行；`[check|ptt|duplex]`，默认 `ptt`）：拉代码（可 `P7_GATE_PULL=0`）→ `scripts/setup_gpu_env.sh`（可 `P7_GATE_SKIP_GPU_ENV=1`）→ `P7_DEPS=full P7_ASR_MODEL=small bash scripts/setup_p7_env.sh` → 缺失时 `MODEL_DIR=... bash scripts/download_model.sh` 下载 Qwen3-4B（`P7_AUTO_DOWNLOAD=0` 关闭）→ 检查 `nvidia-smi`/torch CUDA/4B/`faster-whisper` small/Piper（`P7_TTS=piper` 时）→ 以 `P7_LLM=qwen3-4b P7_LLM_DEVICE=cuda P7_LLM_DTYPE=bfloat16 P7_LLM_MAX_NEW_TOKENS=96 P7_VAD=silero P7_ASR=faster-whisper P7_ASR_LANGUAGE=zh P7_TTS=browser|piper P7_POLICY=sft P7_HOST=127.0.0.1 P7_PORT=8000` 启动 `scripts/run_p7_demo.sh`（duplex 加 `P7_AEC_CHECK=1`），日志 `.cache/p7/gate/p7_2_gate_<phase>_<时间>.log`，最多等 180s 至 `/health` 的 `llm_preloaded=true` 并打印健康摘要、SSH 隧道与证据回收命令；`P7_GATE_SKIP_SETUP=1` 跳过已就绪准备；`check` 只检查不启动；前台 `wait` + trap 清理；`bash -n` 通过，健康摘要块用 `HEALTH_JSON` 环境变量注入（修复 heredoc 与 herestring 覆盖的问题）。
+- 文档：`docs/P7_2_DEVICE_GATE.md` §0（新 GPU 镜像一键准备/启动 + 环境变量表）、`docs/P7_2_RUNBOOK.md`、README、PLAN 同步；新增 `tests/test_p7_2_gpu_script.py`。
+- 用途：换用新 GPU 镜像/新租用实例时照 `git clone` + `bash scripts/run_p7_2_device_gate_gpu.sh check|ptt|duplex` 执行；模型/依赖/录音仍只在 `.cache` 不入库，不替代正式门禁；真机操作与证据回传按 `docs/P7_2_DEVICE_GATE.md`。

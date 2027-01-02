@@ -5,6 +5,38 @@
 > 未达标/异常如实记录，**不宣称通过**；不贴凭据/私钥；模型/录音/`.cache` 不入库；不改 `docs/P7_1_MANUAL_ACCEPTANCE.md`。
 > 配套工具：`tools/p7_2_device_evidence.py`（汇总组件/AEC/align/审计/墙钟指标）、`tools/align_audio_timeline.py`、`tools/p7_latency_report.py`、`reports/demo_budget.md`（费用/时长）。
 
+## 0. 新 GPU 镜像：一键准备 + 启动（推荐，2027-01-02）
+
+换用**新 GPU 镜像/新租用实例**时，用 `scripts/run_p7_2_device_gate_gpu.sh` 一次完成：拉代码 → `scripts/setup_gpu_env.sh`（torch/CUDA）→ `P7_DEPS=full P7_ASR_MODEL=small bash scripts/setup_p7_env.sh`（P7 语音依赖 + faster-whisper small）→ 缺失时 `scripts/download_model.sh` 下载 Qwen3-4B → 检查 `nvidia-smi`/torch CUDA/4B/ASR/Piper 模型 → 启动服务（Qwen3-4B cuda/bfloat16 + Silero VAD + faster-whisper + `P7_POLICY=sft`；ptt 或 duplex+AEC）→ 等 `/health` 的 `llm_preloaded=true` 并打印健康摘要、SSH 隧道与证据回收命令。
+
+```bash
+# 全新实例（还没有仓库）：
+git clone https://github.com/PhyKnife/full-duplex-runtime.git /root/full-duplex-runtime
+cd /root/full-duplex-runtime
+bash scripts/run_p7_2_device_gate_gpu.sh check    # 只准备/检查环境与模型，不启动服务
+bash scripts/run_p7_2_device_gate_gpu.sh ptt      # 阶段 A：真机 PTT（默认）
+bash scripts/run_p7_2_device_gate_gpu.sh duplex   # 阶段 B：真机 duplex + AEC
+P7_TTS=piper bash scripts/run_p7_2_device_gate_gpu.sh ptt   # 服务端 Piper PCM（可选）
+```
+
+可调环境变量：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `P7_GATE_SKIP_SETUP` | `0` | `1`=跳过 git pull/GPU+P7 依赖/模型下载（已准备好的镜像） |
+| `P7_GATE_PULL` | `1` | `0`=不 git pull |
+| `P7_GATE_SKIP_GPU_ENV` | `0` | `1`=跳过 `scripts/setup_gpu_env.sh` |
+| `P7_AUTO_DOWNLOAD` | `1` | `0`=4B 缺失时不自动下载（直接报错） |
+| `P7_TTS` | `browser` | `browser` 或 `piper`（Piper 需声音模型，缺失会报错并提示） |
+| `P7_ASR_MODEL` | `small` | faster-whisper 模型；缺失会报错并提示下载命令 |
+| `P7_PORT` | `8000` | 监听 `127.0.0.1:PORT`（仅本机，不公网暴露） |
+| `P7_LLM_MODEL` | `.cache/models/Qwen3-4B-Instruct-2507` | 4B 模型目录 |
+| `P7_LLM_MAX_NEW_TOKENS` | `96` | 最大生成 token 数 |
+
+服务日志写到 `.cache/p7/gate/p7_2_gate_<phase>_<时间>.log`；脚本在前台 `wait`，**Ctrl-C 停止服务**（trap 清理）。
+`check` 模式只做环境/模型检查并退出（不启动服务）；若已手动装好依赖/模型（见下方 §0 手动命令），可用 `P7_GATE_SKIP_SETUP=1` 直接跳过准备。
+模型/依赖/录音只在 `.cache`，**不入库**；本脚本不替代正式门禁，真机操作与回传仍按本文件 §1–§6 执行。
+
 ## 0. 4090 准备（一次性）
 
 ```bash
