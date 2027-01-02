@@ -45,20 +45,23 @@ if [ "$need_install" = "1" ]; then
   else
     TORCH_SPEC="${TORCH_SPEC:-}"
     TORCH_INDEX_URL="${TORCH_INDEX_URL:-}"
-    if [ -z "$TORCH_SPEC" ] && [ -z "$TORCH_INDEX_URL" ]; then
+    DEFAULT_TORCH_INDEX_URL=""
+    if [ -z "$TORCH_SPEC" ]; then
       case "$DRIVER_CUDA" in
-        12.4|12.5) TORCH_SPEC="torch==2.6.0+cu124"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu124" ;;
-        12.6|12.7) TORCH_SPEC="torch==2.10.0+cu126"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu126" ;;
-        12.8|12.9|13.*) TORCH_SPEC="torch==2.10.0+cu128"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu128" ;;
-        12.1|12.2|12.3) TORCH_SPEC="torch==2.5.1+cu121"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu121" ;;
-        11.*) TORCH_SPEC="torch==2.6.0+cu118"; TORCH_INDEX_URL="https://download.pytorch.org/whl/cu118" ;;
-        *) TORCH_SPEC="torch"; TORCH_INDEX_URL="" ;;
+        12.4|12.5) TORCH_SPEC="torch==2.6.0+cu124"; DEFAULT_TORCH_INDEX_URL="https://download.pytorch.org/whl/cu124" ;;
+        12.6|12.7) TORCH_SPEC="torch==2.10.0+cu126"; DEFAULT_TORCH_INDEX_URL="https://download.pytorch.org/whl/cu126" ;;
+        12.8|12.9|13.*) TORCH_SPEC="torch==2.10.0+cu128"; DEFAULT_TORCH_INDEX_URL="https://download.pytorch.org/whl/cu128" ;;
+        12.1|12.2|12.3) TORCH_SPEC="torch==2.5.1+cu121"; DEFAULT_TORCH_INDEX_URL="https://download.pytorch.org/whl/cu121" ;;
+        11.*) TORCH_SPEC="torch==2.6.0+cu118"; DEFAULT_TORCH_INDEX_URL="https://download.pytorch.org/whl/cu118" ;;
+        *) TORCH_SPEC="torch"; DEFAULT_TORCH_INDEX_URL="" ;;
       esac
     fi
+    if [ -z "$TORCH_INDEX_URL" ]; then TORCH_INDEX_URL="$DEFAULT_TORCH_INDEX_URL"; fi
     echo "安装 $TORCH_SPEC（index: ${TORCH_INDEX_URL:-默认 PyPI}）..."
     echo "提示：CUDA 版 torch + nvidia-* 依赖通常需下载约 1–3GB、耗时数分钟；终端暂时没有输出不代表卡死。"
-    echo "      可另开终端查看：ps aux | grep pip ; du -sh .cache/vendor"
-    echo "      网络慢/不可达可设 TORCH_INDEX_URL=<可达的 PyTorch 轮子镜像>（需匹配 CUDA 版本）或配置代理；"
+    echo "      可另开终端查看：ps aux | grep pip ; du -sh /tmp/pip-* ~/.cache/pip（下载中增长；装完后看 du -sh .cache/vendor）"
+    echo "      网络慢/不可达：Python 依赖可设 PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple；"
+    echo "      torch 轮子可设 TORCH_INDEX_URL（例：https://mirror.sjtu.edu.cn/pytorch-wheels/cu124/，按驱动 CUDA 换 cu 路径）；"
     echo "      GPU 镜像已装好 CUDA torch 时可设 P7_GATE_SKIP_GPU_ENV=1 跳过本脚本。"
     PIP_COMMON=(--disable-pip-version-check --timeout 60 --retries 3 --target "$VENDOR")
     if [ -n "$TORCH_INDEX_URL" ]; then

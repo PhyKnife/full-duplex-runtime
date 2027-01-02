@@ -73,6 +73,14 @@ class TestP7GpuGateScript(unittest.TestCase):
         self.assertIn("--timeout 60 --retries 3", setup_gpu)
         self.assertIn("不代表卡死", setup_gpu)
         self.assertIn("P7_GATE_SKIP_GPU_ENV", setup_gpu)
+        self.assertIn("/tmp/pip-*", setup_gpu)
+
+    def test_torch_index_override_keeps_auto_spec(self):
+        # 只设 TORCH_INDEX_URL 时仍应按驱动自动补 TORCH_SPEC（否则 pip 收到空 requirement）
+        setup_gpu = (ROOT / "scripts" / "setup_gpu_env.sh").read_text(encoding="utf-8")
+        self.assertIn('if [ -z "$TORCH_SPEC" ]; then', setup_gpu)
+        self.assertNotIn('if [ -z "$TORCH_SPEC" ] && [ -z "$TORCH_INDEX_URL" ]; then', setup_gpu)
+        self.assertIn('TORCH_INDEX_URL="$DEFAULT_TORCH_INDEX_URL"', setup_gpu)
 
 
 if __name__ == "__main__":

@@ -82,8 +82,8 @@ if [ "${P7_GATE_SKIP_SETUP:-0}" != "1" ]; then
   fi
   if [ "${P7_GATE_SKIP_GPU_ENV:-0}" != "1" ]; then
     echo "== 安装 torch/CUDA（CUDA 版 torch + nvidia-* 依赖通常需下载约 1–3GB、耗时数分钟） =="
-    echo "   终端暂时没有输出≠卡死；可另开终端看：ps aux | grep pip ; du -sh .cache/vendor"
-    echo "   已有系统/镜像 CUDA torch 可设 P7_GATE_SKIP_GPU_ENV=1 跳过；网络慢可设 TORCH_INDEX_URL=<可达的 PyTorch 轮子镜像>；单步超时 ${SETUP_TIMEOUT}s（P7_GATE_SETUP_TIMEOUT_S）"
+    echo "   终端暂时没有输出≠卡死；可另开终端看：ps aux | grep pip ; du -sh /tmp/pip-* ~/.cache/pip（下载中增长；装完后看 du -sh .cache/vendor）"
+    echo "   已有系统/镜像 CUDA torch 可设 P7_GATE_SKIP_GPU_ENV=1 跳过；网络慢可设 PIP_INDEX_URL（PyPI 镜像）与 TORCH_INDEX_URL（例 https://mirror.sjtu.edu.cn/pytorch-wheels/cu124/，按 CUDA 版本换路径）；单步超时 ${SETUP_TIMEOUT}s（P7_GATE_SETUP_TIMEOUT_S）"
     run_setup "setup_gpu_env.sh" bash scripts/setup_gpu_env.sh
   fi
   run_setup "setup_p7_env.sh" env P7_DEPS="${P7_DEPS:-full}" P7_ASR_MODEL="$ASR_MODEL" bash scripts/setup_p7_env.sh
