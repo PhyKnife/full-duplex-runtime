@@ -214,6 +214,8 @@
 
 | Case D 第四次会话验证与附和修复（2027-01-02，本地） | 会话 `p7-20270102-161649-697313`（duplex+silero+faster-whisper+浏览器 TTS，AEC `passed=true`/corr 0.0176/lag 83.6/ratio 0.0038）：**对齐通过**（`vad_asr_end` n=8 最大 28ms、`decision_audio_lag` n=7 最大 101ms、`playback_order` 18/18、`playback_position` 不适用）、审计 0 error；**D4 修复生效**（7 回合用户文本均等于当前 committed，慢一拍消除）；D3 持续非附和 t=13171（`speech_ms=640`）正常让出，两次 bargein `llm_in_progress=false` 无 `llm_cancel` 属预期。新发现并修复：附和“嗯嗯嗯”（有声 448ms）被误让出并触发回复——① `is_backchannel_text` 支持重复/拼接附和（token ≤4 全为附和词，或去标点后由附和词完整拼成且 ≤8 字）；② 护栏只用当前话语 `user_partial_text`，不再回退上一句 `last_user_text`；③ VAD 适配器增 `last_voiced_audio_ms()`，会话 `user_speech_ms` 改用有声时长（448ms 有声 + 152ms 尾静默不再算成 600ms）。新增 3 项单测；全仓 187 项（1 skipped）通过；真实冒烟/P8/P9 stub/浏览器 E2E 回归通过。记录 `reports/p7_audio_report.md` §21；需重启服务端后用新会话复测 D3 附和项 |
 
+| Case D 附和复测通过（2027-01-02，本地） | 会话 `p7-20270102-162513-e4b76b`（duplex+silero+faster-whisper+浏览器 TTS，AEC `passed=true`/corr 0.0113/lag 69.6/ratio 0.0102）：**对齐通过**（`vad_asr_end` n=5 最大 20ms、`decision_audio_lag` n=2 最大 69ms、`playback_order` 6/6、`playback_position` 不适用）、审计 0 error（2 回合/1 bargein）；D3 持续非附和 t=18096（`speech_ms=640`、`sustained_user_speech`）正常让出（含 `tts_cancel`、`agent_turn_end=cancelled`，`llm_in_progress=false` 无 `llm_cancel` 属预期）；附和“嗯嗯”（26560）与两次“好的”（36727/37892）**未打断、未触发新回复**（`speak_without_requires_response`），上一轮修复生效；D4 两个回合回复均对应当前 committed 文本。与 `p7-20270102-161649-697313`（7 回合、对齐 28ms/101ms、AEC 通过）合计覆盖 Case D 各项。记录 `reports/p7_audio_report.md` §22；最终勾选以用户本地记录为准 |
+
 ## 10. 待决策事项
 
 1. 计划的修改意见（用户将提出）。

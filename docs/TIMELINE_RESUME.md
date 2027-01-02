@@ -286,3 +286,10 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - D3 持续非附和打断正常：t=13171 `speech_ms=640` 触发 `sustained_user_speech`，含 `bargein`/`tts_cancel`/`agent_turn_end=cancelled`；两次 bargein 的 `llm_in_progress=false`（LLM 已 llm_done、仅 TTS 被取消），无 `llm_cancel` 属预期。
 - **本会话新发现（D3 附和未通过，已修待测）**：“好的”未打断未回复；但“嗯嗯嗯”（有声 448ms）在 t=19381 触发 bargein（`speech_ms=600`），committed “嗯嗯嗯” 还触发回复（t=20304）。原因：① `is_backchannel_text("嗯嗯嗯")` 因中文按字符切分 token=3 >2 判为非附和；② 护栏回退上一句 `last_user_text`（非附和）当附和判断；③ 持续说话时长按经过时间算，448ms 有声 + 152ms 尾静默凑到 600ms。修复：`is_backchannel_text` 支持重复/拼接附和（token ≤4 全为附和词，或去标点后由附和词完整拼成且 ≤8 字，如“嗯嗯嗯/好的好的/嗯嗯好的/okok”）；护栏只用当前话语 partial；VAD 适配器增 `last_voiced_audio_ms()`，会话 `user_speech_ms` 用有声时长（尾静默不计入）。新增 3 项单测；全仓 **187 项单测（1 skipped）**通过；真实冒烟/P8/P9 stub/浏览器 E2E 回归通过。
 - 说明：若连续“嗯”到有声 ≥600ms 且 partial 未到仍可能先让出（committed 为附和时不回复）；真实打断短句仍按有声 ≥600ms 让出；识别错误（如“这里是麦冬牢”）属 ASR 质量问题。旧会话不追溯；需重启服务端后用新会话复测 D3 附和项（align/D4/D5 本次已通过）。
+
+## 2027-01-02 追加：Case D 附和复测通过（`p7-20270102-162513-e4b76b`）——D3/D4/D5 全通过
+
+- 会话配置：duplex + silero-vad-onnx + faster-whisper-base + timing-head-v0.1 + 浏览器 TTS；AEC `passed=true`（corr_max 0.0113、lag_ms 69.6、echo_ratio 0.0102、bargein_allowed=true）；log_hash `db85278998779c372a5f50d79204c043f50491a76f0975a8c9083f7763386f52`，1845 条记录；审计通过（2 回合、1 bargein、1 次护栏让出、0 error）。
+- **对齐通过**：`vad_asr_end` n=5 最大 20ms、`decision_audio_lag` n=2 最大 69ms、`playback_order` 6/6、`playback_position` 不适用。
+- **D3**：持续非附和 t=18096（`speech_ms=640`、`sustained_user_speech`）正确让出；时间轴含 `bargein`/`tts_cancel`/`agent_turn_end=cancelled`，`llm_in_progress=false` 故无 `llm_cancel` 属预期。附和“嗯嗯”（26560）与两次“好的”（36727/37892）**未打断、未触发新回复**（`speak_without_requires_response`）——上一轮修复生效。
+- **D4**：2 个回合回复均对应当前 committed 文本。与 `161649-697313`（7 回合、对齐 28ms/101ms、AEC 通过）合计覆盖 Case D 各项；人工听感与最终勾选以用户本地记录为准。下一步 Case E（Piper 服务端 TTS）。

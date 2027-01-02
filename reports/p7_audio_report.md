@@ -274,3 +274,12 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
   3. `runtime/audio/adapters.py` VAD 基类/Stub/Silero 增加 `last_voiced_audio_ms()`；会话 `user_speech_ms` 改用“最近有声块结束 − 语音起点”（**有声时长**），尾静默不再计入 600ms 门槛。
 - 验证：新增 3 项单测（重复附和识别；`last_voiced_audio_ms` 不含尾静默；会话护栏按有声时长 + 重复附和 partial 不误让出、非附和持续说话仍让出）；全仓 **187 项单测（1 skipped）**通过；真实 VAD/ASR 冒烟、P8/P9 stub 门禁、浏览器伪媒体 E2E 回归通过。
 - 说明：若用户连续“嗯”到**有声时长 ≥600ms** 且 partial 尚未到达，仍可能先让出（随后 committed 为附和时不回复）；真实打断短句（如“等等，先停一下”）仍按有声 ≥600ms 让出。本会话另有识别质量问题（如“这里是麦冬牢”），属 faster-whisper 识别不准确，不是管线问题。旧会话时间轴不追溯；需**重启服务端**后用新会话复测 D3 附和项（align/D4/D5 本次已通过）。
+
+## 22. 2027-01-02 Case D 附和复测（`p7-20270102-162513-e4b76b`）——D3/D4/D5 全部通过
+
+- 会话配置：duplex + silero-vad-onnx + faster-whisper-base + timing-head-v0.1 + 浏览器 TTS；AEC 回环 `passed=true`（`corr_max=0.0113`、`lag_ms=69.6`、`echo_ratio=0.0102`、`bargein_allowed=true`）；log_hash `db85278998779c372a5f50d79204c043f50491a76f0975a8c9083f7763386f52`，1845 条记录；审计通过（2 回合、1 次 bargein、1 次护栏让出、时间轴校验通过、0 error）。
+- **对齐通过**：`timeline_integrity` 通过、`vad_asr_end` n=5 最大 **20ms**（阈值 150ms）、`decision_audio_lag` n=2 最大 **69ms**（阈值 150ms）、`playback_order` 通过（6/6）、`playback_position` 不适用（浏览器 SpeechSynthesis）。
+- **D3 持续非附和打断**：t=18096 持续非附和说话（`speech_ms=640`、`fallback_reason=sustained_user_speech`、`yield_guard=true`，后续 committed “等等先听一下,我需要不忿一下”）正确触发 bargein；含 `bargein`/`tts_cancel`/`agent_turn_end=cancelled`；`llm_in_progress=false`（LLM 已 `llm_done`、仅 TTS 播放被取消），无 `llm_cancel` 属预期。
+- **D3 附和复测通过**：“嗯嗯”（commit 26560）与两次“好的”（commit 36727/37892）在代理说话期间**均未触发 bargein、也未触发新回复**（决策 `requires_response=false` / `speak_without_requires_response`）。上一轮的“重复附和识别、护栏只用当前 partial、持续说话按有声时长”修复生效。
+- **D4**：两个回合（Q “你好,你好,这是一段长测试语音…” → 回复；被打断后 Q “等等先听一下,我需要不忿一下” → 回复）均对应当前 committed 文本；无“慢一拍”。
+- 结论（供用户确认）：Case D 的 AEC/打断/附和/按钮/三轮以上对话/align/log_hash 各项已由 `p7-20270102-161649-697313`（7 回合、对齐通过、AEC 通过）与 `p7-20270102-162513-e4b76b`（附和复测、对齐通过）覆盖并通过；人工听感与最终勾选以用户本地 `reports/p7_1_manual_acceptance.md` 为准。
