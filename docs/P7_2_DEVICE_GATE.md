@@ -32,13 +32,14 @@ P7_TTS=piper bash scripts/run_p7_2_device_gate_gpu.sh ptt   # 服务端 Piper PC
 | `P7_PORT` | `8000` | 监听 `127.0.0.1:PORT`（仅本机，不公网暴露） |
 | `P7_LLM_MODEL` | `.cache/models/Qwen3-4B-Instruct-2507` | 4B 模型目录 |
 | `P7_LLM_MAX_NEW_TOKENS` | `96` | 最大生成 token 数 |
-| `P7_GATE_SETUP_TIMEOUT_S` | `1800` | 单步准备（torch/P7 依赖/模型下载）超时秒数，超时会明确报错退出 |
+| `P7_GATE_SETUP_TIMEOUT_S` | `7200` | 单步准备（torch/P7 依赖/模型下载）超时秒数（`0`=不限时），超时会明确报错退出 |
 
 服务日志写到 `.cache/p7/gate/p7_2_gate_<phase>_<时间>.log`；脚本在前台 `wait`，**Ctrl-C 停止服务**（trap 清理）。
 `check` 模式只做环境/模型检查并退出（不启动服务）；若已手动装好依赖/模型（见下方 §0 手动命令），可用 `P7_GATE_SKIP_SETUP=1` 直接跳过准备。
 模型/依赖/录音只在 `.cache`，**不入库**；本脚本不替代正式门禁，真机操作与回传仍按本文件 §1–§6 执行。
 
-**安装 torch 看起来“卡住”怎么办（2027-01-02 补充）**：`setup_gpu_env.sh` 会安装与驱动匹配的 CUDA torch（4090 典型 `torch==2.6.0+cu124`）及 nvidia-* 依赖，下载约 **1–3GB、通常数分钟**（慢网络下可能 10 分钟以上）。现在已移除 `--quiet`（pip 会显示下载进度），并在安装前打印提示；单步默认 1800s 超时（`P7_GATE_SETUP_TIMEOUT_S`），不会无限等待。
+**安装 torch 看起来“卡住”怎么办（2027-01-02 补充）**：`setup_gpu_env.sh` 会安装与驱动匹配的 CUDA torch（4090 典型 `torch==2.6.0+cu124`）及 nvidia-* 依赖，下载约 **1–3GB、通常数分钟**（慢网络下可能 10 分钟以上）。现在已移除 `--quiet`（pip 会显示下载进度），并在安装前打印提示；单步默认 7200s 超时（`P7_GATE_SETUP_TIMEOUT_S`，`0`=不限时），不会无限等待；超时只中止当前进程，已下载内容保留。
+- **4B 模型约 8GB**（`download_model.sh`），慢链路可能 30 分钟以上；超时/中断后分片保留在 `.cache/models/Qwen3-4B-Instruct-2507/.cache/huggingface/download/`（含 `.incomplete`），重跑脚本会按 `Range` 断点续传，不要删目录重下。进度条已到 `7.35/8.06GB` 之类时更应直接重跑续传。
 - 另开终端确认是否在下载：`ps aux | grep pip`；`du -sh /tmp/pip-* ~/.cache/pip`（下载中会增长）；安装完成后再看 `du -sh .cache/vendor`。超过约 30 分钟仍无进展，按网络问题处理（Ctrl-C 后换镜像/代理）。
 - 镜像已有可用 CUDA torch（`python3 -c "import torch; print(torch.__version__, torch.cuda.is_available())"` 输出 True）：直接 `P7_GATE_SKIP_GPU_ENV=1 bash scripts/run_p7_2_device_gate_gpu.sh check` 跳过安装。
 - 网络慢/不可达：Python 依赖设 `PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/`；torch 轮子设 `TORCH_INDEX_URL`（验证可用示例：`https://mirror.sjtu.edu.cn/pytorch-wheels/cu124/`，按驱动 CUDA 换 `cu126`/`cu128` 等路径；只设 `TORCH_INDEX_URL` 时会按驱动自动补 `TORCH_SPEC`），或配置代理后重跑；也可 `TORCH_SPEC=torch==...` 覆盖 wheel 版本。

@@ -46,6 +46,8 @@ class TestP7GpuGateScript(unittest.TestCase):
             "P7_GATE_SETUP_TIMEOUT_S",
             "未检测到可用 GPU",
             "run_setup",
+            "P7_GATE_SETUP_TIMEOUT_S:-7200",
+            "-gt 0",
         ):
             self.assertIn(needle, self.text, "脚本缺少关键步骤: " + needle)
 
@@ -81,6 +83,12 @@ class TestP7GpuGateScript(unittest.TestCase):
         self.assertIn('if [ -z "$TORCH_SPEC" ]; then', setup_gpu)
         self.assertNotIn('if [ -z "$TORCH_SPEC" ] && [ -z "$TORCH_INDEX_URL" ]; then', setup_gpu)
         self.assertIn('TORCH_INDEX_URL="$DEFAULT_TORCH_INDEX_URL"', setup_gpu)
+
+    def test_model_download_resume_hint(self):
+        # 4B 模型 ~8GB：超时/中断后应能断点续传（不能只能删目录重下）
+        download = (ROOT / "scripts" / "download_model.sh").read_text(encoding="utf-8")
+        self.assertIn("断点续传", download)
+        self.assertIn("snapshot_download", download)
 
 
 if __name__ == "__main__":

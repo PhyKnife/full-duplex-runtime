@@ -8,7 +8,7 @@
 
 > **真机+4090 执行清单**：见 `docs/P7_2_DEVICE_GATE.md`（2027-01-02：用户已租到 4090；含启动/SSH 隧道/真机操作/证据回收命令/结果回传清单）。
 > **新 GPU 镜像一键准备/启动**：`bash scripts/run_p7_2_device_gate_gpu.sh [check|ptt|duplex]`（拉代码 → `setup_gpu_env.sh` → `P7_DEPS=full P7_ASR_MODEL=small setup_p7_env.sh` → 缺失时 `download_model.sh` 下载 4B → 检查 CUDA/4B/ASR/Piper → 启动 4B+Silero+faster-whisper 服务并等 `/health` 的 `llm_preloaded=true`，打印健康摘要/SSH 隧道/证据命令；可 `P7_GATE_SKIP_SETUP=1`、`P7_GATE_PULL=0`、`P7_AUTO_DOWNLOAD=0`、`P7_TTS=piper`、`P7_ASR_MODEL=small`、`P7_PORT=8000`；日志 `.cache/p7/gate/`；见 `docs/P7_2_DEVICE_GATE.md` §0）。
-> **torch 安装慢/像卡住**：`setup_gpu_env.sh` 默认装 CUDA torch + nvidia 依赖（约 1–3GB、数分钟），现已显示 pip 进度、单步默认 1800s 超时（`P7_GATE_SETUP_TIMEOUT_S`）；可用 `ps aux | grep pip`、`du -sh .cache/vendor` 观察；镜像已有 CUDA torch 时用 `P7_GATE_SKIP_GPU_ENV=1` 跳过；网络慢可设 `TORCH_INDEX_URL`。无 GPU 机器会在脚本开头直接退出，不会清理本地 torch。
+> **torch 安装慢/像卡住**：`setup_gpu_env.sh` 默认装 CUDA torch + nvidia 依赖（约 1–3GB、数分钟），现已显示 pip 进度、单步默认 7200s 超时（`P7_GATE_SETUP_TIMEOUT_S`，0=不限时）；可用 `ps aux | grep pip`、`du -sh .cache/vendor` 观察；镜像已有 CUDA torch 时用 `P7_GATE_SKIP_GPU_ENV=1` 跳过；网络慢可设 `TORCH_INDEX_URL`。无 GPU 机器会在脚本开头直接退出，不会清理本地 torch。
 
 ## 1. 4090 主机准备
 

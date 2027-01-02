@@ -15,7 +15,7 @@
 #   P7_GATE_PULL=0         不 git pull
 #   P7_GATE_SKIP_GPU_ENV=1 跳过 scripts/setup_gpu_env.sh（torch 已就绪时自动跳过安装）
 #   P7_AUTO_DOWNLOAD=0     4B 模型缺失时不自动下载（默认 1 自动尝试下载）
-#   P7_GATE_SETUP_TIMEOUT_S=1800  单步准备（torch/P7 依赖/模型下载）的超时秒数
+#   P7_GATE_SETUP_TIMEOUT_S=7200  单步准备（torch/P7 依赖/模型下载）的超时秒数（0=不限时；模型约 8GB，慢链路可能数十分钟）
 #   P7_TTS=browser|piper   默认 browser；piper 需 .cache 下声音模型（setup 会下载）
 #   P7_ASR_MODEL=small     默认 small（4090 推荐）；安装/校验 faster-whisper 模型
 #   P7_PORT=8000           监听 127.0.0.1:PORT（默认仅本机，不暴露公网）
@@ -57,15 +57,19 @@ if ! command -v nvidia-smi >/dev/null 2>&1 || ! nvidia-smi -L >/dev/null 2>&1; t
   exit 1
 fi
 
-SETUP_TIMEOUT="${P7_GATE_SETUP_TIMEOUT_S:-1800}"
-run_setup() {  # 带超时执行准备步骤；失败/超时给出可操作提示
+SETUP_TIMEOUT="${P7_GATE_SETUP_TIMEOUT_S:-7200}"
+run_setup() {  # 带可选超时执行准备步骤（0=不限时）；失败/超时给出可操作提示
   local label="$1"; shift
   set +e
-  timeout "$SETUP_TIMEOUT" "$@"
+  if [ "$SETUP_TIMEOUT" -gt 0 ] 2>/dev/null; then
+    timeout "$SETUP_TIMEOUT" "$@"
+  else
+    "$@"
+  fi
   local rc=$?
   set -e
   if [ "$rc" -eq 124 ]; then
-    echo "错误：${label} 超时（${SETUP_TIMEOUT}s）。可增大 P7_GATE_SETUP_TIMEOUT_S 重试；环境已就绪可设 P7_GATE_SKIP_SETUP=1（或只跳过 torch：P7_GATE_SKIP_GPU_ENV=1）" >&2
+    echo "错误：${label} 超时（${SETUP_TIMEOUT}s；0=不限时）。可增大 P7_GATE_SETUP_TIMEOUT_S 重试；已下载的分片会保留，重跑会断点续传；环境已就绪可设 P7_GATE_SKIP_SETUP=1（或只跳过 torch：P7_GATE_SKIP_GPU_ENV=1）" >&2
     exit 1
   elif [ "$rc" -ne 0 ]; then
     echo "错误：${label} 失败（rc=${rc}），见上方输出" >&2

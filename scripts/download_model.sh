@@ -18,7 +18,7 @@ python3 -m pip install --quiet --disable-pip-version-check --target "$VENDOR" hu
   || true
 
 for ep in "${HF_ENDPOINT:-https://huggingface.co}" "https://hf-mirror.com"; do
-  echo "尝试从 $ep 下载 $MODEL_ID ..."
+  echo "尝试从 $ep 下载 $MODEL_ID（支持断点续传；中断后重跑本脚本会继续）..."
   if HF_ENDPOINT="$ep" python3 - "$MODEL_ID" "$MODEL_DIR" <<'PY'
 import sys
 from huggingface_hub import snapshot_download
