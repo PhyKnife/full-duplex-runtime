@@ -50,6 +50,8 @@ class TestP7GpuGateScript(unittest.TestCase):
             "P7_GATE_SETUP_TIMEOUT_S:-7200",
             "-gt 0",
             "download_model.sh --check",
+            "silero_vad",
+            "faster_whisper",
         ):
             self.assertIn(needle, self.text, "脚本缺少关键步骤: " + needle)
 
@@ -113,6 +115,20 @@ class TestP7GpuGateScript(unittest.TestCase):
             inc.mkdir(parents=True)
             (inc / "w.incomplete").write_bytes(b"x")
             self.assertNotEqual(check().returncode, 0, ".incomplete 应判为不完整")
+
+    def test_setup_p7_env_installs_base_runtime_deps(self):
+        # 新镜像缺 numpy：语音依赖用 --no-deps 安装不会补依赖，需显式补齐
+        setup = (ROOT / "scripts" / "setup_p7_env.sh").read_text(encoding="utf-8")
+        self.assertIn("基础运行时依赖", setup)
+        self.assertIn("numpy pyyaml tqdm tokenizers huggingface_hub safetensors packaging requests", setup)
+        self.assertIn("protobuf flatbuffers coloredlogs numpy", setup)
+
+    def test_setup_gpu_env_ensures_transformers_when_torch_skipped(self):
+        # 系统自带 CUDA torch 时 setup_gpu_env 会跳过 torch 安装，但仍需 transformers/accelerate
+        setup = (ROOT / "scripts" / "setup_gpu_env.sh").read_text(encoding="utf-8")
+        self.assertIn("import transformers, accelerate", setup)
+        self.assertIn("--no-deps --upgrade transformers accelerate", setup)
+        self.assertIn("ENSURE_PIP_ARGS", setup)
 
 
 if __name__ == "__main__":

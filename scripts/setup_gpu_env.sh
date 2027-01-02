@@ -69,8 +69,17 @@ if [ "$need_install" = "1" ]; then
     else
       python3 -m pip install "${PIP_COMMON[@]}" "$TORCH_SPEC"
     fi
-    python3 -m pip install "${PIP_COMMON[@]}" transformers accelerate
   fi
+fi
+
+# 系统自带的 CUDA torch 会被上面直接跳过安装，但 transformers/accelerate 仍是 4B 运行必需。
+# 用 --no-deps 安装二者，避免 pip 因依赖解析重复安装/覆盖 torch；其余纯 Python 依赖显式补齐。
+ENSURE_PIP_ARGS=(--disable-pip-version-check --timeout 60 --retries 3 --target "$VENDOR")
+if ! PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 -c "import transformers, accelerate" >/dev/null 2>&1; then
+  echo "确保 transformers/accelerate 可用（--no-deps 安装，避免重复安装 torch）..."
+  python3 -m pip install "${ENSURE_PIP_ARGS[@]}" --no-deps --upgrade transformers accelerate
+  python3 -m pip install "${ENSURE_PIP_ARGS[@]}" --upgrade \
+    numpy pyyaml packaging requests tqdm regex tokenizers safetensors huggingface_hub typer psutil
 fi
 
 PYTHONPATH="$VENDOR${PYTHONPATH:+:$PYTHONPATH}" python3 - <<'PY'

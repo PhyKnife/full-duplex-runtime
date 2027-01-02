@@ -123,6 +123,14 @@ if not torch.cuda.is_available():
     sys.exit(1)
 print("torch", torch.__version__, "| GPU", torch.cuda.get_device_name(0),
       "| VRAM GB", round(torch.cuda.get_device_properties(0).total_memory / 1024 ** 3, 1))
+# 运行时依赖预检（新 GPU 镜像常见缺 numpy/transformers/silero_vad/faster_whisper）
+for mod in ("numpy", "transformers", "silero_vad", "faster_whisper"):
+    try:
+        m = __import__(mod)
+        print(mod, getattr(m, "__version__", "ok"))
+    except Exception as exc:
+        print("错误：%s 不可用：%r（运行 bash scripts/setup_p7_env.sh 补齐，或勿跳过准备步骤）" % (mod, exc), file=sys.stderr)
+        sys.exit(1)
 PY
 if ! MODEL_DIR="$MODEL" bash scripts/download_model.sh --check >/dev/null 2>&1; then
   echo "错误：缺少或不完整的 4B 模型：$MODEL（P7_AUTO_DOWNLOAD=1 下载或手动放置；模型不进 Git；上次中断可重跑续传）" >&2

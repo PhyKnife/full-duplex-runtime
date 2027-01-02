@@ -23,6 +23,16 @@ else
   echo "[core] P7 核心依赖已存在"
 fi
 
+# 新 GPU 镜像常见缺 numpy 等基础运行时依赖：语音依赖用 --no-deps 安装不会自动补，
+# 会导致 silero-vad/onnxruntime/scipy/faster-whisper 在实例化时才报 ModuleNotFoundError。
+if ! PYTHONPATH="$VENDOR" "$PY" -c "import numpy, yaml, tqdm, tokenizers, huggingface_hub, safetensors, packaging, requests" >/dev/null 2>&1; then
+  echo "[core] 补齐基础运行时依赖（numpy/pyyaml/tqdm/tokenizers/huggingface_hub/safetensors/packaging/requests）到 $VENDOR"
+  "$PY" -m pip install "${PIP_OPTS[@]}" --upgrade \
+    numpy pyyaml tqdm tokenizers huggingface_hub safetensors packaging requests
+else
+  echo "[core] 基础运行时依赖已存在"
+fi
+
 if [ "$MODE" = "minimal" ]; then
   echo "[minimal] 跳过语音依赖（Silero/faster-whisper/Piper）与模型下载；P7.2 llm_local 自动测量只需要核心依赖"
   exit 0
@@ -32,7 +42,7 @@ if ! PYTHONPATH="$VENDOR" "$PY" -c "import onnxruntime, ctranslate2, av, faster_
   echo "[voice] 安装语音依赖（onnxruntime/ctranslate2/av/faster-whisper/silero-vad 等，no-deps）"
   "$PY" -m pip install "${PIP_OPTS[@]}" --no-deps --upgrade \
     onnxruntime ctranslate2 av faster-whisper silero-vad scipy \
-    protobuf flatbuffers coloredlogs
+    protobuf flatbuffers coloredlogs numpy
 else
   echo "[voice] 语音依赖已存在"
 fi
