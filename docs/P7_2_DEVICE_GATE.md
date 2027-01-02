@@ -1,0 +1,128 @@
+# P7.2 正式门禁执行清单：4090 + 真机（2027-01-02，给操作人）
+
+> 目标：补齐 P7.2 仍缺的 **4090 Qwen3-4B + 真实 VAD/ASR + 真机（Windows Chrome 真实麦克风/外放）** 门禁；收集 session/log_hash、AEC、align、墙钟延迟与人工听感。
+> 范围/口径不变：P7.1 人工验收 A–F 已通过（iPhone G 由用户决定跳过）；**阈值不因本次结果修改**：align `vad_asr_end` ≤150ms、`decision_audio_lag` ≤150ms、`playback_position` ≤100ms（Piper 服务端 TTS；浏览器 TTS 不适用）、P8 门禁打断响应（hold→停播上报）≤200ms、让出判定 ≤900ms、接话 ≤2000ms、TTFT ≤300ms；P7 首音频暂定合计目标 ≤1.5–2.0s。
+> 未达标/异常如实记录，**不宣称通过**；不贴凭据/私钥；模型/录音/`.cache` 不入库；不改 `docs/P7_1_MANUAL_ACCEPTANCE.md`。
+> 配套工具：`tools/p7_2_device_evidence.py`（汇总组件/AEC/align/审计/墙钟指标）、`tools/align_audio_timeline.py`、`tools/p7_latency_report.py`、`reports/demo_budget.md`（费用/时长）。
+
+## 0. 4090 准备（一次性）
+
+```bash
+cd /root/full-duplex-runtime
+git pull
+bash scripts/setup_p7_env.sh                       # 完整依赖（Piper/ASR 等）
+P7_ASR_MODEL=small bash scripts/setup_p7_env.sh    # 推荐 4090 用 small（已存在则可跳过）
+nvidia-smi
+ls .cache/models/Qwen3-4B-Instruct-2507/config.json
+ls .cache/models/piper/en_US-ljspeech-high/en_US-ljspeech-high.onnx   # 仅 Piper 需要
+```
+
+- [ ] 确认 GPU/依赖/模型就绪；[ ] 记下开始时间（结束后填 `reports/demo_budget.md`）。
+- 可选：`bash scripts/run_p7_gpu.sh` 先跑 4B 自动测量确认接口（stub VAD/ASR；**不替代真机门禁**）。
+
+## 1. 阶段 A：真机 PTT + 4B（真实 VAD/ASR）
+
+**4090 启动（SSH 终端 1）**——先用浏览器 TTS：
+
+```bash
+P7_LLM=qwen3-4b \
+P7_LLM_MODEL=/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507 \
+P7_LLM_DEVICE=cuda P7_LLM_DTYPE=bfloat16 P7_LLM_MAX_NEW_TOKENS=96 \
+P7_VAD=silero P7_ASR=faster-whisper P7_ASR_MODEL=small P7_ASR_LANGUAGE=zh \
+P7_TTS=browser P7_MODE=ptt \
+bash scripts/run_p7_demo.sh
+```
+
+可选再跑一次 Piper：把 `P7_TTS=browser` 换成 `P7_TTS=piper`（服务端 PCM 播放；`playback_position` 应通过 `--strict`）。
+用 `curl -s http://127.0.0.1:8000/health` 确认 `llm_preloaded`/`llm_load_ms`（模型加载在启动时，不等同首轮回复）；先等 warmup/首轮就绪。
+
+**Windows 本机建隧道（SSH 终端 2）**：
+
+```powershell
+ssh -N -L 8000:127.0.0.1:8000 <user>@<4090 公网 IP>
+```
+
+**Windows Chrome 打开 `http://127.0.0.1:8000/`**：
+
+1. 点“连接并开始”，允许 Chrome 麦克风；确认识别/回复链路；记录页面 `session_id`。
+2. 真机麦克风+外放扬声器，**安静房间**，做 **3 轮 PTT**：每轮按住“按住说话”→说 1–2 句中文（1–3 秒）→松开→**等回复/播放完成**（4B 可能需数秒）→下一轮。
+3. 看回复内容是否合理（4B 语义）；浏览器 TTS 是否有声（若无声、或要测服务端 PCM，用上面的 Piper 重启）。
+4. 点“结束会话”，记下 `log_hash`。
+5. （样本量允许时）重复 2–3 个会话；每个会话都要记 `session_id/log_hash`。
+
+**4090 收集（SSH 终端 1，服务端可保持运行或停止后）**：
+
+```bash
+cd /root/full-duplex-runtime
+PYTHONPATH=.cache/vendor:. python3 tools/align_audio_timeline.py --session .cache/p7/sessions/<session_id>
+# 若本次 tts=piper，加 --strict 应通过；浏览器 TTS 通常非 strict（playback_position 不适用）
+PYTHONPATH=.cache/vendor:. python3 tools/p7_2_device_evidence.py \
+  --session .cache/p7/sessions/<sidA> --session .cache/p7/sessions/<sidB> \
+  --metrics reports/p7_2_device_gate_metrics.json \
+  --report reports/p7_2_device_gate_report.md --title "4090+真机 PTT"
+```
+
+## 2. 阶段 B：真机 duplex + AEC + 打断/附和/按钮（真实 VAD/ASR + 4B）
+
+停止阶段 A 服务，**4090 重启**：
+
+```bash
+P7_LLM=qwen3-4b \
+P7_LLM_MODEL=/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507 \
+P7_LLM_DEVICE=cuda P7_LLM_DTYPE=bfloat16 P7_LLM_MAX_NEW_TOKENS=96 \
+P7_VAD=silero P7_ASR=faster-whisper P7_ASR_MODEL=small P7_ASR_LANGUAGE=zh \
+P7_TTS=browser P7_MODE=duplex P7_AEC_CHECK=1 \
+bash scripts/run_p7_demo.sh
+```
+
+（可选 `P7_TTS=piper`；隧道/浏览器同阶段 A。）
+
+操作（真机外放；安静房间）：
+
+- [ ] 点“连接并开始”→ 点“**AEC 回环检查**”，期间保持安静、参考音播放；记录界面 `passed / corr_max / lag_ms / echo_ratio / bargein_allowed`。若失败：如实记录并保持 PTT（不做自动打断）。
+- [ ] 3+ 轮连续对话（每轮等代理说完；期望 `agent_turn_end=completed`、不串话/不重复抢话）。
+- [ ] 代理说长回复时，说“**等等，先停一下，我需要补充一下**”持续 >0.6s：立即停播；时间轴出现 `bargein`、`tts_cancel`、`agent_turn_end=cancelled` 与 `fallback_reason=sustained_user_speech`（`llm_in_progress=false` 时无 `llm_cancel` 属正常）。
+- [ ] 代理说话期间短说“**嗯嗯/好的**”：不应打断、不应另起一轮回复。
+- [ ] 点“**停止播放/打断**”：立即停，回合 `stopped`。
+- [ ] 点“结束会话”，记 `session_id` / `log_hash`。
+
+收集（同阶段 A；duplex 浏览器 TTS 通常非 strict）：
+
+```bash
+PYTHONPATH=.cache/vendor:. python3 tools/align_audio_timeline.py --session .cache/p7/sessions/<duplex_sid>
+PYTHONPATH=.cache/vendor:. python3 tools/p7_2_device_evidence.py \
+  --session .cache/p7/sessions/<ptt_sid...> --session .cache/p7/sessions/<duplex_sid> \
+  --metrics reports/p7_2_device_gate_metrics.json \
+  --report reports/p7_2_device_gate_report.md --title "4090+真机 P7.2"
+```
+
+## 3. 更多样本（4090 自动扩 p50/p95，非真机；与真机分开标注）
+
+```bash
+P7_LLM_MODEL=/root/full-duplex-runtime/.cache/models/Qwen3-4B-Instruct-2507 \
+P7_RUNS=10 bash scripts/run_p7_4b_measure.sh     # 10 会话 × 2 轮 llm_local（stub VAD/ASR + 浏览器 TTS 协议）
+```
+
+- 已有（2027-01-01/02）10 会话×2 轮与 P8/P9 4B 自动门禁结果；如重跑请另起批次/日期，避免覆盖已有报告。
+- **真机 P7.2 样本量建议**：PTT 真机 ≥2–3 会话（≥10 轮）+ duplex 真机 ≥1–2 会话（3+ 轮 + 打断/附和/按钮）；若汇报需要 p50/p95 且 ≥20 条，重复阶段 A/B 多组，并明确区分「真机+4B」/「4090 自动/stub」两类数字。
+- 真机样本 + 自动样本都要在 P7.2 报告分开写，不得混算成正式门禁 p50/p95。
+
+## 4. 结果回传（发给我）
+
+- [ ] `session_id` / `log_hash`（阶段 A、B 全部会话）
+- [ ] 设备/OS/Chrome 版本；网络方式（Wi-Fi / 手机热点 / 4G；若移动网络，附流量）
+- [ ] AEC 结果（`passed/corr_max/lag_ms/echo_ratio/bargein_allowed`）
+- [ ] align 结果（非 strict/strict；`vad_asr_end`、`decision_audio_lag`、`playback_order`、`playback_position`）
+- [ ] `reports/p7_2_device_gate_metrics.json` / `.md`（工具生成；我可以据此更新 `reports/p7_audio_report.md`、PLAN §4、P7.2 结论）
+- [ ] 人工听感/回复质量/打断与附和是否符合预期；任何异常/失败如实记录
+- [ ] 4090 使用时长/费用写入 `reports/demo_budget.md`；**停止实例、关闭 SSH 隧道**
+- 注意：不贴凭据/私钥；模型/录音/`.cache` 不入库；**不改 `docs/P7_1_MANUAL_ACCEPTANCE.md`**。
+
+## 5. 判定口径（不修改）
+
+| 项 | 口径 | 说明 |
+|---|---|---|
+| 对齐 | `vad_asr_end` ≤150ms；`decision_audio_lag` ≤150ms；`playback_order` 无违规；Piper `playback_position` ≤100ms | 浏览器 TTS `playback_position` 不适用→strict 未通过属口径 |
+| 首音频 | 优先墙钟 `speech_end_detect_to_first_audio_ms` / `ptt_release_to_first_audio_ms`；对照 P7 暂定 1.5–2.0s | `event_t` 口径受音频采样时钟漂移影响，仅诊断 |
+| 打断 | hold→客户端 stopped 上报 ≤200ms（P8 门禁）；让出判定 ≤900ms；接话 ≤2000ms；TTFT ≤300ms | 未达标如实记录，不改阈值 |
+| 样本 | 真机与自动样本分开；<20 条不做统计/门禁结论 | 结果不替代 P7.1 人工验收记录 |

@@ -118,7 +118,7 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                    # 服务端 Piper TT
 - **隐私/安全自动审核**：`bash scripts/run_p9_gate.sh`（CPU/stub，约 5s）跑并发/超限/监控 + `audit/privacy_check.py`（无音频/模型二进制入库、无 `.cache`/时间轴入库、无凭据值、默认仅本机、在线语音路径无外部云 API）。
 - **灰度/回滚**：`docs/ROLLBACK.md` 增 P9 项与触发信号；6 级灰度顺序见 `docs/P9.md` §4。
 - 单测新增 `tests/test_p9_gate.py`（8 项），全仓 **164 项**通过。
-- **语音 MVP 退出判定：阻塞，不宣称通过**——P7.1 人工验收 B–F 通过（2027-01-02；iPhone G 由用户决定跳过，未测不计通过）；P7.2 正式门禁仍待 4090 真实 4B+真实 VAD/ASR+真机组合与更多样本；真实网络抖动/WebRTC/Opus 未测；公网部署/隐私合规人工评审自评清单已备（`docs/P9_COMPLIANCE_CHECKLIST.md`，待评审）且会话清理工具 `tools/p7_cleanup_sessions.py` 已落地（默认 dry-run）；P5 LoRA 服务端 smoke（2027-01-01）与 4090 真实 4B 并发/超限/监控自动门禁（2027-01-02，commit `5e9c87f`）已通过，但均不替代真机门禁。
+- **语音 MVP 退出判定：阻塞，不宣称通过**——P7.1 人工验收 B–F 通过（2027-01-02；iPhone G 由用户决定跳过，未测不计通过）；P7.2 正式门禁仍待 4090 真实 4B+真实 VAD/ASR+真机组合与更多样本；真实网络抖动/WebRTC/Opus 未测；公网部署/隐私合规人工评审由用户 2027-01-02 决定按**实验用项目**推进并跳过（不宣称通过/不用于生产；自评清单保留 `docs/P9_COMPLIANCE_CHECKLIST.md`）；会话清理工具 `tools/p7_cleanup_sessions.py` 已落地（默认 dry-run）；P5 LoRA 服务端 smoke（2027-01-01）与 4090 真实 4B 并发/超限/监控自动门禁（2027-01-02，commit `5e9c87f`）已通过，但均不替代真机门禁。
 
 ## 说明
 

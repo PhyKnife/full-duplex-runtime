@@ -358,3 +358,12 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 
 - `tools/p8_jitter_proxy.py` 新增 `--cut-after-ms N`（默认只断第一个连接，重连后的新会话不再断；模拟网络中断）；`tools/p7_browser_e2e.py` 新增 `browser_network_drop`：约 2.5s 后断链 → 前端提示“连接已断开…清空缓冲队列…不会自动重试”、保持未连接 2.5s → 手动点“连接并开始”得到新 session_id → 1 轮 PTT 完成 → 正常结束会话。首会话 `transport_lost`/`session_close=transport_lost`，恢复会话审计/对齐通过且 `session_close=session_end`、无 `transport_lost`。新增 2 项单测。
 - 全量浏览器 E2E 5 场景（ptt/aec_duplex/disconnect/pcm_playback/network_drop）：基线 5/5 通过（44.6s）；本地注入 50ms+0–30ms+250ms/2s 下 5/5 通过（50.3s）。报告 `reports/p7_browser_e2e_report.md`、`p7_browser_e2e_jitter_report.md`、`p7_browser_network_drop_report.md`；文档 `docs/P8.md` §9.2。仍为伪媒体+本地代理模拟，不替代 P7.1/P7.2 正式门禁。
+
+
+### 2027-01-02 追加：4090 已租到；P7.2 真机执行清单/证据工具/流量估算；P9 合规评审按用户决定跳过
+
+- 用户已租到 4090，开始 P7.2 真机+4090 门禁执行。
+- 新增 `docs/P7_2_DEVICE_GATE.md`（可执行清单：4090 `setup_p7_env`、4B+真实 VAD/ASR+Piper/浏览器 TTS 启动、Windows `ssh -N -L 8000:127.0.0.1:8000`、Chrome 真机 PTT 3 轮 / duplex AEC / 打断/附和/按钮、`tools/p7_2_device_evidence.py` 回收、`run_p7_4b_measure.sh` 扩样本、结果回传与判定口径）；`docs/P7_2_RUNBOOK.md` 增执行清单指引与 §7 移动/远程流量估算。
+- 新增 `tools/p7_2_device_evidence.py` + 单测（一次汇总多会话的组件/UA/AEC/align 非strict+strict/审计/墙钟指标，输出 MD+JSON，明确非正式门禁结论）。
+- 流量估算（现行 WS PCM16）：上行 32KB/s；服务端 TTS 下行 32KB/s；决策 JSON 常驻约 3.1KB/s（≈11MB/h）；PTT 每轮约 0.12MB（浏览器 TTS）/0.24MB（Piper）；duplex 10min 约 21/30.7MB；最坏 1h 全双工+Piper ≈241MB；`adb reverse` USB 不计蜂窝流量。
+- P9 合规评审：用户决定本项目按**实验用项目**推进，跳过该人工评审（不宣称通过/不用于生产；清单保留，将来公网部署仍需评审）。P9/P7.2 剩余阻塞只剩 P7.2 正式门禁与真实网络/WebRTC/Opus。

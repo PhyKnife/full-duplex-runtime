@@ -84,7 +84,7 @@
 - 延迟拆账（VAD + ASR + LLM 首 token + TTS 首包 + 网络抖动）、并发会话、监控埋点、隐私与安全审核、灰度与回滚。
 - 退出条件：语音 MVP 门禁报告通过。
 
-> **P9.0 状态（2027-01-01）**：本地自动部分已完成（并发/超限保护、`/metrics` 监控、隐私/安全自动审核、灰度/回滚 SOP、汇总报告，见 `docs/P9.md`、`reports/p9_gate_report.md`）；**语音 MVP 退出仍阻塞**（P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、公网合规评审；P7.1 人工验收 B–F 于 2027-01-02 通过、iPhone G 由用户决定跳过不计通过；4090 真实 4B 并发/性能自动门禁已于 2027-01-02 通过但不替代真机门禁），不宣称通过。
+> **P9.0 状态（2027-01-01）**：本地自动部分已完成（并发/超限保护、`/metrics` 监控、隐私/安全自动审核、灰度/回滚 SOP、汇总报告，见 `docs/P9.md`、`reports/p9_gate_report.md`）；**语音 MVP 退出仍阻塞**（P7.2 真实设备正式门禁与更多样本、真实网络抖动/WebRTC/Opus、公网合规评审（用户 2027-01-02 决定按实验用项目跳过，不宣称通过/不用于生产）；P7.1 人工验收 B–F 于 2027-01-02 通过、iPhone G 由用户决定跳过不计通过；4090 真实 4B 并发/性能自动门禁已于 2027-01-02 通过但不替代真机门禁），不宣称通过。
 
 依赖：P0 → P1 → P2 → P3 → P4 → P5 → P6 → P7 → P8 → P9；P7 可在 P4–P6 期间并行准备，P8 依赖 P7。
 
@@ -238,6 +238,9 @@
 | 浏览器服务端 PCM 抖动端到端探测（2027-01-02，headless Chromium+本地注入） | `web/p7/app.js` 增加 `window.P7_WS_URL` 测试注入点（默认同源 /ws）；`tools/p7_browser_e2e.py` 新增 `browser_pcm_playback` 场景（服务端 Piper PCM + ServerPcmPlayer WebAudio）与 `--net-*`（拉起 `p8_jitter_proxy.py`；点“结束会话”等待 `session_end`；代理一端结束后 2s 排空修复 `transport_lost` 竞态）；新增 `scripts/run_p7_browser_pcm_probe.sh` 与 1 项单测。结果（每会话 1 轮，n=3）：基线 gap 539.2/469.2/520.6ms；注入 50ms+0–30ms+250ms/2s gap 450.9/433.1/425.2ms；全通过、`playback_position` 通过、无 transport_lost。非真实网络/扬声器听感，不替代 P7.1/P7.2 正式门禁；报告 `reports/p7_browser_pcm_{baseline,jitter}_report.md`、`p7_browser_e2e_report.md`（4 场景全过） |
 
 | 浏览器断网/手动重连与全量注入 E2E（2027-01-02，headless Chromium+本地代理） | `p8_jitter_proxy.py` 增 `--cut-after-ms N`（默认只切第一个连接；模拟网络中断）；`p7_browser_e2e.py` 增 `browser_network_drop`（代理断链→降级提示/清播放队列/不自动重试/保持未连接→手动重连获得新 session_id→1 轮 PTT 完成→正常 session_end；首会话 transport_lost、恢复会话无 transport_lost）；新增 2 项单测。全量浏览器 E2E 5 场景：基线 5/5 通过（44.6s）、注入 50ms+0–30ms+250ms/2s 下 5/5 通过（50.3s）；报告 `reports/p7_browser_e2e_report.md`、`p7_browser_e2e_jitter_report.md`、`p7_browser_network_drop_report.md`。仍为伪媒体/本地模拟，不替代 P7.1/P7.2 正式门禁 |
+
+| P7.2 4090+真机执行清单与证据回收工具（2027-01-02，本地） | 新增 `docs/P7_2_DEVICE_GATE.md`（4090 启动 4B+真实 VAD/ASR+Piper/浏览器 TTS、Windows SSH 隧道、真机 PTT/duplex AEC/打断/附和/按钮、更多样本、结果回传与判定口径）；新增 `tools/p7_2_device_evidence.py`（会话组件/UA/AEC/align 非strict+strict/审计/墙钟延迟摘要；`--session` 多次、`--metrics`/`--report`）+ `tests/test_p7_2_device_evidence.py`；`docs/P7_2_RUNBOOK.md` 增 §7 移动/远程链路流量估算（上行 32KB/s、服务端 TTS 下行 32KB/s、决策 JSON 常驻约 3.1KB/s≈11MB/h；PTT 一轮 ~0.12MB(浏览器TTS)/~0.24MB(Piper)；duplex 10min ~21/30.7MB；最坏 1h 全双工+Piper ~241MB）。用户已租到 4090，待执行 |
+| P9 合规评审跳过（2027-01-02，用户决定） | 用户决定：本项目按**实验用项目**推进，跳过 P9 公网/隐私合规人工评审；不宣称合规通过、不用于公网/生产部署；自评清单 `docs/P9_COMPLIANCE_CHECKLIST.md` 保留为将来公网部署前的评审清单（状态已标注“已跳过评审（用户决定）”）。P9/P7.2 剩余阻塞：P7.2 正式门禁（4090 4B+真机+更多样本）、真实网络样本/WebRTC/Opus。README/HANDOFF/P9 同步 |
 
 ## 10. 待决策事项
 
