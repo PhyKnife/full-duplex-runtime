@@ -392,3 +392,12 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 延迟：TTFT p50 69.0 / p95 86.1ms（≤300 通过）；`first_tts_text_ms` p50 263.5 / p95 467.0ms；`playback_started_ms` p50 623.5 / p95 720.0ms。首音频墙钟：`speech_end_detect_to_first_audio_ms` p50 2491.0 / p95 3327.9ms；`ptt_release_to_first_audio_ms` p50 1983.0 / p95 3207.9ms——**超过 P7 暂定 1.5–2.0s 目标**；瓶颈为 ASR 收尾 `asr_commit_after_speech_end_detect_ms` p50 1575.0 / p95 2584.2ms，LLM/TTS 不是瓶颈；event 口径 `first_audio_after_speech_end_event_ms` p50 2751.0 / p95 3609.1 仅诊断。
 - 样本：仅 1 PTT 会话 4 回合，低于清单建议的真机样本量（PTT ≥2–3 会话 ≥10 回合；duplex ≥1–2 会话）；声学 AEC（duplex）、打断/附和/停止按钮尚未测（AEC=-）；Piper 未测（新镜像 `piper-phonemize 1.1.0` 无当前 Python wheel）。原始 `reports/p7_2_device_gate_metrics.json` / `p7_2_device_gate_report.md` 待从 4090 推送后在本地核对。
 - 判定：**P7.2 正式门禁仍阻塞，不宣称通过**；首音频未达暂定目标如实记录；下一步最小必需：duplex 阶段 B（AEC 检查、3+ 轮、>0.6s 持续说话打断、短“嗯嗯/好的”不打断、停止按钮），并尽量补 2 个 PTT 会话到 ≥10 回合；人工听感/设备/OS/Chrome/网络方式与 4090 费用待补。
+
+### 2027-01-02 追加：4090 真机 duplex 会话证据（阶段 B，浏览器 TTS）与 P7.2 缺口
+
+- 会话：`p7-20270102-214043-f131c5`，`log_hash=70d40712a1f444903cfc4497a8a14894e2f51c55bbce15e4d56115d74e2373f2`；mode=duplex；8 回合（completed 6 / cancelled 1（打断）/ stopped 1（停止按钮））；bargein=1、护栏让出=1；浏览器 Windows Chrome 159；AEC 回环 `passed=true, corr_max=0.0488, lag_ms=285.6, echo_ratio=0.005, bargein_allowed=true`（**通过**）；审计通过。
+- 人工确认：AEC 通过；连续对话正常无重复；长回复时持续说话 >0.6s 立即停播，出现 `bargein`/`tts_cancel`/`agent_turn_end=cancelled`；`fallback_reason=sustained_user_speech` 记录在 **decision** 记录（`yield_guard=true`；本次护栏让出=1），不在 bargein/agent_turn_end 上；短“嗯嗯/好的”不打断；停止按钮立即停（stopped）；会话正常结束。
+- 对齐：timeline_integrity 通过；decision_audio_lag max tick 93ms（≤150 通过）；playback_order 11/11 违规 0；`playback_position` 不适用；**`vad_asr_end` 未通过：n=9，最大偏差 1500ms（阈值 150ms）** → duplex align 未通过、strict 未通过；原因待查（需 align `违规明细`：可能是双工下未配对的 speech_end 造成 FIFO 配对错位，或真实 ASR 末词结束偏差；不预先改阈值/对齐逻辑）。
+- 延迟：duplex TTFT p50 72 / p95 88.5ms（≤300 通过）；`speech_end_detect_to_first_audio_ms` p50 2622.5 / p95 3975.8ms（跨两会话 n=12 p50 2622.5 / p95 3954.0）；`asr_commit_after_speech_end_detect_ms` p50 1600 / p95 3290.2ms；`bargein_after_speech_start_detect_ms` 478ms（≤900 让出判定）；`playback_stop_after_speech_start_detect_ms` 631ms → 推算 hold→停播上报 ≈153ms（≤200 P8 门禁，待时间轴确认）；首音频仍超 P7 暂定 1.5–2.0s。
+- 证据归档：`reports/p7_2_device_gate_metrics.json`、`reports/p7_2_device_gate_report.md`（2 会话/12 回合，用户回传附件复制入仓）；原始 `.cache/p7/sessions/...` 仅在 4090，不入库。
+- 判定：**P7.2 仍阻塞，不宣称通过**：duplex 对齐门禁 `vad_asr_end` 有 1 项未通过（最大 1500ms）需定位；PTT 样本仍仅 1 会话 4 回合（用户稍后补）；Piper 未测（新镜像 `piper-phonemize` 无当前 Python wheel）；设备/网络/费用待补。
