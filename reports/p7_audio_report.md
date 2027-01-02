@@ -227,3 +227,4 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - 说明：旧会话时间轴是修复前记录，重放 align 仍显示旧偏差；需用新会话复测。若清晰单句仍 >150ms，保留 `session_id` 继续查 VAD 尾部能量/ASR 词尾估计。
 - **追加（同日，新会话 `p7-20270102-143341-4198df`）**：`vad_asr_end` 仍失败（n=2，最大偏差 968ms；第二对 112ms 正常）。定位为**首帧懒加载 `SileroVAD` 阻塞事件循环**：`import torch` 实测约 1.06s，导致约 1s 音频被压缩成 12ms 时间戳（首帧 989ms、后续 2077–2089ms 突发）；ASR preroll 以压缩后的帧时间起算段起点、VAD 以流首帧起算，两者锚点差约 1s。
 - **修复 2**：新增 `warmup_silero_vad()` 在服务端启动预加载（导入/加载/推理一次）；`make_session` 在建会话时（`session_ready` 之前）为每个会话预加载独立 Silero 模型，首帧不再阻塞。未改 150ms 阈值/对齐口径。真实冒烟首帧时间戳恢复 ~40ms 间隔（82/123/163/204…），`vad_asr_end` 40ms 通过；全仓 175 项（1 skipped）通过。**旧会话时间轴不追溯，需重启服务端后用新会话复测。**
+- **复测（用户确认）**：新会话 `p7-20270102-143733-f19efe` 对齐通过（`vad_asr_end` n=2 最大 100ms、`decision_audio_lag` 0ms、`playback_order` 通过）；P7.1 手动 Case C 复测通过，人工验收结论以用户本地记录为准。
