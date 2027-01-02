@@ -144,6 +144,10 @@ if [ "$TTS" = "piper" ] && [ ! -f "$PIPER_MODEL" ]; then
   echo "错误：P7_TTS=piper 但缺少 Piper 声音模型：$PIPER_MODEL（运行 P7_ASR_MODEL=$ASR_MODEL bash scripts/setup_p7_env.sh 下载，或改用 P7_TTS=browser）" >&2
   exit 1
 fi
+if [ "$TTS" = "piper" ] && ! python3 -c "import piper" >/dev/null 2>&1; then
+  echo "错误：P7_TTS=piper 但 piper 不可用（piper-phonemize 1.1.0 无当前 Python 版本 wheel，常见于 3.12+）；改用 P7_TTS=browser，或换 Python 3.10/3.11 环境" >&2
+  exit 1
+fi
 echo "模型就绪：4B=$MODEL | ASR=$ASR_MODEL | TTS=$TTS"
 if [ "$PHASE" = "check" ]; then
   echo "环境/模型检查通过（未启动服务）。下一步：bash scripts/run_p7_2_device_gate_gpu.sh ptt 或 duplex"

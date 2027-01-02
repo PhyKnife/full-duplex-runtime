@@ -181,6 +181,18 @@ class TestP7GpuGateScript(unittest.TestCase):
         self.assertNotIn("regex tokenizers safetensors", setup)
         self.assertIn("ENSURE_PIP_ARGS", setup)
 
+    def test_setup_p7_env_downloads_without_curl(self):
+        # 新 GPU 镜像常无 curl：样本/Piper 声音下载需回退到 python urllib
+        setup = (ROOT / "scripts" / "setup_p7_env.sh").read_text(encoding="utf-8")
+        self.assertIn("fetch_url()", setup)
+        self.assertIn("urllib.request", setup)
+        self.assertNotIn("curl -sL -o", setup)
+        # Piper 不可用（piper-phonemize 无当前 Python wheel）时给出明确提示但不阻断
+        self.assertIn("piper-phonemize 1.1.0 只有部分 Python 版本", setup)
+        # P7_TTS=piper 时门禁预检 piper 可导入
+        self.assertIn('import piper', self.text)
+        self.assertIn("piper-phonemize 1.1.0 无当前 Python 版本 wheel", self.text)
+
 
 if __name__ == "__main__":
     unittest.main()

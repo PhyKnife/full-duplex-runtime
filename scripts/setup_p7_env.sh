@@ -14,6 +14,23 @@ MODE="${P7_DEPS:-full}"
 PIP_OPTS=(--target "$VENDOR" --no-cache-dir --timeout 60 --retries 2)
 mkdir -p "$VENDOR"
 
+fetch_url() {  # $1=url $2=dest；优先 curl，新镜像常无 curl 时回退到 python urllib
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -o "$2" "$1"
+    return $?
+  fi
+  PYTHONPATH="$VENDOR" "$PY" - "$1" "$2" <<'PY'
+import sys, urllib.request
+url, dest = sys.argv[1], sys.argv[2]
+with urllib.request.urlopen(url, timeout=120) as resp, open(dest, "wb") as f:
+    while True:
+        chunk = resp.read(1 << 20)
+        if not chunk:
+            break
+        f.write(chunk)
+PY
+}
+
 if ! PYTHONPATH="$VENDOR" "$PY" -c "import fastapi, starlette, uvicorn, websockets" >/dev/null 2>&1; then
   echo "[core] 安装 P7 核心依赖（fastapi 0.115.6 / starlette 0.41.3 / uvicorn / websockets）到 $VENDOR"
   "$PY" -m pip install "${PIP_OPTS[@]}" --upgrade \
@@ -71,7 +88,7 @@ if ! PYTHONPATH="$VENDOR" "$PY" -c "import piper, piper_phonemize" >/dev/null 2>
     if ! "$PY" -m pip install "${PIP_OPTS[@]}" --no-deps --upgrade \
       --extra-index-url "${P7_EXTRA_INDEX_URL:-https://pypi.org/simple}" \
       "piper-tts==1.2.0" "piper-phonemize==1.1.0"; then
-      echo "警告：Piper 仍未安装；P7_TTS=piper 不可用，但浏览器 SpeechSynthesis/P7.2 自动测量不受影响" >&2
+      echo "警告：Piper 仍未安装；P7_TTS=piper 不可用。piper-phonemize 1.1.0 只有部分 Python 版本的 wheel（如 cp310；当前 $($PY --version 2>&1) 常见为 3.12+ 无 wheel）。P7_TTS=browser 的 P7.2 真机门禁与自动测量不受影响。" >&2
     fi
   fi
 else
@@ -107,16 +124,16 @@ PY
     echo "警告：faster-whisper 未安装，跳过 ASR 模型下载" >&2
   fi
   if [ ! -f "$ROOT/.cache/p7/samples/asr_dummy.flac" ]; then
-    curl -sL -o "$ROOT/.cache/p7/samples/asr_dummy.flac" \
-      "https://hf-mirror.com/datasets/Narsil/asr_dummy/resolve/main/1.flac" || \
+    fetch_url "$HF_ENDPOINT/datasets/Narsil/asr_dummy/resolve/main/1.flac" \
+      "$ROOT/.cache/p7/samples/asr_dummy.flac" || \
       echo "警告：样本下载失败（仅影响 real 冒烟；stub 冒烟不受影响）" >&2
   fi
   echo "[models] 下载 Piper 声音模型 en_US-ljspeech-high（piper-tts 1.2.0 MIT、piper-phonemize MIT、LJSpeech public domain）"
   mkdir -p "$ROOT/.cache/models/piper/en_US-ljspeech-high"
   for f in en_US-ljspeech-high.onnx en_US-ljspeech-high.onnx.json; do
     if [ ! -f "$ROOT/.cache/models/piper/en_US-ljspeech-high/$f" ]; then
-      curl -sL -o "$ROOT/.cache/models/piper/en_US-ljspeech-high/$f" \
-        "https://hf-mirror.com/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/$f" || \
+      fetch_url "$HF_ENDPOINT/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/$f" \
+        "$ROOT/.cache/models/piper/en_US-ljspeech-high/$f" || \
         echo "警告：Piper 声音模型下载失败（仅影响 tts_piper 冒烟/本地 TTS）" >&2
     fi
   done
