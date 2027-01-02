@@ -373,6 +373,8 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                 t = clock.now_ms()
                 if raw.get("bytes") is not None:
                     await session.push_audio(raw["bytes"], t)
+                    # 让出事件循环：双工音频突发处理时避免 ticker/收包互相饿死（decision_audio_lag）
+                    await asyncio.sleep(0)
                     continue
                 text = raw.get("text")
                 if text is None:
@@ -496,7 +498,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--aec-check", action="store_true",
                     help="会话先做回环检查（客户端播放参考音并采集麦克风），通过后才允许 duplex 打断判定")
     ap.add_argument("--policy", default="sft", choices=["sft", "rule"])
-    ap.add_argument("--tick-ms", type=int, default=120)
+    ap.add_argument("--tick-ms", type=int, default=100,
+                    help="决策 tick 间隔（毫秒；设计范围 100–150，默认 100 留出 decision_audio_lag 余量）")
     ap.add_argument("--ready-window-ms", type=int, default=3000)
     ap.add_argument("--bargein-min-user-ms", type=int, default=600,
                     help="duplex+AEC 下用户持续说话（非附和）超过该时长 → 护栏让出")

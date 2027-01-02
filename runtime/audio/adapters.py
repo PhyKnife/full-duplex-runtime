@@ -147,8 +147,9 @@ class VADAdapter(abc.ABC):
     name = "vad-base"
 
     @abc.abstractmethod
-    def push(self, frame: bytes, t_ms: int) -> list[VadEvent]:
-        """喂一帧音频（t_ms 为帧结束的会话时间），返回新产生的边界事件。"""
+    def push(self, frame: bytes, t_ms: int, audio_t_ms: int | None = None) -> list[VadEvent]:
+        """喂一帧音频（t_ms 为帧结束的墙钟会话时间；audio_t_ms 为同源音频采样时钟，
+        用于 event_t_ms，避免双工长会话中采样时钟与墙钟漂移混用）。"""
 
     def flush(self, t_ms: int) -> list[VadEvent]:
         """音频流结束/按键抬起时强制结束当前语音段。"""
@@ -174,13 +175,17 @@ class StubVAD(VADAdapter):
         self._last_speech_t: int | None = None
         self._pending_prob = 0.0
         self._pending_energy = 0.0
+        self._last_wall_t = 0
 
     def _prob(self, energy: float) -> float:
         if self.threshold <= 0:
             return 1.0 if energy > 0 else 0.0
         return float(min(1.0, energy / (self.threshold * 3.0)))
 
-    def push(self, frame: bytes, t_ms: int) -> list[VadEvent]:
+    def push(self, frame: bytes, t_ms: int, audio_t_ms: int | None = None) -> list[VadEvent]:
+        wall = int(t_ms)
+        at = int(audio_t_ms) if audio_t_ms is not None else wall
+        self._last_wall_t = wall
         dur = frame_duration_ms(frame)
         energy = pcm16_rms(frame)
         prob = self._prob(energy)
@@ -189,10 +194,10 @@ class StubVAD(VADAdapter):
         if not self._speaking:
             if is_speech:
                 if self._speech_start_t is None:
-                    self._speech_start_t = t_ms - dur
+                    self._speech_start_t = at - dur
                     self._speech_ms = 0.0
                 self._speech_ms += dur
-                self._last_speech_t = t_ms
+                self._last_speech_t = at
                 self._pending_prob = prob
                 self._pending_energy = energy
                 if self._speech_ms >= self.min_speech_ms:
@@ -202,7 +207,7 @@ class StubVAD(VADAdapter):
                         VadEvent(
                             "speech_start",
                             int(self._speech_start_t),
-                            detect_t_ms=int(t_ms),
+                            detect_t_ms=wall,
                             prob=round(prob, 4),
                             energy=round(energy, 4),
                         )
@@ -213,12 +218,12 @@ class StubVAD(VADAdapter):
                 self._last_speech_t = None
         else:
             if is_speech:
-                self._last_speech_t = t_ms
+                self._last_speech_t = at
                 self._silence_ms = 0.0
             else:
                 self._silence_ms += dur
                 if self._silence_ms >= self.min_silence_ms:
-                    end_t = self._last_speech_t if self._last_speech_t is not None else t_ms - dur
+                    end_t = self._last_speech_t if self._last_speech_t is not None else at - dur
                     self._speaking = False
                     self._silence_ms = 0.0
                     self._speech_start_t = None
@@ -228,7 +233,7 @@ class StubVAD(VADAdapter):
                         VadEvent(
                             "speech_end",
                             int(end_t),
-                            detect_t_ms=int(t_ms),
+                            detect_t_ms=wall,
                             prob=round(prob, 4),
                             energy=round(energy, 4),
                         )
@@ -259,7 +264,7 @@ class StubVAD(VADAdapter):
                 VadEvent(
                     "speech_start",
                     int(self._speech_start_t),
-                    detect_t_ms=int(self._speech_start_t),
+                    detect_t_ms=int(self._last_wall_t or t_ms),
                     prob=round(self._pending_prob, 4),
                     energy=round(self._pending_energy, 4),
                 )
@@ -343,11 +348,12 @@ class SileroVAD(VADAdapter):
             return float(out.item())
         return float(out)
 
-    def push(self, frame: bytes, t_ms: int) -> list[VadEvent]:
+    def push(self, frame: bytes, t_ms: int, audio_t_ms: int | None = None) -> list[VadEvent]:
         self._load()
         dur = frame_duration_ms(frame)
         if self._stream_start_t is None:
-            self._stream_start_t = float(t_ms - dur)
+            anchor = int(audio_t_ms) if audio_t_ms is not None else int(t_ms)
+            self._stream_start_t = float(anchor - dur)
         events: list[VadEvent] = []
         self._buf += frame
         while len(self._buf) >= VAD_CHUNK_BYTES:

@@ -192,6 +192,7 @@ class TestBargeinAndAecGate(AudioSessionTestBase):
                 bargein_msg = [m for m in transport.json_messages if m.get("type") == "bargein"]
                 self.assertTrue(bargein_msg)
                 self.assertIn("tts_cancel", transport.types())
+                self.assertIn("tts_cancel", types)
                 # interrupted → yielding → listening（同一次 tick 内 normalize 最多收敛 3 步）
                 clock.now = t + 40
                 await s.tick(clock.now)
@@ -339,6 +340,46 @@ class TestSaveAudioDebug(AudioSessionTestBase):
                     self.assertEqual(w.getsampwidth(), 2)
                     self.assertEqual(w.getframerate(), 16000)
                     self.assertEqual(w.getnframes(), 16000 * 200 // 1000)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestSustainedSpeechGuardUsesAudioClock(AudioSessionTestBase):
+    async def test_guard_not_triggered_by_wall_clock_drift(self):
+        """双工长会话墙钟/采样时钟漂移时，持续说话护栏按音频采样时长（≥600ms）而不是墙钟。"""
+        with tempfile.TemporaryDirectory() as td:
+            long_reply = "这是一段很长的回复，用来测试墙钟漂移下护栏是否按音频时长判断，不会因为墙钟更快而提前让出。"
+            s, clock, transport = await self.make_session(
+                td, session_id="guard-drift", mode="duplex", aec_ok=True, policy="rule",
+                llm=StubLLM(reply=long_reply, first_delay_ms=0, chunk_delay_ms=1000, chunk_chars=1),
+            )
+            try:
+                t = await self.user_turn(s, clock, 0)
+                await asyncio.sleep(0.02)
+                self.assertTrue(s.agent_speaking, "第一句应触发代理说话")
+                first_guard_frame = None
+                # 模拟墙钟每帧跳 200ms（远大于 40ms 音频采样）；旧实现按墙钟会在 ~320ms 音频时就误触发
+                for i in range(1, 19):
+                    clock.now += 200
+                    await s.push_audio(tone_frames(40)[0], clock.now)
+                    await s.tick(clock.now)
+                    guards = [
+                        d for d in s.decision_records()
+                        if d.get("fallback_reason") == "sustained_user_speech"
+                    ]
+                    if guards:
+                        first_guard_frame = i
+                        break
+                self.assertIsNotNone(first_guard_frame, "持续音频语音应最终触发护栏")
+                self.assertGreaterEqual(
+                    first_guard_frame, 15,
+                    "护栏应按音频采样时长判断（≥600ms≈15 帧），不应被墙钟漂移提前触发",
+                )
+                self.assertFalse(s.agent_speaking)
+                await s.close(clock.now + 100)
+                ok, msg = verify_timeline(s.recorder.records)
+                self.assertTrue(ok, msg)
             finally:
                 if not s._closed:
                     await s.close(clock.now + 1000)

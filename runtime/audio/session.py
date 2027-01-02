@@ -373,7 +373,7 @@ class SessionOrchestrator:
             self._record("frame", t_ms, n_bytes=len(frame), ms=len(frame) // 2 * 1000 // 16000)
             self._advance_audio_clock(t_ms, len(frame) // 2 * 1000 // 16000)
             asr_t = self._audio_now_ms if self._audio_now_ms is not None else t_ms
-            for ev in self.vad.push(frame, t_ms):
+            for ev in self.vad.push(frame, t_ms, audio_t_ms=asr_t):
                 await self._handle_vad_event(ev, t_ms)
             speech = self.user_speaking
             if self._asr_async:
@@ -413,11 +413,6 @@ class SessionOrchestrator:
 
     async def _handle_vad_event(self, ev: VadEvent, t_ms: int) -> None:
         detect = int(ev.detect_t_ms or t_ms)
-        # VAD 的 event_t_ms 是音频采样时钟；换算到墙钟（用当前帧“墙钟-采样时钟”漂移补偿），
-        # 让持续说话时长（sustained_user_speech 护栏）在双工长会话漂移下不被放大。
-        drift = 0
-        if self._audio_now_ms is not None:
-            drift = int(t_ms) - int(self._audio_now_ms)
         self._record(
             "vad",
             t_ms,
@@ -444,7 +439,8 @@ class SessionOrchestrator:
         if ev.kind == "speech_start":
             self._utterance_seq += 1
             self.user_speaking = True
-            self.user_speech_start_ms = int(ev.t_ms) + drift
+            # 用音频采样时钟记录起点（与 _audio_now_ms 同源，护栏时长不受墙钟漂移影响）
+            self.user_speech_start_ms = int(ev.t_ms)
             self.user_partial_text = ""
         elif ev.kind == "speech_end":
             self.user_speaking = False
@@ -678,9 +674,11 @@ class SessionOrchestrator:
         state_before = self.state
 
         # 2) 在线语义状态（与 IR 同字段 + 启发式）
-        user_speech_ms = max(0, t - self.user_speech_start_ms) if (
-            self.user_speaking and self.user_speech_start_ms is not None
-        ) else 0
+        if self.user_speaking and self.user_speech_start_ms is not None:
+            speech_now = self._audio_now_ms if self._audio_now_ms is not None else t
+            user_speech_ms = max(0, int(speech_now) - int(self.user_speech_start_ms))
+        else:
+            user_speech_ms = 0
         silence_ms = max(0, t - self.last_user_end_ms) if self.last_user_end_ms is not None else 0
         semantic_state = build_semantic_state(
             user_speaking=self.user_speaking,
@@ -1018,6 +1016,7 @@ class SessionOrchestrator:
             return
         t = int(t_ms)
         turn_id = self._agent_turn_id
+        llm_in_progress = not self._agent_done
         if record_bargein:
             self._record(
                 "bargein",
@@ -1028,6 +1027,7 @@ class SessionOrchestrator:
                 user_speaking=self.user_speaking,
                 state_before=self.state,
                 agent_speaking=self.agent_speaking,
+                llm_in_progress=llm_in_progress,
             )
             await self._send(
                 {
@@ -1038,6 +1038,14 @@ class SessionOrchestrator:
                     "t_ms": t,
                 }
             )
+        self._record(
+            "tts_cancel",
+            t,
+            turn_id=turn_id,
+            reason=reason,
+            source=source,
+            llm_in_progress=llm_in_progress,
+        )
         await self._send(
             {"type": "tts_cancel", "turn_id": turn_id, "reason": reason, "t_ms": t}
         )

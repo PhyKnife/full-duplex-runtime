@@ -239,3 +239,9 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - 修复：① `SileroVAD.push` 的起点与持续判定统一要求 `prob≥threshold 且 energy≥energy_floor`（低能量近静音不再触发语音段、不再喂 ASR）；② 会话维护与 VAD 同源的音频采样时钟，`user_speech_start_ms` 用当前帧“墙钟−采样时钟”漂移补偿换算到墙钟，护栏时长在漂移下不再被放大；③ 送入 ASR 的帧时间改用同一音频采样时钟（与 VAD 同源），消除长双工会话 VAD/ASR 锚点漂移；④ CPU 演示默认 ASR partial 间隔 600→1500ms（`--asr-partial-ms`/`P7_ASR_PARTIAL_MS`），减少分块转写抢占 CPU。
 - 验证：新增“低能量近静音不触发 speech_start”单元测试；全仓 **181 项（1 skipped）**通过；`--scenario real` 真 VAD/ASR 冒烟全项通过（`vad_asr_end`/`decision_audio_lag`/`playback_order`）。
 - 说明：该会话 AEC 检查结果仍有效（基于原始麦克风与参考音对比），D3/D4 需重启服务端后用新会话复测；若仍“识别到其他声音”，可能是真实环境声源（他人说话/电视等，VAD 会捕捉），建议安静房间；排查时保留 `P7_SAVE_AUDIO=1`。
+- **Case D 第二次会话（`p7-20270102-154754-612c8b`）追加修复（2027-01-02）**：
+  - `decision_audio_lag` 未通过（n=11，最大 381ms）：双工音频突发时 WebSocket 收包循环连续处理队列帧，饿死 ticker；修复：收包循环每帧 `await asyncio.sleep(0)` 让出事件循环，默认 tick 120→**100ms**（仍在 P7 设计 100–150ms 范围）。
+  - 附和不打断偶发失败（“嗯嗯嗯”约 512ms、“好的”约 448ms 被误断）：护栏原来用墙钟算持续说话时长，而双工时钟漂移（会话音频 167.6s vs 墙钟 162.4s，末段采样时钟领先墙钟约 5.1s）把短附和放大到 >600ms；修复：VAD 适配器 `push(frame, t_ms, audio_t_ms=...)`，Stub/Silero 均用同一音频采样时钟产生 `event_t_ms`（墙钟只作 detect_t），`user_speech_ms` 改为 `_audio_now_ms − speech_start(音频时钟)`。短附和不再误触发；真正持续非附和的音频 ≥600ms 才让出。
+  - 时间轴缺 `tts_cancel` 且 `llm_cancel` 判定易混：`_cancel_agent` 现在写 `tts_cancel` 时间轴记录，并在 `bargein`/`tts_cancel` 记录 `llm_in_progress`；`llm_cancel` 仅在 LLM 仍在流式生成时出现（LLM 已 `llm_done`、仅 TTS 播放被打断时不出现，属正常）。
+  - 本次会话核对：`vad_asr_end` 通过（n=12，最大 52ms）；4 次 policy bargein 的决策均有 `fallback_reason=sustained_user_speech`（t=8353/18204/53770/62653，其中 53770/62653 是短附和被墙钟漂移误断——已修）；`agent_turn_end` 统计 completed 4 / cancelled(bargein) 4 / stopped(按钮) 3；AEC passed 仍有效。D4“代理说完停下等下一句”为正常轮次等待；若复测仍有非预期中断再查。
+  - 验证：全仓 **182 项（1 skipped）**通过；真实冒烟、P8/P9 stub 门禁与浏览器伪媒体 E2E 回归均通过。需重启服务端后重新测试 D3/D4/D5。
