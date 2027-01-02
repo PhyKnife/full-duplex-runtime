@@ -261,3 +261,4 @@ P0–P6、P7.0、P7.1 自动部分、P7.2 自动测量与语义离线对照、P8
 - 修复：`runtime/audio/adapters.py` 中 `SileroVAD.flush()`（会话 `on_audio_end`/`ptt_up` 会调用）重置采样流时钟与尾帧缓冲，下一次按下按新的会话时间重新锚定；连续流内仍用采样时钟（与 ASR 同基准、抗调度抖动）。未改 150ms 阈值/对齐口径。
 - 回归：新增 `tests/test_audio_adapters.py::TestSileroVADClock`（2 项）；`tools/p7_smoke.py --scenario real` `vad_asr_end` 40ms（通过）；全仓 175 项（1 skipped）通过。
 - 提醒：修复前的旧会话时间轴不会被改写，重放仍显示旧偏差；需**重启服务端**后用新会话复测。若清晰单句仍 >150ms，保留 `session_id` 继续排查 VAD 尾部能量/ASR 词尾估计。
+- **追加（新会话 `p7-20270102-143341-4198df`，n=2 最大 968ms）**：定位为首帧懒加载 `SileroVAD`（`import torch` 约 1.06s）阻塞事件循环 → ~1s 音频时间戳被压缩（首帧 989ms、后续 2077–2089ms 突发），ASR preroll 与 VAD 流首帧锚点差约 1s。修复：`warmup_silero_vad()` 服务端启动预热 + `make_session` 建会话时预加载每会话 Silero 模型（`session_ready` 之前）；真实冒烟首帧间隔恢复 40ms、`vad_asr_end` 40ms 通过。仍未改阈值/对齐口径，旧会话不追溯，需重启服务端复测。

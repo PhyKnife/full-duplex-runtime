@@ -225,3 +225,5 @@ P7_TTS=piper bash scripts/run_p7_demo.sh                            # 服务端 
 - 修复：`SileroVAD.flush()`（会话 `on_audio_end`/`ptt_up` 时调用）重置采样流时钟与尾帧缓冲，下一次按下按新的会话时间重新锚定；连续音频流内仍用采样时钟（与 ASR 同基准、不受服务端调度抖动影响）。**未改 150ms 阈值、未改对齐口径。**
 - 回归：新增 `tests/test_audio_adapters.py::TestSileroVADClock`（2 项：PTT 静默 12s 后事件时间锚定会话时钟、flush 重置）；`--scenario real` 真 VAD/ASR 冒烟 `vad_asr_end` 40ms（通过）；全仓 175 项（1 skipped）通过。
 - 说明：旧会话时间轴是修复前记录，重放 align 仍显示旧偏差；需用新会话复测。若清晰单句仍 >150ms，保留 `session_id` 继续查 VAD 尾部能量/ASR 词尾估计。
+- **追加（同日，新会话 `p7-20270102-143341-4198df`）**：`vad_asr_end` 仍失败（n=2，最大偏差 968ms；第二对 112ms 正常）。定位为**首帧懒加载 `SileroVAD` 阻塞事件循环**：`import torch` 实测约 1.06s，导致约 1s 音频被压缩成 12ms 时间戳（首帧 989ms、后续 2077–2089ms 突发）；ASR preroll 以压缩后的帧时间起算段起点、VAD 以流首帧起算，两者锚点差约 1s。
+- **修复 2**：新增 `warmup_silero_vad()` 在服务端启动预加载（导入/加载/推理一次）；`make_session` 在建会话时（`session_ready` 之前）为每个会话预加载独立 Silero 模型，首帧不再阻塞。未改 150ms 阈值/对齐口径。真实冒烟首帧时间戳恢复 ~40ms 间隔（82/123/163/204…），`vad_asr_end` 40ms 通过；全仓 175 项（1 skipped）通过。**旧会话时间轴不追溯，需重启服务端后用新会话复测。**

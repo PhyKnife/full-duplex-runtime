@@ -36,6 +36,7 @@ from runtime.audio.adapters import (
     create_llm,
     create_tts,
     create_vad,
+    warmup_silero_vad,
 )
 from runtime.audio.session import SessionConfig, SessionOrchestrator
 from runtime.audio.timeline import SessionClock
@@ -89,6 +90,17 @@ class ServerState:
 
     def preload(self) -> None:
         """预加载真实组件（避免首个请求阻塞事件循环太久）。"""
+        if self.args.vad in ("silero", "silero-vad"):
+            try:
+                t0 = time.monotonic()
+                warmup_silero_vad()
+                print(
+                    "[P7] Silero VAD 预热完成 %.0fms（避免首帧 import/首次推理阻塞事件循环）"
+                    % ((time.monotonic() - t0) * 1000.0),
+                    flush=True,
+                )
+            except Exception as exc:
+                print("[P7] Silero VAD 预热失败（不阻断，首帧可能较慢）: %r" % (exc,), flush=True)
         if self.args.asr in ("faster-whisper", "whisper", "faster_whisper"):
             proto = FasterWhisperASR(
                 model_size=self.args.asr_model,
@@ -144,6 +156,16 @@ class ServerState:
         vad_kwargs: dict[str, Any] = {}
         if args.vad in ("silero", "silero-vad"):
             vad_kwargs = {"threshold": args.vad_threshold, "min_silence_ms": args.vad_min_silence_ms}
+            # 在会话创建时（session_ready 之前）加载独立 Silero 模型，避免首帧在事件循环里加载
+            try:
+                probe_vad = create_vad(args.vad, **vad_kwargs)
+                if hasattr(probe_vad, "_load"):
+                    probe_vad._load()
+                model = getattr(probe_vad, "_model", None)
+                if model is not None:
+                    vad_kwargs["model"] = model
+            except Exception as exc:
+                print("[P7] Silero VAD 会话预加载失败（首帧按需加载）: %r" % (exc,), flush=True)
         asr_factory_kwargs: dict[str, Any] = dict(asr_kwargs)
         if args.asr in ("stub", "fake"):
             asr_factory_kwargs = {"phrase": args.stub_asr_phrase}

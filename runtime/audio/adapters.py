@@ -438,6 +438,24 @@ class SileroVAD(VADAdapter):
             self._model.reset_states()
 
 
+def warmup_silero_vad() -> None:
+    """预热 Silero VAD：提前导入 torch/numpy/onnxruntime 并做一次推理。
+
+    否则首帧会在服务端事件循环里执行 `import torch`/首次 ONNX 推理（实测约 1s），
+    导致这 1s 内到达的音频帧时间戳被压缩，VAD 与 ASR 的段起点锚点不一致
+    （手动 Case C 会话 p7-20270102-143341-4198df 观察到 968ms 偏差）。
+    """
+    import torch
+    from silero_vad import load_silero_vad
+
+    model = load_silero_vad(onnx=True)
+    try:
+        model(torch.zeros(1, VAD_CHUNK_SAMPLES, dtype=torch.float32), SAMPLE_RATE)
+    except Exception:
+        # 推理失败不影响后续按需加载；只做预热
+        pass
+
+
 # --------------------------------------------------------------------------- #
 # ASR
 # --------------------------------------------------------------------------- #
