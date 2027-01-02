@@ -55,4 +55,5 @@ exec python3 -m runtime.audio.server \
   --mode "${P7_MODE:-ptt}" \
   --policy "${P7_POLICY:-sft}" \
   ${P7_AEC_OK:+--aec-ok} ${P7_AEC_CHECK:+--aec-check} \
+  ${P7_SAVE_AUDIO:+--save-audio} \
   "${SSL_ARGS[@]}"

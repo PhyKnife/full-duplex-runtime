@@ -48,7 +48,8 @@ class AudioSessionTestBase(unittest.IsolatedAsyncioTestCase):
                            aec_ok: bool = False, policy: str = "rule",
                            phrase: str = "你好，请介绍一下你自己。",
                            llm: StubLLM | None = None, tts_mode: str = "browser",
-                           vad: StubVAD | None = None, asr: StubASR | None = None):
+                           vad: StubVAD | None = None, asr: StubASR | None = None,
+                           save_audio: bool = False):
         clock = FakeClock()
         transport = RecordingTransport()
         s = SessionOrchestrator(
@@ -64,6 +65,7 @@ class AudioSessionTestBase(unittest.IsolatedAsyncioTestCase):
                 session_dir=Path(td) / session_id,
                 aec_ok=aec_ok,
                 clock=clock,
+                save_audio=save_audio,
             )
         )
         await s.start(t_ms=0)
@@ -315,6 +317,39 @@ class TestSftBargeinGuard(AudioSessionTestBase):
                 await s.close(t2 + 100)
                 ok, msg = verify_timeline(s.recorder.records)
                 self.assertTrue(ok, msg)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+
+class TestSaveAudioDebug(AudioSessionTestBase):
+    async def test_save_audio_wav_written_when_enabled(self):
+        import wave
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport = await self.make_session(
+                td, session_id="wav", save_audio=True
+            )
+            try:
+                t = await self.feed(s, clock, tone_frames(200), 0)
+                await s.close(t + 100)
+                wav_path = Path(td) / "wav" / "audio.wav"
+                self.assertTrue(wav_path.exists(), "save_audio=True 应写出 audio.wav")
+                with wave.open(str(wav_path), "rb") as w:
+                    self.assertEqual(w.getnchannels(), 1)
+                    self.assertEqual(w.getsampwidth(), 2)
+                    self.assertEqual(w.getframerate(), 16000)
+                    self.assertEqual(w.getnframes(), 16000 * 200 // 1000)
+            finally:
+                if not s._closed:
+                    await s.close(clock.now + 1000)
+
+    async def test_save_audio_off_by_default(self):
+        with tempfile.TemporaryDirectory() as td:
+            s, clock, transport = await self.make_session(td, session_id="wav-off")
+            try:
+                t = await self.feed(s, clock, tone_frames(80), 0)
+                await s.close(t + 100)
+                self.assertFalse((Path(td) / "wav-off" / "audio.wav").exists())
             finally:
                 if not s._closed:
                     await s.close(clock.now + 1000)

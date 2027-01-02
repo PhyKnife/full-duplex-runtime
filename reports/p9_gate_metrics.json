@@ -1,6 +1,6 @@
 {
   "suite": "p9-product-gate-v0.1",
-  "created_at": "2027-01-01T23:05:42Z",
+  "created_at": "2027-01-02T06:49:43Z",
   "clients": 4,
   "turns": 2,
   "llm_config": {
@@ -75,24 +75,24 @@
     ],
     "results": [
       {
-        "session_id": "p9-conc-20270102-070537-c2",
+        "session_id": "p9-conc-20270102-144938-c0",
         "turns": 2,
-        "log_hash": "8281a88b6ca12c8ec8b947717efd0b893b9d218f9a9f35df5e930041c7d14df9"
+        "log_hash": "3401ab275c4189d202964524f19002e5303d3a0145323a1e6aab3ac4cc227fa3"
       },
       {
-        "session_id": "p9-conc-20270102-070537-c0",
+        "session_id": "p9-conc-20270102-144938-c1",
         "turns": 2,
-        "log_hash": "ec5a341b658f1e6cd05d6c2506553bd0ce132b78f0c0aaa2a46a03a9c0944d14"
+        "log_hash": "23b2a6267519b225d0ae0054c611b84f436a29c2aac51693ae6bdd448d41a35c"
       },
       {
-        "session_id": "p9-conc-20270102-070537-c3",
+        "session_id": "p9-conc-20270102-144938-c3",
         "turns": 2,
-        "log_hash": "073f2fc14c98a4c0c805746d15d226c97f0d1bae55a5d6e087d679abeee2b208"
+        "log_hash": "a9deca7fc28eeee4b18b6a0b747e7b62b361b6e889ba73214b86c15987a758ca"
       },
       {
-        "session_id": "p9-conc-20270102-070537-c1",
+        "session_id": "p9-conc-20270102-144938-c2",
         "turns": 2,
-        "log_hash": "95671eb6a64ce99e320ab93a73a3369e3eb20b281e285378958e3ccf0d776358"
+        "log_hash": "46c3ab26f8e9f5753751322a40cba4902c63a941f7683a020e40685692586b23"
       }
     ],
     "errors": {},
@@ -127,7 +127,7 @@
     "server_metrics": {
       "ok": true,
       "service": "full-duplex-p7",
-      "uptime_s": 2.2,
+      "uptime_s": 2.3,
       "active_sessions": 0,
       "max_active_sessions": 0,
       "sessions_started": 4,
@@ -150,8 +150,8 @@
     },
     "sessions": [
       {
-        "session_id": "p9-conc-20270102-070537-c0",
-        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-070537-c0",
+        "session_id": "p9-conc-20270102-144938-c0",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-144938-c0",
         "exists": true,
         "ok": true,
         "timeline_verified": true,
@@ -163,15 +163,15 @@
         "turn_status": {
           "completed": 2
         },
-        "log_hash": "ec5a341b658f1e6cd05d6c2506553bd0ce132b78f0c0aaa2a46a03a9c0944d14",
+        "log_hash": "3401ab275c4189d202964524f19002e5303d3a0145323a1e6aab3ac4cc227fa3",
         "n_records": 120,
         "n_bargein": 0,
         "n_guard_yields": 0,
         "n_user_speech_starts": 2
       },
       {
-        "session_id": "p9-conc-20270102-070537-c1",
-        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-070537-c1",
+        "session_id": "p9-conc-20270102-144938-c1",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-144938-c1",
         "exists": true,
         "ok": true,
         "timeline_verified": true,
@@ -183,15 +183,15 @@
         "turn_status": {
           "completed": 2
         },
-        "log_hash": "95671eb6a64ce99e320ab93a73a3369e3eb20b281e285378958e3ccf0d776358",
+        "log_hash": "23b2a6267519b225d0ae0054c611b84f436a29c2aac51693ae6bdd448d41a35c",
         "n_records": 120,
         "n_bargein": 0,
         "n_guard_yields": 0,
         "n_user_speech_starts": 2
       },
       {
-        "session_id": "p9-conc-20270102-070537-c2",
-        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-070537-c2",
+        "session_id": "p9-conc-20270102-144938-c2",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-144938-c2",
         "exists": true,
         "ok": true,
         "timeline_verified": true,
@@ -203,15 +203,15 @@
         "turn_status": {
           "completed": 2
         },
-        "log_hash": "8281a88b6ca12c8ec8b947717efd0b893b9d218f9a9f35df5e930041c7d14df9",
-        "n_records": 120,
+        "log_hash": "46c3ab26f8e9f5753751322a40cba4902c63a941f7683a020e40685692586b23",
+        "n_records": 121,
         "n_bargein": 0,
         "n_guard_yields": 0,
         "n_user_speech_starts": 2
       },
       {
-        "session_id": "p9-conc-20270102-070537-c3",
-        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-070537-c3",
+        "session_id": "p9-conc-20270102-144938-c3",
+        "session_dir": "/home/frankli/dsh-workspace/.cache/p7/sessions/p9-conc-20270102-144938-c3",
         "exists": true,
         "ok": true,
         "timeline_verified": true,
@@ -223,7 +223,7 @@
         "turn_status": {
           "completed": 2
         },
-        "log_hash": "073f2fc14c98a4c0c805746d15d226c97f0d1bae55a5d6e087d679abeee2b208",
+        "log_hash": "a9deca7fc28eeee4b18b6a0b747e7b62b361b6e889ba73214b86c15987a758ca",
         "n_records": 121,
         "n_bargein": 0,
         "n_guard_yields": 0,
@@ -273,7 +273,7 @@
       "busy_code": "server_busy",
       "timeout": false,
       "error": null,
-      "first_log_hash": "132cd02c5a6d39df2231592bb5856471f01b9f287bd69b8b1ab71d5830413ec2"
+      "first_log_hash": "218957bd9c10fd8de5526c4102fbec0eac2be48cc6b244fb15e775f5782fdcf1"
     },
     "metrics": {
       "ok": true,
@@ -331,7 +331,7 @@
     "metrics": {
       "ok": true,
       "service": "full-duplex-p7",
-      "uptime_s": 2.2,
+      "uptime_s": 2.3,
       "active_sessions": 0,
       "max_active_sessions": 0,
       "sessions_started": 4,
@@ -402,7 +402,7 @@
         "name": "no_secret_values_tracked",
         "ok": true,
         "gate": true,
-        "info": "扫描已跟踪文本文件 265 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值）",
+        "info": "扫描已跟踪文本文件 266 个；疑似凭据值命中 0 处、敏感文件名 0 个（只报文件/行号，不输出值）",
         "items": []
       },
       {
@@ -443,29 +443,29 @@
       },
       "asr_commit_after_speech_end_event_ms": {
         "n": 8,
-        "p50": 246.0,
-        "p95": 246.7,
+        "p50": 245.0,
+        "p95": 247.0,
         "min": 245.0,
         "max": 247.0,
-        "mean": 245.9,
+        "mean": 245.6,
         "description": "真实声学说完（event_t_ms）→ ASR committed 投递"
       },
       "speech_end_to_speak_decision_event_ms": {
         "n": 8,
-        "p50": 270.0,
-        "p95": 283.2,
-        "min": 258.0,
-        "max": 286.0,
-        "mean": 271.0,
+        "p50": 272.0,
+        "p95": 282.6,
+        "min": 257.0,
+        "max": 283.0,
+        "mean": 271.5,
         "description": "真实声学说完（event_t_ms）→ speak 决策"
       },
       "speech_end_to_speak_decision_detect_ms": {
         "n": 8,
-        "p50": 24.0,
-        "p95": 38.2,
+        "p50": 26.5,
+        "p95": 36.6,
         "min": 12.0,
-        "max": 41.0,
-        "mean": 25.1,
+        "max": 37.0,
+        "mean": 25.9,
         "description": "VAD speech_end 检测 → speak 决策"
       },
       "decision_to_turn_start_ms": {
@@ -480,91 +480,91 @@
       "ttft_ms": {
         "n": 8,
         "p50": 122.0,
-        "p95": 122.7,
+        "p95": 122.0,
         "min": 121.0,
-        "max": 123.0,
+        "max": 122.0,
         "mean": 121.8,
         "description": "agent_turn_start → 首 llm_token"
       },
       "ttft_ms_first_turn_ms": {
         "n": 4,
         "p50": 122.0,
-        "p95": 122.8,
-        "min": 122.0,
-        "max": 123.0,
-        "mean": 122.2,
+        "p95": 122.0,
+        "min": 121.0,
+        "max": 122.0,
+        "mean": 121.8,
         "description": "同会话第 1 轮 TTFT（旧版 4B 含模型加载；启动预加载+warmup 后应接近热态）"
       },
       "ttft_ms_after_first_turn_ms": {
         "n": 4,
-        "p50": 121.0,
-        "p95": 121.8,
+        "p50": 122.0,
+        "p95": 122.0,
         "min": 121.0,
         "max": 122.0,
-        "mean": 121.2,
+        "mean": 121.8,
         "description": "同会话第 2 轮起 TTFT（模型已加载/预热；4B 热 TTFT）"
       },
       "first_tts_text_ms": {
         "n": 8,
-        "p50": 139.5,
-        "p95": 140.6,
-        "min": 138.0,
-        "max": 141.0,
-        "mean": 139.5,
+        "p50": 140.0,
+        "p95": 140.0,
+        "min": 139.0,
+        "max": 140.0,
+        "mean": 139.9,
         "description": "agent_turn_start → 首 tts_text"
       },
       "first_tts_text_ms_after_first_turn_ms": {
         "n": 4,
-        "p50": 139.5,
+        "p50": 140.0,
         "p95": 140.0,
-        "min": 138.0,
+        "min": 140.0,
         "max": 140.0,
-        "mean": 139.2,
+        "mean": 140.0,
         "description": "同会话第 2 轮起首 tts_text（热态）"
       },
       "playback_started_ms": {
         "n": 8,
-        "p50": 151.0,
+        "p50": 147.5,
         "p95": 152.3,
-        "min": 141.0,
+        "min": 143.0,
         "max": 153.0,
-        "mean": 148.5,
+        "mean": 147.4,
         "description": "agent_turn_start → 首 playback_event started（服务端观测）"
       },
       "first_audio_after_speech_end_event_ms": {
         "n": 8,
-        "p50": 418.5,
-        "p95": 428.3,
-        "min": 409.0,
-        "max": 429.0,
-        "mean": 419.5,
+        "p50": 420.0,
+        "p95": 433.7,
+        "min": 400.0,
+        "max": 434.0,
+        "mean": 418.9,
         "description": "真实声学说完（event_t_ms）→ 首 playback started（服务端观测）"
       },
       "first_audio_after_speech_end_event_ms_after_first_turn_ms": {
         "n": 4,
-        "p50": 425.0,
-        "p95": 428.7,
-        "min": 416.0,
-        "max": 429.0,
-        "mean": 423.8,
+        "p50": 430.0,
+        "p95": 433.9,
+        "min": 421.0,
+        "max": 434.0,
+        "mean": 428.8,
         "description": "同会话第 2 轮起 真实声学说完 → 首 playback started（热态）"
       },
       "turn_duration_ms": {
         "n": 8,
-        "p50": 151.0,
-        "p95": 152.3,
-        "min": 144.0,
+        "p50": 148.5,
+        "p95": 152.7,
+        "min": 145.0,
         "max": 153.0,
-        "mean": 149.4,
+        "mean": 148.8,
         "description": "agent_turn_start → agent_turn_end"
       },
       "turn_duration_ms_after_first_turn_ms": {
         "n": 4,
-        "p50": 149.5,
-        "p95": 151.0,
-        "min": 144.0,
-        "max": 151.0,
-        "mean": 148.5,
+        "p50": 151.5,
+        "p95": 152.9,
+        "min": 151.0,
+        "max": 153.0,
+        "mean": 151.8,
         "description": "同会话第 2 轮起回合时长（热态）"
       }
     },
@@ -587,5 +587,5 @@
     "隐私/安全为仓库级自动检查（模式匹配+git 跟踪文件清单），不代替人工合规评审。",
     "延迟拆账复用 P7/P8 的 CPU/stub 基线；真实设备与真实 4B 网络抖动仍阻塞。"
   ],
-  "elapsed_s": 5.0
+  "elapsed_s": 5.1
 }

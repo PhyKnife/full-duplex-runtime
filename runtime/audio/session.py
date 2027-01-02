@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import wave
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -92,6 +93,7 @@ class SessionConfig:
     clock: Callable[[], int] | None = None
     write_timeline: bool = True
     asr_async: bool = False  # True 时 ASR 在后台线程处理（faster-whisper CPU 不阻塞音频/ticker）
+    save_audio: bool = False  # 调试：把收到的麦克风 PCM 存为 session_dir/audio.wav（仅本地 .cache，不入库）
 
 
 class SessionOrchestrator:
@@ -153,6 +155,19 @@ class SessionOrchestrator:
         self._agent_done = False
         self._outstanding_tts = 0
         self.last_error: str | None = None
+        # ---- 调试音频（默认关闭；仅本地 .cache） ----
+        self._wav = None
+        self._wav_path: Path | None = None
+        if cfg.save_audio and cfg.session_dir is not None:
+            try:
+                self._wav_path = Path(cfg.session_dir) / "audio.wav"
+                self._wav_path.parent.mkdir(parents=True, exist_ok=True)
+                self._wav = wave.open(str(self._wav_path), "wb")
+                self._wav.setnchannels(1)
+                self._wav.setsampwidth(2)
+                self._wav.setframerate(16000)
+            except Exception:
+                self._wav = None
 
     # ------------------------------------------------------------------ #
     # 时间轴/消息发送
@@ -259,6 +274,12 @@ class SessionOrchestrator:
                 n_decisions=self._decision_seq,
             )
             summary = self.recorder.finalize(t)
+            if self._wav is not None:
+                try:
+                    self._wav.close()
+                except Exception:
+                    pass
+                self._wav = None
             self._closed = True
         end_msg = {
             "type": "session_end",
@@ -323,6 +344,11 @@ class SessionOrchestrator:
             return
         if not self._started:
             await self.start(t_ms=max(0, int(t_ms) - 40))
+        if self._wav is not None:
+            try:
+                self._wav.writeframes(frame)
+            except Exception:
+                self._wav = None
         async with self._lock:
             if self._aec_probe is not None:
                 # 回环检查期间只采集麦克风，不喂 VAD/ASR（避免把系统自己的声音当用户）

@@ -209,6 +209,7 @@ class ServerState:
             bargein_min_user_ms=int(args.bargein_min_user_ms),
             clock=clock.now_ms,
             asr_async=args.asr in ("faster-whisper", "whisper", "faster_whisper"),
+            save_audio=bool(getattr(args, "save_audio", False)),
         )
         return SessionOrchestrator(cfg)
 
@@ -502,6 +503,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="P8：连接空闲超时（秒；默认 0=关闭）。客户端 5s 心跳；开启后无任何消息/音频则按断线降级")
     ap.add_argument("--max-active-sessions", type=int, default=0,
                     help="P9：同时活跃会话上限（默认 0=不限）；超限的新连接返回 error code=server_busy 并关闭（1013）")
+    ap.add_argument("--save-audio", action="store_true",
+                    help="调试：把会话收到麦克风 PCM 存为 session_dir/audio.wav（仅本地 .cache，不入库；默认关）")
     ap.add_argument("--session-dir", default=str(ROOT / ".cache" / "p7" / "sessions"))
     ap.add_argument("--ssl-keyfile", default="", help="HTTPS 私钥路径（iPhone Safari / 非 localhost 需要；留空为 HTTP）")
     ap.add_argument("--ssl-certfile", default="", help="HTTPS 证书路径（与 --ssl-keyfile 成对使用）")

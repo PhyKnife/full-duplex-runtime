@@ -735,6 +735,8 @@ def server_args(args: argparse.Namespace, port: int, session_dir: Path) -> list[
             # tiny 测试模型对英文提问才会产出非空白 token；4B 正常回复
             "--stub-asr-phrase", "What is the capital of France?",
         ]
+    if args.save_audio:
+        cmd.append("--save-audio")
     return cmd
 
 
@@ -938,6 +940,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llm-max-new-tokens", type=int, default=16, help="llm_local 生成上限（tiny 用 16；4B 用 64–128）")
     ap.add_argument("--llm-turns", type=int, default=1,
                     help="llm_local 同一会话轮数（4B 测量用 2：第 1 轮含模型加载，第 2 轮为热 TTFT）")
+    ap.add_argument("--save-audio", action="store_true",
+                    help="调试：服务端把会话收到麦克风 PCM 存为 .cache/p7/sessions/<id>/audio.wav（不入库）")
     args = ap.parse_args(argv)
 
     started = time.monotonic()
